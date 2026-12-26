@@ -11,9 +11,9 @@
   const mask = (k, label) => ({ k: k || 'maskStatus', label: label || "CV'de numara", type: 'select', opts: MASK, def: 3 });
 
   window.GROUPS = {
-    genel: { title: 'Genel', icon: '👤', desc: 'Kişisel bilgiler, iletişim, eğitim ve diller', sections: ['personal', 'contact', 'education', 'language'] },
-    belgeler: { title: 'Belgeler', icon: '📄', desc: 'Sertifika, yeterlik, cüzdan, pasaport, vize, sağlık ve aşı', sections: ['certificate', 'sufficiency', 'seamansBook', 'passport', 'visa', 'health', 'vaccine'] },
-    sozlesme: { title: 'Sözleşmeler', icon: '🚢', desc: 'Deniz hizmeti, referanslar, denetim, tatbikat ve notlar', sections: ['contract', 'reference', 'inspection', 'drill', 'note'] }
+    genel: { title: 'Genel', icon: 'user', desc: 'Kişisel bilgiler, iletişim, eğitim ve diller', sections: ['personal', 'contact', 'education', 'language'] },
+    belgeler: { title: 'Belgeler', icon: 'doc', desc: 'Sertifika, yeterlik, cüzdan, pasaport, vize, sağlık ve aşı', sections: ['certificate', 'sufficiency', 'seamansBook', 'passport', 'visa', 'health', 'vaccine'] },
+    sozlesme: { title: 'Sözleşmeler', icon: 'ship', desc: 'Deniz hizmeti, referanslar, denetim, tatbikat ve notlar', sections: ['contract', 'reference', 'inspection', 'drill', 'note'] }
   };
 
   window.SECTIONS = {
@@ -141,7 +141,7 @@
     },
     health: {
       title: 'Sağlık raporu', expiry: 'endDate', masked: 'docNumber',
-      summary: r => r.institution || 'Sağlık raporu', sub: r => 'Belge ' + maskText(r.docNumber, 2),
+      summary: r => 'Sağlık raporu', sub: r => [r.institution, 'Belge ' + maskText(r.docNumber, 2)].filter(Boolean).join(' · '),
       fields: [
         { k: 'docNumber', label: 'Belge numarası', type: 'text', req: true },
         { k: 'institution', label: 'Kurum', type: 'text' },
@@ -152,7 +152,7 @@
     },
     vaccine: {
       title: 'Aşı belgeleri', expiry: 'endDate', masked: 'docNumber',
-      summary: r => r.institution || 'Aşı belgesi', sub: r => 'Belge ' + maskText(r.docNumber, 2),
+      summary: r => 'Aşı belgesi', sub: r => [r.institution, 'Belge ' + maskText(r.docNumber, 2)].filter(Boolean).join(' · '),
       fields: [
         { k: 'docNumber', label: 'Belge numarası', type: 'text', req: true },
         { k: 'institution', label: 'Kurum', type: 'text' },

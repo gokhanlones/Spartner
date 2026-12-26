@@ -19,6 +19,8 @@ Açılır listeler (bayrak, gemi tipi, rütbe, STCW yeterlik ve sertifikaları, 
 
 Derleme adımı olmayan düz HTML + CSS + vanilla JavaScript; GitHub Pages’te doğrudan çalışır.
 
+Görünüm: “Lacivert ve altın” tema. Fontlar Google Fonts’tan (Inter, Space Grotesk), ikonlar satır içi SVG; ücretli bir kaynak kullanılmıyor.
+
 | Dosya | İçerik |
 | --- | --- |
 | `index.html` | Sayfa iskeleti |
