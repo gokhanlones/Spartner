@@ -6,6 +6,27 @@
   const $title = document.getElementById('page-title');
   const $back = document.getElementById('back-btn');
   const $badge = document.getElementById('notif-badge');
+  const $tabbar = document.getElementById('tabbar');
+
+  // ---------- İkonlar (çizgi SVG) ----------
+  const ICON_PATHS = {
+    home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+    ship: '<path d="M3 17l2 4h14l2-4M5 17V9h14v8M9 9V5h6v4"/>',
+    chart: '<path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+    back: '<path d="M15 18l-6-6 6-6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    cv: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+    anchor: '<circle cx="12" cy="5" r="2.5"/><path d="M12 7.5V21M5 13a7 7 0 0 0 14 0M8 11h8"/>',
+    alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'
+  };
+  const icon = (n, extra) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"${extra || ''}>${ICON_PATHS[n] || ''}</svg>`;
+  document.getElementById('back-btn').innerHTML = icon('back');
+  document.getElementById('bell').insertAdjacentHTML('afterbegin', icon('bell'));
 
   // ---------- Veri katmanı ----------
   function emptyDb() {
@@ -80,8 +101,8 @@
   }
   function updateBadge() {
     const n = alerts().length;
-    $badge.textContent = n;
     $badge.hidden = n === 0;
+    document.getElementById('bell').setAttribute('aria-label', n ? `Hatırlatmalar, ${n} uyarı` : 'Hatırlatmalar');
   }
 
   // ---------- Yönlendirme ----------
@@ -107,37 +128,87 @@
   }
   window.addEventListener('hashchange', render);
   $back.addEventListener('click', () => history.length > 1 ? history.back() : go(''));
-  function setHeader(title, showBack) { $title.textContent = title; $back.hidden = !showBack; document.title = title + ' · Maritime Career'; }
+  const TABS = [
+    { href: '', icon: 'home', label: 'Ana sayfa', match: p => p === '' },
+    { href: 'g/belgeler', icon: 'doc', label: 'Belgeler', match: p => /^g\/belgeler|^s\/(certificate|sufficiency|seamansBook|passport|visa|health|vaccine)$/.test(p) },
+    { href: 'g/sozlesme', icon: 'ship', label: 'Hizmet', match: p => /^g\/sozlesme|^s\/(contract|reference|inspection|drill|note)$/.test(p) },
+    { href: 'cv', icon: 'cv', label: 'CV', match: p => p === 'cv' || p === 'onyazi' },
+    { href: 'ayarlar', icon: 'gear', label: 'Ayarlar', match: p => p === 'ayarlar' }
+  ];
+  function setHeader(title, showBack) {
+    const path = location.hash.replace(/^#\/?/, '');
+    $title.textContent = title; $back.hidden = !showBack;
+    document.title = (path === '' ? '' : title + ' · ') + 'Maritime Career';
+    document.body.classList.toggle('is-home', path === '');
+    const isForm = /^s\/\w+\/[\w-]+$/.test(path);
+    $tabbar.hidden = isForm;
+    $tabbar.innerHTML = TABS.map(t => { const on = t.match(path); return `<a href="#/${t.href}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''} >${icon(t.icon)}<span>${t.label}</span></a>`; }).join('');
+  }
 
   // ---------- Ekranlar ----------
+  function greeting() { const h = new Date().getHours(); return h < 6 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar'; }
+  function durationParts(days) {
+    const t = durationText(days).split(' ');
+    if (t.length <= 2) return [t.join(' '), ''];
+    return [t.slice(0, t.length - 2).join(' '), t.slice(-2).join(' ')];
+  }
+
   function home() {
     setHeader('Maritime Career', false);
     const p = db.sections.personal[0];
     const a = alerts();
     const seaDays = totalSeaDays();
+    const contracts = sorted('contract');
+    const vessels = new Set(contracts.map(c => c.vesselName).filter(Boolean)).size;
+    const initials = p ? (((p.name || '')[0] || '') + ((p.surname || '')[0] || '')).toUpperCase() : '';
+    const [big, rest] = durationParts(seaDays);
+    const docCount = GROUPS.belgeler.sections.reduce((t, k) => t + db.sections[k].length, 0);
+    const docWarn = a.filter(x => GROUPS.belgeler.sections.includes(x.key)).length;
+    const genelCount = GROUPS.genel.sections.reduce((t, k) => t + db.sections[k].length, 0);
+    const last = contracts[0];
     $app.innerHTML = `
-      <section class="hello">
-        <h2>${p ? 'Merhaba ' + esc(p.name) : 'Hoş geldin'}</h2>
-        <p class="muted">${seaDays ? 'Toplam deniz hizmetin: <b>' + durationText(seaDays) + '</b>' : 'Belgelerini ve deniz hizmetini buraya ekleyerek CV’ni hazırlayabilirsin.'}</p>
+      <section class="hero">
+        <div class="hero-top">
+          <a href="#/g/genel" class="who" aria-label="Profil">
+            <span class="mark">${initials ? esc(initials) : icon('anchor')}</span>
+            <span class="who-t"><small>${greeting()}</small><b>${p ? esc(p.name + ' ' + p.surname) : 'Maritime Career'}</b></span>
+          </a>
+          <a href="#/bildirimler" class="icon-btn dark" aria-label="${a.length ? 'Hatırlatmalar, ' + a.length + ' uyarı' : 'Hatırlatmalar'}">${icon('bell')}${a.length ? `<span class="count">${a.length}</span>` : ''}</a>
+        </div>
+        <span class="eyebrow">Toplam deniz hizmeti</span>
+        <h1 class="sea">${seaDays ? esc(big) + (rest ? ` <span>${esc(rest)}</span>` : '') : '0 gün'}</h1>
+        <p class="hero-sub">${contracts.length ? `${contracts.length} sözleşme · ${vessels} gemi${last && last.rank ? ' · ' + esc(last.rank) : ''}` : 'İlk sözleşmeni eklediğinde deniz hizmetin burada hesaplanır.'}</p>
       </section>
-      ${a.length ? `<a class="alert-strip" href="#/bildirimler">⚠️ ${a.length} belgenin süresi bitti ya da yaklaşıyor. Bakmak için dokunabilirsin.</a>` : ''}
-      <div class="cards">
-        ${Object.entries(GROUPS).map(([k, g]) => card('#/g/' + k, g.icon, g.title, g.desc, countGroup(k))).join('')}
-        ${card('#/analiz', '📊', 'Analiz', 'Deniz hizmeti süreleri ve dağılımı', db.sections.contract.length + ' sözleşme')}
+      <section class="float-card">
+        <div class="fc-head"><h2>${a.length ? 'Dikkat isteyen belgeler' : 'Belge durumu'}</h2>${a.length ? '<a href="#/bildirimler">Tümü</a>' : ''}</div>
+        ${a.length ? a.slice(0, 3).map(x => `
+          <a class="alert-row" href="#/s/${x.key}/${x.rec.id}">
+            <span class="flag ${x.st.cls}"></span>
+            <span class="ar-t"><b>${esc(x.sec.summary(x.rec))}</b><small>${fmt(x.rec[x.sec.expiry])}${x.st.cls === 'bad' ? ' · süresi doldu' : ''}</small></span>
+            <span class="pill ${x.st.cls}">${x.st.cls === 'bad' ? Math.abs(x.st.left) + ' gün geçti' : x.st.left + ' gün'}</span>
+          </a>`).join('') : `<p class="muted small" style="margin:0">${docCount ? 'Tüm belgelerin geçerli görünüyor.' : 'Belgelerini eklediğinde bitiş tarihlerini burada takip edebilirsin.'}</p>`}
+      </section>
+      <div class="tiles">
+        ${tile('#/g/genel', 'user', 'Profil', genelCount ? 'Kişisel, eğitim, dil' : 'Henüz eklenmedi')}
+        ${tile('#/g/belgeler', 'doc', 'Belgeler', docCount ? docCount + ' belge' + (docWarn ? ' · ' + docWarn + ' uyarı' : '') : 'Henüz belge yok')}
+        ${tile('#/g/sozlesme', 'ship', 'Deniz hizmeti', last ? 'Son: ' + last.vesselName : 'Henüz sözleşme yok')}
+        ${tile('#/analiz', 'chart', 'Analiz', 'Gemi tipi, rütbe')}
       </div>
-      <h3 class="section-h">Çıktılar</h3>
-      <div class="cards">
-        ${card('#/cv', '📝', 'CV', 'Önizleme ve PDF olarak kaydetme', '')}
-        ${card('#/onyazi', '✉️', 'Ön yazı', 'Başvuru için kapak yazısı', db.coverLetters.length ? db.coverLetters.length + ' kayıtlı' : '')}
-        ${card('#/ayarlar', '⚙️', 'Ayarlar', 'Hatırlatma, yedek ve veri', '')}
+      <div class="cv-band">
+        <span class="cvb-t"><b>${contracts.length || genelCount ? 'CV’n hazır' : 'CV oluştur'}</b><small>İngilizce ya da Türkçe · PDF olarak kaydet</small></span>
+        <a class="btn gold" href="#/cv">Aç</a>
       </div>
+      <a class="link-row" href="#/onyazi">${icon('mail')}<span>Ön yazı hazırla</span><span class="chev">›</span></a>
       ${isEmpty() ? `<div class="empty-tip"><p>Denemek için örnek bir denizci profili yükleyebilirsin.</p><button class="btn" id="demo">Örnek veriyi yükle</button></div>` : ''}
     `;
     const demo = document.getElementById('demo');
     if (demo) demo.onclick = () => { loadDemo(); render(); toast('Örnek veri yüklendi'); };
   }
-  function card(href, icon, title, desc, meta) {
-    return `<a class="card" href="${href}"><span class="card-icon">${icon}</span><span class="card-body"><b>${esc(title)}</b><small>${esc(desc)}</small>${meta ? `<em>${esc(meta)}</em>` : ''}</span></a>`;
+  function tile(href, ic, title, meta) {
+    return `<a class="tile" href="${href}">${icon(ic)}<span><b>${esc(title)}</b><small>${esc(meta)}</small></span></a>`;
+  }
+  function card(href, ic, title, desc, meta) {
+    return `<a class="card" href="${href}"><span class="card-icon">${icon(ic)}</span><span class="card-body"><b>${esc(title)}</b><small>${esc(desc)}</small>${meta ? `<em>${esc(meta)}</em>` : ''}</span></a>`;
   }
   function countGroup(k) { const n = GROUPS[k].sections.reduce((s, x) => s + db.sections[x].length, 0); return n ? n + ' kayıt' : 'Henüz kayıt yok'; }
   function isEmpty() { return Object.values(db.sections).every(a => a.length === 0); }
@@ -176,7 +247,7 @@
           return `<a class="row" href="#/s/${sk}/${r.id}"><span><b>${esc(sec.summary(r) || '(adsız)')}</b><small>${esc(sub)}</small></span>${st && sk !== 'contract' ? `<span class="pill ${st.cls}">${esc(st.text)}</span>` : ''}${r.isIncludedInCv === false ? '<span class="pill">CV dışı</span>' : ''}<span class="chev">›</span></a>`;
         }).join('') : `<p class="empty">Henüz kayıt yok.</p>`}
       </div>
-      <a class="fab" href="#/s/${sk}/new" aria-label="Yeni kayıt">＋</a>`;
+      <a class="fab" href="#/s/${sk}/new" aria-label="Yeni kayıt">${icon('plus')}</a>`;
   }
 
   function vesselNames() {
@@ -271,7 +342,7 @@
     db.sections.contract.forEach(c => { const k = c[key] || 'Belirtilmemiş'; m[k] = (m[k] || 0) + contractDays(c); });
     return Object.entries(m).sort((a, b) => b[1] - a[1]);
   }
-  const COLORS = ['#1f6feb', '#2da44e', '#d29922', '#cf222e', '#8250df', '#1b7c83', '#bf3989', '#6e7781', '#953800', '#0a3069'];
+  const COLORS = ['#0b1f3a', '#c9a24a', '#3e6ea8', '#8fb0d8', '#8a6a1f', '#5b6676', '#1b7c83', '#d9a21b', '#2a4a78', '#b9c4d2'];
   function donut(entries) {
     const total = entries.reduce((s, e) => s + e[1], 0) || 1;
     let acc = 0; const r = 15.9155;
@@ -314,7 +385,7 @@
     const a = alerts();
     $app.innerHTML = a.length ? `<div class="list">${a.map(x => `<a class="row" href="#/s/${x.key}/${x.rec.id}"><span><b>${esc(x.sec.summary(x.rec))}</b><small>${esc(x.sec.title)} · ${esc(x.sec.expiryLabel || 'Bitiş')}: ${fmt(x.rec[x.sec.expiry])}</small></span><span class="pill ${x.st.cls}">${esc(x.st.text)}</span><span class="chev">›</span></a>`).join('')}</div>
       <p class="muted small">Hatırlatmalar uygulama açıldığında hesaplanır. Telefona bildirim gönderme bu prototipte yok.</p>`
-      : `<p class="empty">Yaklaşan ya da süresi geçmiş belge yok. 👍</p>`;
+      : `<p class="empty">Yaklaşan ya da süresi geçmiş belge yok.</p>`;
   }
 
   // ---------- CV ----------
