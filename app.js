@@ -1,0 +1,515 @@
+// Maritime Career web prototipi: tek sayfa, vanilla JavaScript, veriler tarayıcıda (localStorage).
+(function () {
+  'use strict';
+  const STORE_KEY = 'maritimeCareer.v1';
+  const $app = document.getElementById('app');
+  const $title = document.getElementById('page-title');
+  const $back = document.getElementById('back-btn');
+  const $badge = document.getElementById('notif-badge');
+
+  // ---------- Veri katmanı ----------
+  function emptyDb() {
+    const s = {};
+    Object.keys(SECTIONS).forEach(k => { s[k] = []; });
+    return { version: 1, sections: s, coverLetters: [], settings: { remindDays: 60 } };
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return emptyDb();
+      const db = JSON.parse(raw);
+      const base = emptyDb();
+      db.sections = Object.assign(base.sections, db.sections || {});
+      db.settings = Object.assign(base.settings, db.settings || {});
+      db.coverLetters = db.coverLetters || [];
+      return db;
+    } catch (e) {
+      console.error(e);
+      return emptyDb();
+    }
+  }
+  let db = load();
+  function save() { localStorage.setItem(STORE_KEY, JSON.stringify(db)); updateBadge(); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  // ---------- Yardımcılar ----------
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const DAY = 86400000;
+  function parseDate(s) { if (!s) return null; const d = new Date(s + 'T00:00:00'); return isNaN(d) ? null : d; }
+  function today() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+  function fmt(s) { const d = parseDate(s); if (!d) return ''; return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear(); }
+  function daysBetween(a, b) { return Math.round((b - a) / DAY); }
+  function durationText(days, lang) {
+    if (days < 0) days = 0;
+    const y = Math.floor(days / 365), m = Math.floor((days % 365) / 30), d = days % 365 % 30;
+    const en = lang === 'en';
+    const u = (n, tr, one, many) => n + ' ' + (en ? (n === 1 ? one : many) : tr);
+    const parts = [];
+    if (y) parts.push(u(y, 'yıl', 'year', 'years'));
+    if (m) parts.push(u(m, 'ay', 'month', 'months'));
+    if (d || !parts.length) parts.push(u(d, 'gün', 'day', 'days'));
+    return parts.join(' ');
+  }
+  function optsOf(f) { return typeof f.opts === 'string' ? (MD[f.opts] || []) : (f.opts || []); }
+
+  // Bitiş durumu: süresi geçti / yaklaşıyor / geçerli
+  function expiryState(sec, rec) {
+    if (!sec.expiry) return null;
+    if (sec.nonExpiring && rec[sec.nonExpiring]) return { cls: 'ok', text: 'Süresiz' };
+    const end = parseDate(rec[sec.expiry]);
+    if (!end) return null;
+    const left = daysBetween(today(), end);
+    // Biten sözleşme bir uyarı değil, tamamlanmış hizmettir
+    if (sec.futureOnly && left < 0) return { cls: 'ok', text: 'Tamamlandı', left };
+    const remind = Number(rec.remindDays || db.settings.remindDays || 60);
+    if (left < 0) return { cls: 'bad', text: Math.abs(left) + ' gün önce bitti', left };
+    if (left <= remind) return { cls: 'warn', text: left === 0 ? 'Bugün bitiyor' : left + ' gün kaldı', left };
+    return { cls: 'ok', text: fmt(rec[sec.expiry]) + ' tarihine kadar', left };
+  }
+  function alerts() {
+    const out = [];
+    Object.entries(SECTIONS).forEach(([key, sec]) => {
+      if (!sec.expiry) return;
+      db.sections[key].forEach(rec => {
+        // Halen devam eden sözleşmede bitiş boşsa uyarı yok
+        const st = expiryState(sec, rec);
+        if (st && (st.cls === 'warn' || st.cls === 'bad')) out.push({ key, sec, rec, st });
+      });
+    });
+    return out.sort((a, b) => a.st.left - b.st.left);
+  }
+  function updateBadge() {
+    const n = alerts().length;
+    $badge.textContent = n;
+    $badge.hidden = n === 0;
+  }
+
+  // ---------- Yönlendirme ----------
+  const routes = [
+    [/^$/, home],
+    [/^g\/(\w+)$/, groupPage],
+    [/^s\/(\w+)$/, sectionPage],
+    [/^s\/(\w+)\/(new|[\w-]+)$/, formPage],
+    [/^analiz$/, analysisPage],
+    [/^cv$/, cvPage],
+    [/^onyazi$/, coverPage],
+    [/^bildirimler$/, alertsPage],
+    [/^ayarlar$/, settingsPage]
+  ];
+  function go(path) { location.hash = '#/' + path; }
+  function render() {
+    const path = location.hash.replace(/^#\/?/, '');
+    for (const [re, fn] of routes) {
+      const m = path.match(re);
+      if (m) { window.scrollTo(0, 0); fn(...m.slice(1)); return; }
+    }
+    go('');
+  }
+  window.addEventListener('hashchange', render);
+  $back.addEventListener('click', () => history.length > 1 ? history.back() : go(''));
+  function setHeader(title, showBack) { $title.textContent = title; $back.hidden = !showBack; document.title = title + ' · Maritime Career'; }
+
+  // ---------- Ekranlar ----------
+  function home() {
+    setHeader('Maritime Career', false);
+    const p = db.sections.personal[0];
+    const a = alerts();
+    const seaDays = totalSeaDays();
+    $app.innerHTML = `
+      <section class="hello">
+        <h2>${p ? 'Merhaba ' + esc(p.name) : 'Hoş geldin'}</h2>
+        <p class="muted">${seaDays ? 'Toplam deniz hizmetin: <b>' + durationText(seaDays) + '</b>' : 'Belgelerini ve deniz hizmetini buraya ekleyerek CV’ni hazırlayabilirsin.'}</p>
+      </section>
+      ${a.length ? `<a class="alert-strip" href="#/bildirimler">⚠️ ${a.length} belgenin süresi bitti ya da yaklaşıyor. Bakmak için dokunabilirsin.</a>` : ''}
+      <div class="cards">
+        ${Object.entries(GROUPS).map(([k, g]) => card('#/g/' + k, g.icon, g.title, g.desc, countGroup(k))).join('')}
+        ${card('#/analiz', '📊', 'Analiz', 'Deniz hizmeti süreleri ve dağılımı', db.sections.contract.length + ' sözleşme')}
+      </div>
+      <h3 class="section-h">Çıktılar</h3>
+      <div class="cards">
+        ${card('#/cv', '📝', 'CV', 'Önizleme ve PDF olarak kaydetme', '')}
+        ${card('#/onyazi', '✉️', 'Ön yazı', 'Başvuru için kapak yazısı', db.coverLetters.length ? db.coverLetters.length + ' kayıtlı' : '')}
+        ${card('#/ayarlar', '⚙️', 'Ayarlar', 'Hatırlatma, yedek ve veri', '')}
+      </div>
+      ${isEmpty() ? `<div class="empty-tip"><p>Denemek için örnek bir denizci profili yükleyebilirsin.</p><button class="btn" id="demo">Örnek veriyi yükle</button></div>` : ''}
+    `;
+    const demo = document.getElementById('demo');
+    if (demo) demo.onclick = () => { loadDemo(); render(); toast('Örnek veri yüklendi'); };
+  }
+  function card(href, icon, title, desc, meta) {
+    return `<a class="card" href="${href}"><span class="card-icon">${icon}</span><span class="card-body"><b>${esc(title)}</b><small>${esc(desc)}</small>${meta ? `<em>${esc(meta)}</em>` : ''}</span></a>`;
+  }
+  function countGroup(k) { const n = GROUPS[k].sections.reduce((s, x) => s + db.sections[x].length, 0); return n ? n + ' kayıt' : 'Henüz kayıt yok'; }
+  function isEmpty() { return Object.values(db.sections).every(a => a.length === 0); }
+
+  function groupPage(gk) {
+    const g = GROUPS[gk]; if (!g) return go('');
+    setHeader(g.title, true);
+    $app.innerHTML = `<div class="list">${g.sections.map(sk => {
+      const sec = SECTIONS[sk], items = db.sections[sk];
+      const warn = sec.expiry ? items.filter(r => { const s = expiryState(sec, r); return s && s.cls !== 'ok'; }).length : 0;
+      const href = sec.single ? (items[0] ? `#/s/${sk}/${items[0].id}` : `#/s/${sk}/new`) : `#/s/${sk}`;
+      const meta = sec.single ? (items[0] ? esc(sec.summary(items[0])) || 'Kayıtlı' : 'Eklenmedi') : (items.length ? items.length + ' kayıt' : 'Henüz kayıt yok');
+      return `<a class="row" href="${href}"><span><b>${esc(sec.title)}</b><small>${meta}</small></span>${warn ? `<span class="pill warn">${warn} uyarı</span>` : ''}<span class="chev">›</span></a>`;
+    }).join('')}</div>`;
+  }
+
+  function sorted(sk) {
+    const sec = SECTIONS[sk];
+    const items = db.sections[sk].slice();
+    if (sec.sortBy) items.sort((a, b) => String(a[sec.sortBy] || '').localeCompare(String(b[sec.sortBy] || '')) * (sec.sortDesc ? -1 : 1));
+    return items;
+  }
+
+  function sectionPage(sk) {
+    const sec = SECTIONS[sk]; if (!sec) return go('');
+    if (sec.single) { const r = db.sections[sk][0]; return go(`s/${sk}/${r ? r.id : 'new'}`); }
+    setHeader(sec.title, true);
+    const items = sorted(sk);
+    $app.innerHTML = `
+      ${sk === 'contract' && items.length ? `<p class="muted">Toplam deniz hizmeti: <b>${durationText(totalSeaDays())}</b></p>` : ''}
+      <div class="list">
+        ${items.length ? items.map(r => {
+          const st = expiryState(sec, r);
+          const dateInfo = sk === 'contract' ? `${fmt(r.startDate)} – ${r.endDate ? fmt(r.endDate) : 'devam ediyor'} · ${durationText(contractDays(r))}` : (sec.dateKey ? fmt(r[sec.dateKey]) : '');
+          const sub = [sec.sub ? sec.sub(r) : '', dateInfo].filter(Boolean).join(' · ');
+          return `<a class="row" href="#/s/${sk}/${r.id}"><span><b>${esc(sec.summary(r) || '(adsız)')}</b><small>${esc(sub)}</small></span>${st && sk !== 'contract' ? `<span class="pill ${st.cls}">${esc(st.text)}</span>` : ''}${r.isIncludedInCv === false ? '<span class="pill">CV dışı</span>' : ''}<span class="chev">›</span></a>`;
+        }).join('') : `<p class="empty">Henüz kayıt yok.</p>`}
+      </div>
+      <a class="fab" href="#/s/${sk}/new" aria-label="Yeni kayıt">＋</a>`;
+  }
+
+  function vesselNames() {
+    return [...new Set(db.sections.contract.map(c => c.vesselName).filter(Boolean))];
+  }
+
+  function fieldHtml(f, val) {
+    const id = 'f_' + f.k;
+    const req = f.req ? ' required' : '';
+    const label = `<label for="${id}">${esc(f.label)}${f.req ? ' *' : ''}</label>`;
+    const hint = f.hint ? `<small class="hint">${esc(f.hint)}</small>` : '';
+    if (f.type === 'check') return `<div class="field check"><input type="checkbox" id="${id}" name="${f.k}" ${val ? 'checked' : ''}><label for="${id}">${esc(f.label)}</label></div>`;
+    if (f.type === 'textarea') return `<div class="field">${label}<textarea id="${id}" name="${f.k}" rows="5"${req}>${esc(val)}</textarea>${hint}</div>`;
+    if (f.type === 'select' || f.type === 'vessel') {
+      let opts = f.type === 'vessel' ? vesselNames() : optsOf(f);
+      const isObj = opts.length && typeof opts[0] === 'object';
+      if (!isObj && (f.allowCustom || f.type === 'vessel')) {
+        const listId = 'dl_' + f.k;
+        return `<div class="field">${label}<input id="${id}" name="${f.k}" list="${listId}" value="${esc(val)}" autocomplete="off"${req} placeholder="Seçebilir ya da yazabilirsin"><datalist id="${listId}">${opts.map(o => `<option value="${esc(o)}">`).join('')}</datalist>${hint}</div>`;
+      }
+      const o = isObj ? opts.map(x => `<option value="${x.v}" ${String(x.v) === String(val) ? 'selected' : ''}>${esc(x.t)}</option>`)
+        : ['<option value="">Seçiniz</option>'].concat(opts.map(x => `<option ${x === val ? 'selected' : ''}>${esc(x)}</option>`));
+      if (!isObj && val && !opts.includes(val)) o.push(`<option selected>${esc(val)}</option>`);
+      return `<div class="field">${label}<select id="${id}" name="${f.k}"${req}>${o.join('')}</select>${hint}</div>`;
+    }
+    const type = { date: 'date', number: 'number', email: 'email', tel: 'tel', url: 'url' }[f.type] || 'text';
+    const imoBtn = f.imo ? `<button type="button" class="btn small ghost" id="imo-btn" title="Bu prototipte kapalı">IMO ile doldur</button><small class="hint">Gemi bilgisini IMO ile otomatik getirme bu prototipte kapalı; API anahtarı sunucuya taşındığında açılabilir.</small>` : '';
+    return `<div class="field">${label}<input type="${type}" id="${id}" name="${f.k}" value="${esc(val)}"${type === 'number' ? ' min="0"' : ''}${req}>${imoBtn}${hint}</div>`;
+  }
+
+  function formPage(sk, id) {
+    const sec = SECTIONS[sk]; if (!sec) return go('');
+    const isNew = id === 'new';
+    const rec = isNew ? null : db.sections[sk].find(r => r.id === id);
+    if (!isNew && !rec) return go('s/' + sk);
+    setHeader((isNew ? 'Yeni: ' : '') + sec.title, true);
+    const val = f => {
+      if (rec && rec[f.k] !== undefined) return rec[f.k];
+      if (f.defFromSettings) return db.settings.remindDays;
+      return f.def !== undefined ? f.def : '';
+    };
+    const st = rec ? expiryState(sec, rec) : null;
+    $app.innerHTML = `
+      ${st ? `<p class="pill big ${st.cls}">${esc(st.text)}</p>` : ''}
+      ${sk === 'contract' && rec ? `<p class="muted">Hizmet süresi: <b>${durationText(contractDays(rec))}</b></p>` : ''}
+      <form id="frm" class="form" novalidate>
+        ${sec.fields.map(f => fieldHtml(f, val(f))).join('')}
+        <div class="actions">
+          <button class="btn" type="submit">Kaydet</button>
+          ${rec ? '<button class="btn danger ghost" type="button" id="del">Sil</button>' : ''}
+        </div>
+      </form>`;
+    const frm = document.getElementById('frm');
+    const imo = document.getElementById('imo-btn');
+    if (imo) imo.onclick = () => toast('IMO ile otomatik doldurma bu prototipte kapalı. Bilgileri elle girebilirsin.');
+    frm.onsubmit = e => {
+      e.preventDefault();
+      const missing = sec.fields.filter(f => f.req && !String(frm.elements[f.k].value || '').trim());
+      if (missing.length) { toast('Doldurulması gereken alan: ' + missing.map(f => f.label).join(', ')); frm.elements[missing[0].k].focus(); return; }
+      const out = rec ? Object.assign({}, rec) : { id: uid(), createdAt: Date.now() };
+      sec.fields.forEach(f => {
+        const el = frm.elements[f.k];
+        if (f.type === 'check') out[f.k] = el.checked;
+        else if (f.type === 'number' || (f.type === 'select' && f.opts === MASK_OPTS)) out[f.k] = el.value === '' ? null : Number(el.value);
+        else out[f.k] = el.value.trim();
+      });
+      if (sec.nonExpiring && out[sec.nonExpiring]) out[sec.expiry] = '';
+      const s = parseDate(out.startDate || out.validFrom), en = parseDate(out.endDate || out.validUntil);
+      if (s && en && en < s) { toast('Bitiş tarihi başlangıçtan önce olamaz.'); return; }
+      out.updatedAt = Date.now();
+      if (rec) db.sections[sk][db.sections[sk].indexOf(rec)] = out; else db.sections[sk].push(out);
+      save(); toast('Kaydedildi');
+      history.back();
+    };
+    const del = document.getElementById('del');
+    if (del) del.onclick = () => {
+      if (!confirm('Bu kaydı silmek istediğine emin misin?')) return;
+      db.sections[sk] = db.sections[sk].filter(r => r !== rec);
+      save(); toast('Silindi'); history.back();
+    };
+  }
+
+  // ---------- Analiz ----------
+  function contractDays(c) {
+    const s = parseDate(c.startDate); if (!s) return 0;
+    const e = parseDate(c.endDate) || today();
+    return Math.max(0, daysBetween(s, e) + 1);
+  }
+  function totalSeaDays() { return db.sections.contract.reduce((t, c) => t + contractDays(c), 0); }
+  function groupDays(key) {
+    const m = {};
+    db.sections.contract.forEach(c => { const k = c[key] || 'Belirtilmemiş'; m[k] = (m[k] || 0) + contractDays(c); });
+    return Object.entries(m).sort((a, b) => b[1] - a[1]);
+  }
+  const COLORS = ['#1f6feb', '#2da44e', '#d29922', '#cf222e', '#8250df', '#1b7c83', '#bf3989', '#6e7781', '#953800', '#0a3069'];
+  function donut(entries) {
+    const total = entries.reduce((s, e) => s + e[1], 0) || 1;
+    let acc = 0; const r = 15.9155;
+    const segs = entries.map((e, i) => {
+      const pct = e[1] / total * 100;
+      const seg = `<circle r="${r}" cx="21" cy="21" fill="transparent" stroke="${COLORS[i % COLORS.length]}" stroke-width="6" stroke-dasharray="${pct} ${100 - pct}" stroke-dashoffset="${25 - acc}"></circle>`;
+      acc += pct; return seg;
+    }).join('');
+    return `<svg viewBox="0 0 42 42" class="donut" role="img">${segs}</svg>`;
+  }
+  function chartBlock(title, entries) {
+    if (!entries.length) return '';
+    const total = entries.reduce((s, e) => s + e[1], 0) || 1;
+    return `<div class="panel"><h3>${esc(title)}</h3><div class="chart">${donut(entries)}<ul class="legend">${entries.map((e, i) => `<li><i style="background:${COLORS[i % COLORS.length]}"></i><span>${esc(e[0])}</span><b>${durationText(e[1])}</b><small>%${Math.round(e[1] / total * 100)}</small></li>`).join('')}</ul></div></div>`;
+  }
+  function analysisPage() {
+    setHeader('Analiz', true);
+    const cs = db.sections.contract;
+    if (!cs.length) { $app.innerHTML = `<p class="empty">Analiz için önce deniz hizmeti (sözleşme) eklemen gerekiyor.</p><a class="btn" href="#/s/contract/new">Sözleşme ekle</a>`; return; }
+    const total = totalSeaDays();
+    const vessels = new Set(cs.map(c => c.vesselName)).size;
+    const longest = cs.reduce((m, c) => contractDays(c) > contractDays(m) ? c : m, cs[0]);
+    $app.innerHTML = `
+      <div class="stats">
+        <div><b>${durationText(total)}</b><small>Toplam deniz hizmeti</small></div>
+        <div><b>${cs.length}</b><small>Sözleşme</small></div>
+        <div><b>${vessels}</b><small>Farklı gemi</small></div>
+        <div><b>${durationText(Math.round(total / cs.length))}</b><small>Ortalama sözleşme</small></div>
+      </div>
+      <p class="muted">En uzun sözleşme: <b>${esc(longest.vesselName)}</b> (${durationText(contractDays(longest))})</p>
+      ${chartBlock('Gemi tipine göre', groupDays('vesselType'))}
+      ${chartBlock('Rütbeye göre', groupDays('rank'))}
+      ${chartBlock('Bayrağa göre', groupDays('flag'))}
+      ${chartBlock('Şirkete göre', groupDays('owner'))}`;
+  }
+
+  // ---------- Bildirimler ----------
+  function alertsPage() {
+    setHeader('Hatırlatmalar', true);
+    const a = alerts();
+    $app.innerHTML = a.length ? `<div class="list">${a.map(x => `<a class="row" href="#/s/${x.key}/${x.rec.id}"><span><b>${esc(x.sec.summary(x.rec))}</b><small>${esc(x.sec.title)} · ${esc(x.sec.expiryLabel || 'Bitiş')}: ${fmt(x.rec[x.sec.expiry])}</small></span><span class="pill ${x.st.cls}">${esc(x.st.text)}</span><span class="chev">›</span></a>`).join('')}</div>
+      <p class="muted small">Hatırlatmalar uygulama açıldığında hesaplanır. Telefona bildirim gönderme bu prototipte yok.</p>`
+      : `<p class="empty">Yaklaşan ya da süresi geçmiş belge yok. 👍</p>`;
+  }
+
+  // ---------- CV ----------
+  const CVL = {
+    en: { personal: 'Personal Details', contact: 'Contact', sea: 'Sea Service', certs: 'Certificates', suff: 'Certificates of Competency', docs: 'Travel Documents', health: 'Medical', edu: 'Education', lang: 'Languages', ref: 'References', insp: 'Inspections Attended', dob: 'Date of birth', nat: 'Nationality', pob: 'Place of birth', native: 'Native language', vessel: 'Vessel', type: 'Type', flag: 'Flag', rank: 'Rank', from: 'From', to: 'To', dur: 'Duration', company: 'Company', issued: 'Issued', expiry: 'Expiry', unlimited: 'Unlimited', present: 'Present', total: 'Total sea service', no: 'No', passport: 'Passport', book: "Seaman's Book", visa: 'Visa', med: 'Medical certificate', vac: 'Vaccination', phone: 'Phone', email: 'E-mail', web: 'Web', addr: 'Address', r: 'Reading', w: 'Writing', l: 'Listening', s: 'Speaking', hidden: 'Available on request' },
+    tr: { personal: 'Kişisel Bilgiler', contact: 'İletişim', sea: 'Deniz Hizmeti', certs: 'Sertifikalar', suff: 'Yeterlikler', docs: 'Seyahat Belgeleri', health: 'Sağlık', edu: 'Eğitim', lang: 'Diller', ref: 'Referanslar', insp: 'Katıldığı Denetimler', dob: 'Doğum tarihi', nat: 'Uyruk', pob: 'Doğum yeri', native: 'Ana dil', vessel: 'Gemi', type: 'Tip', flag: 'Bayrak', rank: 'Rütbe', from: 'Katılış', to: 'Ayrılış', dur: 'Süre', company: 'Şirket', issued: 'Veriliş', expiry: 'Bitiş', unlimited: 'Süresiz', present: 'Devam ediyor', total: 'Toplam deniz hizmeti', no: 'No', passport: 'Pasaport', book: 'Gemiadamı cüzdanı', visa: 'Vize', med: 'Sağlık raporu', vac: 'Aşı', phone: 'Telefon', email: 'E-posta', web: 'Web', addr: 'Adres', r: 'Okuma', w: 'Yazma', l: 'Dinleme', s: 'Konuşma', hidden: 'İstenirse paylaşılır' }
+  };
+  function cvMask(v, st, L) { if (!v) return ''; if (Number(st) === 3) return L.hidden; return maskText(v, Number(st) || 3); }
+  function inc(sk) { return sorted(sk).filter(r => r.isIncludedInCv !== false); }
+  function cvTable(head, rows) { return rows.length ? `<table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''; }
+  function cvPage() {
+    setHeader('CV', true);
+    const lang = localStorage.getItem('mc.cvLang') || 'en';
+    const L = CVL[lang];
+    const p = inc('personal')[0], c = inc('contact')[0];
+    const contracts = inc('contract');
+    const durDays = contracts.reduce((t, x) => t + contractDays(x), 0);
+    const sec = (t, body) => body ? `<section><h3>${esc(t)}</h3>${body}</section>` : '';
+    const docsRows = [];
+    inc('passport').forEach(x => docsRows.push([L.passport + (x.passportType ? ' (' + x.passportType + ')' : ''), cvMask(x.passport, x.maskStatus, L), fmt(x.startDate), fmt(x.endDate)]));
+    inc('seamansBook').forEach(x => docsRows.push([L.book, cvMask(x.seamanBook, x.maskStatus, L), fmt(x.startDate), fmt(x.endDate)]));
+    inc('visa').forEach(x => docsRows.push([L.visa + (x.visaType ? ' – ' + x.visaType : ''), cvMask(x.visaNo, x.maskStatus, L), fmt(x.validFrom), fmt(x.validUntil)]));
+    const medRows = [];
+    inc('health').forEach(x => medRows.push([L.med, cvMask(x.docNumber, x.maskStatus, L), fmt(x.startDate), fmt(x.endDate)]));
+    inc('vaccine').forEach(x => medRows.push([L.vac, cvMask(x.docNumber, x.maskStatus, L), fmt(x.startDate), fmt(x.endDate)]));
+    const exp = (x, k) => x.isNonExpiring ? L.unlimited : fmt(x[k]);
+    $app.innerHTML = `
+      <div class="toolbar no-print">
+        <label>CV dili <select id="cvlang"><option value="en" ${lang === 'en' ? 'selected' : ''}>İngilizce</option><option value="tr" ${lang === 'tr' ? 'selected' : ''}>Türkçe</option></select></label>
+        <button class="btn" id="print">PDF olarak kaydet / yazdır</button>
+      </div>
+      <p class="muted small no-print">Yazdırma ekranında hedef olarak “PDF olarak kaydet”i seçebilirsin. CV’de yalnızca “CV’ye dahil et” işaretli kayıtlar görünür; numaralar belge ayarındaki maskelemeye göre gösterilir.</p>
+      <article class="cv" id="cv">
+        <header>
+          <h1>${esc(p ? p.name + ' ' + p.surname : 'Ad Soyad')}</h1>
+          <p>${esc(contracts[0] ? contracts[0].rank : '')}</p>
+          <p class="cv-contact">${[c && c.phoneNumber ? (c.country ? c.country.split(' ').pop() + ' ' : '') + c.phoneNumber : '', c && c.email, c && c.website, c && [c.cityRes, c.countryRes].filter(Boolean).join(', ')].filter(Boolean).map(esc).join(' · ')}</p>
+        </header>
+        ${p ? sec(L.personal, `<dl>${[[L.dob, fmt(p.dateBirth)], [L.nat, p.nationality], [L.pob, [p.placeOfBirth, p.countryOfBirth].filter(Boolean).join(', ')], [L.native, p.nativeLanguage]].filter(x => x[1]).map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`) : ''}
+        ${sec(L.sea, contracts.length ? `<p><b>${L.total}:</b> ${durationText(durDays, lang)}</p>` + cvTable([L.vessel, L.type, L.flag, 'DWT', 'kW', L.rank, L.company, L.from, L.to, L.dur], contracts.map(x => [x.vesselName + (x.imoNumber ? ' (IMO ' + x.imoNumber + ')' : ''), x.vesselType, x.flag, x.dwt, x.kw, x.rank, x.owner, fmt(x.startDate), x.endDate ? fmt(x.endDate) : L.present, durationText(contractDays(x), lang)])) : '')}
+        ${sec(L.suff, cvTable(['', L.issued, L.expiry], inc('sufficiency').map(x => [x.sufficiencyName, fmt(x.startDate), exp(x, 'endDate')])))}
+        ${sec(L.certs, cvTable(['', L.issued, L.expiry], inc('certificate').map(x => [x.certificate, fmt(x.startDate), exp(x, 'endDate')])))}
+        ${sec(L.docs, cvTable(['', L.no, L.issued, L.expiry], docsRows))}
+        ${sec(L.health, cvTable(['', L.no, L.issued, L.expiry], medRows))}
+        ${sec(L.edu, cvTable(['', '', L.from, L.to], inc('education').map(x => [x.school, [x.department, x.degree].filter(Boolean).join(', '), fmt(x.startDate), fmt(x.endDate)])))}
+        ${sec(L.lang, cvTable(['', L.r, L.w, L.l, L.s], inc('language').map(x => [x.language, x.reading, x.writing, x.listening, x.speaking])))}
+        ${sec(L.insp, cvTable([L.vessel, '', ''], inc('inspection').map(x => [x.vesselName, x.inspection, fmt(x.inspectionDate)])))}
+        ${sec(L.ref, cvTable(['', L.company, L.rank, L.phone, L.email], inc('reference').map(x => [[x.name, x.surname].join(' '), x.company, x.rank, [x.countryCode ? x.countryCode.split(' ').pop() : '', x.phone].join(' ').trim(), x.email])))}
+      </article>`;
+    document.getElementById('cvlang').onchange = e => { localStorage.setItem('mc.cvLang', e.target.value); cvPage(); };
+    document.getElementById('print').onclick = () => window.print();
+  }
+
+  // ---------- Ön yazı ----------
+  function coverTemplate(o) {
+    const p = db.sections.personal[0] || {}, c = db.sections.contact[0] || {};
+    const cs = sorted('contract');
+    const last = cs[0];
+    const types = [...new Set(cs.map(x => x.vesselType).filter(Boolean))].slice(0, 3).join(', ');
+    const name = [p.name, p.surname].filter(Boolean).join(' ') || '[Your name]';
+    const pos = o.position || (last && last.rank) || '[position]';
+    const company = o.company || '[Company]';
+    const lines = [
+      `Dear ${o.contact || 'Crewing Manager'},`,
+      '',
+      `I am writing to apply for the ${pos} position at ${company}.` + (cs.length ? ` I have ${durationText(totalSeaDays(), 'en')} of sea service` + (types ? ` on ${types} vessels` : '') + '.' : ''),
+      last ? `My most recent contract was as ${last.rank} on board ${last.vesselName}${last.vesselType ? ' (' + last.vesselType + ')' : ''}${last.owner ? ' with ' + last.owner : ''}.` : '',
+      o.note ? o.note : '',
+      '',
+      'All my certificates and travel documents are valid, and my detailed CV is attached. I would welcome the opportunity to discuss how I can contribute to your fleet.',
+      '',
+      'Yours sincerely,',
+      name,
+      [c.phoneNumber, c.email].filter(Boolean).join(' · ')
+    ];
+    return lines.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n').replace(/\n{3,}/g, '\n\n');
+  }
+  function coverPage() {
+    setHeader('Ön yazı', true);
+    $app.innerHTML = `
+      <div class="panel">
+        <p class="muted small">Android uygulamasında ön yazıyı yapay zekâ (Gemini) yazıyordu. Bu prototipte API anahtarı kullanılmadığı için onun yerine profil ve sözleşme bilgilerinden hazır bir İngilizce şablon üretiliyor; metni istediğin gibi düzenleyebilirsin.</p>
+        <form id="cf" class="form">
+          <div class="field"><label for="c_company">Şirket</label><input id="c_company" name="company" placeholder="Örn. ABC Shipmanagement"></div>
+          <div class="field"><label for="c_position">Başvurulan pozisyon</label><input id="c_position" name="position" list="dl_rank" placeholder="Örn. Electro-Technical Officer (ETO)"><datalist id="dl_rank">${MD.ranks.map(r => `<option value="${esc(r)}">`).join('')}</datalist></div>
+          <div class="field"><label for="c_contact">Hitap</label><input id="c_contact" name="contact" placeholder="Crewing Manager"></div>
+          <div class="field"><label for="c_note">Eklemek istediğin cümle (isteğe bağlı)</label><textarea id="c_note" name="note" rows="2"></textarea></div>
+          <div class="actions"><button class="btn" type="submit">Taslak oluştur</button><button class="btn ghost" type="button" disabled title="Bu prototipte kapalı">Yapay zekâ ile yaz (kapalı)</button></div>
+        </form>
+      </div>
+      <div class="panel" id="draft" hidden>
+        <h3>Taslak</h3>
+        <textarea id="draft-text" rows="14"></textarea>
+        <div class="actions"><button class="btn" id="save-cl">Kaydet</button><button class="btn ghost" id="copy-cl">Kopyala</button></div>
+      </div>
+      <h3 class="section-h">Kayıtlı ön yazılar</h3>
+      <div class="list">${db.coverLetters.length ? db.coverLetters.slice().reverse().map(cl => `<div class="row col"><span><b>${esc(cl.title || 'Ön yazı')}</b><small>${fmt(cl.date)}</small></span><pre>${esc(cl.content)}</pre><div class="actions"><button class="btn small ghost" data-copy="${cl.id}">Kopyala</button><button class="btn small danger ghost" data-del="${cl.id}">Sil</button></div></div>`).join('') : '<p class="empty">Henüz kayıtlı ön yazı yok.</p>'}</div>`;
+    const cf = document.getElementById('cf');
+    let meta = {};
+    cf.onsubmit = e => {
+      e.preventDefault();
+      meta = Object.fromEntries(new FormData(cf).entries());
+      document.getElementById('draft').hidden = false;
+      document.getElementById('draft-text').value = coverTemplate(meta);
+      const dr = document.getElementById('draft'); if (dr.scrollIntoView) dr.scrollIntoView({ behavior: 'smooth' });
+    };
+    document.getElementById('save-cl').onclick = () => {
+      const content = document.getElementById('draft-text').value.trim(); if (!content) return;
+      const d = new Date();
+      db.coverLetters.push({ id: uid(), title: [meta.company, meta.position].filter(Boolean).join(' – '), content, date: d.toISOString().slice(0, 10) });
+      save(); toast('Ön yazı kaydedildi'); coverPage();
+    };
+    document.getElementById('copy-cl').onclick = () => copy(document.getElementById('draft-text').value);
+    $app.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(db.coverLetters.find(x => x.id === b.dataset.copy).content));
+    $app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Bu ön yazıyı silmek istediğine emin misin?')) { db.coverLetters = db.coverLetters.filter(x => x.id !== b.dataset.del); save(); coverPage(); } });
+  }
+  function copy(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Kopyalandı'), () => toast('Kopyalanamadı, metni elle seçebilirsin')); }
+
+  // ---------- Ayarlar ----------
+  function settingsPage() {
+    setHeader('Ayarlar', true);
+    $app.innerHTML = `
+      <div class="panel">
+        <h3>Hatırlatma</h3>
+        <form id="sf" class="form">
+          <div class="field"><label for="s_rd">Yeni kayıtlarda varsayılan hatırlatma (gün)</label><input type="number" min="1" id="s_rd" value="${db.settings.remindDays}"><small class="hint">Her belgede ayrıca değiştirilebilir. Android sürümündeki “30 ay” hatasını önlemek için süre burada gün olarak tutuluyor.</small></div>
+          <div class="actions"><button class="btn" type="submit">Kaydet</button></div>
+        </form>
+      </div>
+      <div class="panel">
+        <h3>Yedek</h3>
+        <p class="muted small">Veriler yalnızca bu tarayıcıda saklanıyor. Tarayıcı verisi silinirse kaybolur; ara sıra yedek almak iyi olur. Yedek dosyası şifresizdir, paylaşırken dikkatli olmak gerekir.</p>
+        <div class="actions"><button class="btn" id="exp">Yedeği indir (JSON)</button><label class="btn ghost file">Yedekten geri yükle<input type="file" id="imp" accept="application/json,.json" hidden></label></div>
+      </div>
+      <div class="panel">
+        <h3>Veri</h3>
+        <div class="actions"><button class="btn ghost" id="demo">Örnek veriyi yükle</button><button class="btn danger ghost" id="wipe">Tüm verileri sil</button></div>
+      </div>
+      <p class="muted small">Maritime Career web prototipi · sürüm 0.1 · giriş/hesap, bulut eşitleme, IMO sorgusu, fotoğraftan sözleşme okuma ve yapay zekâ ile ön yazı bu sürümde yok.</p>`;
+    document.getElementById('sf').onsubmit = e => { e.preventDefault(); const v = Number(document.getElementById('s_rd').value); if (v > 0) { db.settings.remindDays = v; save(); toast('Kaydedildi'); } };
+    document.getElementById('exp').onclick = () => {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'maritime-career-yedek-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    document.getElementById('imp').onchange = e => {
+      const f = e.target.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          const d = JSON.parse(rd.result);
+          if (!d || typeof d !== 'object' || !d.sections) throw new Error('format');
+          if (!confirm('Mevcut verilerin yerine bu yedek yüklensin mi?')) return;
+          localStorage.setItem(STORE_KEY, JSON.stringify(d)); db = load(); save(); toast('Yedek yüklendi'); go('');
+        } catch (err) { toast('Bu dosya geçerli bir yedek gibi görünmüyor.'); }
+      };
+      rd.readAsText(f);
+    };
+    document.getElementById('demo').onclick = () => { if (isEmpty() || confirm('Örnek veri mevcut kayıtlarına eklenecek. Devam edilsin mi?')) { loadDemo(); toast('Örnek veri yüklendi'); go(''); } };
+    document.getElementById('wipe').onclick = () => { if (confirm('Tüm kayıtlar bu tarayıcıdan silinecek. Emin misin?')) { db = emptyDb(); save(); toast('Tüm veriler silindi'); go(''); } };
+  }
+
+  // ---------- Örnek veri ----------
+  function loadDemo() {
+    const t = today();
+    const add = (days) => { const d = new Date(t); d.setDate(d.getDate() + days); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const put = (k, r) => db.sections[k].push(Object.assign({ id: uid(), isIncludedInCv: true, remindDays: db.settings.remindDays }, r));
+    if (!db.sections.personal.length) put('personal', { name: 'Deniz', surname: 'Yılmaz', sex: 'Male', dateBirth: '1988-04-12', nationality: 'Turkish', countryOfBirth: 'Turkey', placeOfBirth: 'İzmir', nativeLanguage: 'Turkish' });
+    if (!db.sections.contact.length) put('contact', { countryRes: 'Turkey', cityRes: 'İstanbul', country: 'Turkey +90', phoneNumber: '555 000 00 00', email: 'ornek@example.com' });
+    put('education', { school: 'Örnek Denizcilik Fakültesi', department: 'Gemi Elektrik ve Elektronik', degree: 'Lisans', startDate: '2006-09-15', endDate: '2010-06-20' });
+    put('language', { language: 'English', reading: 'B2-Upper Intermediate', writing: 'B2-Upper Intermediate', listening: 'B2-Upper Intermediate', speaking: 'B1-Intermediate' });
+    put('sufficiency', { sufficiencyName: MD.sufficiencies.find(s => /Electro/i.test(s)) || MD.sufficiencies[0], startDate: '2021-03-01', endDate: add(45) });
+    put('certificate', { certificate: MD.certificates[0], startDate: '2022-01-10', endDate: add(400) });
+    put('certificate', { certificate: MD.certificates[1] || MD.certificates[0], startDate: '2015-05-10', endDate: '', isNonExpiring: true });
+    put('passport', { passportType: 'Ordinary', passport: 'U12345678', placeOfIssue: 'İstanbul', startDate: '2020-02-01', endDate: add(-10), maskStatus: 2 });
+    put('seamansBook', { seamanBook: 'IST-123456', portOfRegistry: 'İstanbul', placeOfIssue: 'İstanbul', startDate: '2019-06-01', endDate: add(900), maskStatus: 2 });
+    put('health', { docNumber: 'SR-2024-001', institution: 'Örnek Hastanesi', startDate: '2024-11-01', endDate: add(20), maskStatus: 3 });
+    put('contract', { vesselName: 'MV Örnek Yıldız', imoNumber: '9000001', owner: 'Örnek Denizcilik A.Ş.', flag: 'Malta', vesselType: 'Bulk Carrier', rank: 'Electro-Technical Officer (ETO)', startDate: '2023-02-10', endDate: '2023-08-25', dwt: '82000', kw: '9800' });
+    put('contract', { vesselName: 'MT Örnek Mavi', imoNumber: '9000002', owner: 'Örnek Tanker Ltd.', flag: 'Marshall Islands', vesselType: 'Chemical Tanker', rank: 'Electro-Technical Officer (ETO)', startDate: '2024-01-05', endDate: '2024-06-30', dwt: '19900', kw: '6100' });
+    put('contract', { vesselName: 'MV Örnek Rüzgâr', imoNumber: '9000003', owner: 'Örnek Denizcilik A.Ş.', flag: 'Panama', vesselType: 'Container', rank: 'Electrician', startDate: '2021-05-01', endDate: '2021-11-15', dwt: '45000', kw: '21000' });
+    put('inspection', { vesselName: 'MT Örnek Mavi', inspection: MD.inspection[0], inspectionDate: '2024-03-14' });
+    put('drill', { vesselName: 'MT Örnek Mavi', drill: MD.drills[0], drillDate: '2024-02-01' });
+    put('reference', { name: 'Ali', surname: 'Kaptan', company: 'Örnek Tanker Ltd.', rank: 'Master', countryCode: 'Turkey +90', phone: '555 111 11 11', email: 'referans@example.com' });
+    put('note', { vesselName: 'MT Örnek Mavi', title: 'Jeneratör bakım notu', content: 'Örnek not metni.' });
+    save();
+  }
+
+  // ---------- Toast ----------
+  let tt;
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  updateBadge();
+  render();
+})();
