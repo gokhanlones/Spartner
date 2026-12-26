@@ -162,3 +162,32 @@ body.is-home .container { padding-top: 0; }
   .cv { box-shadow: none; padding: 0; }
   @page { margin: 14mm; }
 }
+
+/* Giriş */
+body.is-auth .topbar, body.is-auth .tabbar { display: none !important; }
+body.is-auth { background: var(--navy); }
+body.is-auth .container { padding-top: 0; padding-bottom: 32px; }
+.splash { min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--soft); }
+.splash svg { width: 40px; height: 40px; color: var(--gold); }
+.login { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; gap: 28px; padding: max(40px, env(safe-area-inset-top)) 4px 24px; }
+.login-brand { color: #fff; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.mark.big { width: 56px; height: 56px; border-radius: 16px; margin-bottom: 10px; }
+.mark.big svg { width: 30px; height: 30px; color: var(--navy); stroke-width: 2; }
+.login-brand h1 { margin: 0; font-family: "Space Grotesk", Inter, sans-serif; font-size: 34px; font-weight: 600; }
+.login-brand p { margin: 0; color: var(--soft); font-size: 15px; }
+.login-box { background: #fff; border-radius: 20px; padding: 22px 18px; display: flex; flex-direction: column; gap: 12px; }
+.login-box h2 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
+.sso { font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); background: #fff; border: 1px solid #d8d0bd; border-radius: 12px; min-height: 50px; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; }
+.sso:disabled { opacity: .5; cursor: not-allowed; }
+.sso-note { margin: 0; font-size: 12px; color: var(--muted); }
+.login-warn { margin: 0; font-size: 13px; color: var(--warn); background: var(--warn-bg); border-radius: 10px; padding: 10px 12px; }
+.login-err { margin: 0; font-size: 13px; color: var(--bad); min-height: 0; }
+.login-err:empty { display: none; }
+.or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.btn.wide { width: 100%; }
+.acct { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.acct img, .acct .mark { width: 44px; height: 44px; border-radius: 22px; object-fit: cover; flex: none; }
+.acct .mark { background: var(--sand); color: var(--navy); }
+.acct span { display: flex; flex-direction: column; min-width: 0; }
+.acct small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
