@@ -1,0 +1,244 @@
+// Bölüm tanımları: Android uygulamasındaki Room tablolarının (MaritimeEntities.kt) web karşılığı.
+// Alan tipleri: text, date, select, number, textarea, check, email, tel, url
+(function () {
+  const MASK = [
+    { v: 1, t: 'Göster' },
+    { v: 2, t: 'Kısmen göster' },
+    { v: 3, t: 'Gizle' }
+  ];
+  const cv = { k: 'isIncludedInCv', label: "CV'ye dahil et", type: 'check', def: true };
+  const remind = { k: 'remindDays', label: 'Kaç gün önce hatırlatılsın', type: 'number', defFromSettings: true, hint: 'Bitiş tarihinden bu kadar gün önce uyarı gösterilir.' };
+  const mask = (k, label) => ({ k: k || 'maskStatus', label: label || "CV'de numara", type: 'select', opts: MASK, def: 3 });
+
+  window.GROUPS = {
+    genel: { title: 'Genel', icon: '👤', desc: 'Kişisel bilgiler, iletişim, eğitim ve diller', sections: ['personal', 'contact', 'education', 'language'] },
+    belgeler: { title: 'Belgeler', icon: '📄', desc: 'Sertifika, yeterlik, cüzdan, pasaport, vize, sağlık ve aşı', sections: ['certificate', 'sufficiency', 'seamansBook', 'passport', 'visa', 'health', 'vaccine'] },
+    sozlesme: { title: 'Sözleşmeler', icon: '🚢', desc: 'Deniz hizmeti, referanslar, denetim, tatbikat ve notlar', sections: ['contract', 'reference', 'inspection', 'drill', 'note'] }
+  };
+
+  window.SECTIONS = {
+    personal: {
+      title: 'Kişisel bilgiler', single: true,
+      summary: r => [r.name, r.surname].filter(Boolean).join(' '),
+      fields: [
+        { k: 'name', label: 'Ad', type: 'text', req: true },
+        { k: 'surname', label: 'Soyad', type: 'text', req: true },
+        { k: 'sex', label: 'Cinsiyet', type: 'select', opts: 'Sex' },
+        { k: 'dateBirth', label: 'Doğum tarihi', type: 'date' },
+        { k: 'nationality', label: 'Uyruk', type: 'select', opts: 'Nationality' },
+        { k: 'countryOfBirth', label: 'Doğum ülkesi', type: 'select', opts: 'Country' },
+        { k: 'placeOfBirth', label: 'Doğum yeri', type: 'text' },
+        { k: 'nativeLanguage', label: 'Ana dil', type: 'select', opts: 'Language' },
+        cv
+      ]
+    },
+    contact: {
+      title: 'İletişim', single: true,
+      summary: r => [r.cityRes, r.countryRes].filter(Boolean).join(', '),
+      fields: [
+        { k: 'countryRes', label: 'Yaşadığın ülke', type: 'select', opts: 'Country' },
+        { k: 'cityRes', label: 'Şehir', type: 'text' },
+        { k: 'address', label: 'Adres', type: 'textarea' },
+        { k: 'postalCode', label: 'Posta kodu', type: 'text' },
+        { k: 'country', label: 'Telefon ülke kodu', type: 'select', opts: 'countryCodes' },
+        { k: 'phoneNumber', label: 'Telefon', type: 'tel' },
+        { k: 'email', label: 'E-posta', type: 'email' },
+        { k: 'website', label: 'Web sitesi / LinkedIn', type: 'url' },
+        cv
+      ]
+    },
+    education: {
+      title: 'Eğitim',
+      summary: r => r.school,
+      sub: r => [r.department, r.degree].filter(Boolean).join(' · '),
+      sortBy: 'startDate',
+      fields: [
+        { k: 'school', label: 'Okul', type: 'text', req: true },
+        { k: 'department', label: 'Bölüm', type: 'text' },
+        { k: 'degree', label: 'Derece', type: 'text' },
+        { k: 'startDate', label: 'Başlangıç', type: 'date' },
+        { k: 'endDate', label: 'Bitiş', type: 'date' },
+        cv
+      ]
+    },
+    language: {
+      title: 'Diller',
+      summary: r => r.language,
+      sub: r => `Okuma ${short(r.reading)} · Yazma ${short(r.writing)} · Dinleme ${short(r.listening)} · Konuşma ${short(r.speaking)}`,
+      fields: [
+        { k: 'language', label: 'Dil', type: 'select', opts: 'Language', req: true },
+        { k: 'reading', label: 'Okuma', type: 'select', opts: 'levelLang' },
+        { k: 'writing', label: 'Yazma', type: 'select', opts: 'levelLang' },
+        { k: 'listening', label: 'Dinleme', type: 'select', opts: 'levelLang' },
+        { k: 'speaking', label: 'Konuşma', type: 'select', opts: 'levelLang' },
+        cv
+      ]
+    },
+    certificate: {
+      title: 'Sertifikalar', expiry: 'endDate', nonExpiring: 'isNonExpiring',
+      summary: r => r.certificate, sortBy: 'endDate',
+      fields: [
+        { k: 'certificate', label: 'Sertifika', type: 'select', opts: 'certificates', allowCustom: true, req: true },
+        { k: 'startDate', label: 'Veriliş tarihi', type: 'date' },
+        { k: 'endDate', label: 'Bitiş tarihi', type: 'date' },
+        { k: 'isNonExpiring', label: 'Süresiz', type: 'check', def: false },
+        cv, remind
+      ]
+    },
+    sufficiency: {
+      title: 'Yeterlikler', expiry: 'endDate', nonExpiring: 'isNonExpiring',
+      summary: r => r.sufficiencyName, sortBy: 'endDate',
+      fields: [
+        { k: 'sufficiencyName', label: 'Yeterlik', type: 'select', opts: 'sufficiencies', allowCustom: true, req: true },
+        { k: 'startDate', label: 'Veriliş tarihi', type: 'date' },
+        { k: 'endDate', label: 'Bitiş tarihi', type: 'date' },
+        { k: 'isNonExpiring', label: 'Süresiz', type: 'check', def: false },
+        cv, remind
+      ]
+    },
+    seamansBook: {
+      title: 'Gemiadamı cüzdanı', expiry: 'endDate', masked: 'seamanBook',
+      summary: r => 'Cüzdan ' + maskText(r.seamanBook, 2),
+      sub: r => [r.portOfRegistry, r.placeOfIssue].filter(Boolean).join(' · '),
+      fields: [
+        { k: 'seamanBook', label: 'Cüzdan numarası', type: 'text', req: true },
+        { k: 'portOfRegistry', label: 'Bağlama limanı', type: 'text' },
+        { k: 'registrationNumber', label: 'Sicil numarası', type: 'text' },
+        { k: 'placeOfIssue', label: 'Veriliş yeri', type: 'text' },
+        { k: 'startDate', label: 'Veriliş tarihi', type: 'date' },
+        { k: 'endDate', label: 'Bitiş tarihi', type: 'date' },
+        mask(), cv, remind
+      ]
+    },
+    passport: {
+      title: 'Pasaport', expiry: 'endDate', masked: 'passport',
+      summary: r => 'Pasaport ' + maskText(r.passport, 2),
+      sub: r => [r.passportType, r.placeOfIssue].filter(Boolean).join(' · '),
+      fields: [
+        { k: 'passportType', label: 'Pasaport türü', type: 'select', opts: 'passportType' },
+        { k: 'passport', label: 'Pasaport numarası', type: 'text', req: true },
+        { k: 'placeOfIssue', label: 'Veriliş yeri', type: 'text' },
+        { k: 'startDate', label: 'Veriliş tarihi', type: 'date' },
+        { k: 'endDate', label: 'Bitiş tarihi', type: 'date' },
+        mask(), cv, remind
+      ]
+    },
+    visa: {
+      title: 'Vizeler', expiry: 'validUntil', masked: 'visaNo',
+      summary: r => r.visaType || 'Vize', sub: r => r.issuePlace,
+      sortBy: 'validUntil',
+      fields: [
+        { k: 'visaType', label: 'Vize türü', type: 'select', opts: 'visaType', req: true },
+        { k: 'visaNo', label: 'Vize numarası', type: 'text' },
+        { k: 'passportNo', label: 'Pasaport numarası', type: 'text' },
+        { k: 'issuePlace', label: 'Veriliş yeri', type: 'text' },
+        { k: 'validFrom', label: 'Geçerlilik başlangıcı', type: 'date' },
+        { k: 'validUntil', label: 'Geçerlilik bitişi', type: 'date' },
+        { k: 'durationOfStay', label: 'Kalış süresi', type: 'text' },
+        { k: 'numberOfEntries', label: 'Giriş sayısı', type: 'select', opts: 'numberEntries' },
+        mask('maskStatus', "CV'de vize no"), mask('passportMaskStatus', "CV'de pasaport no"), cv, remind
+      ]
+    },
+    health: {
+      title: 'Sağlık raporu', expiry: 'endDate', masked: 'docNumber',
+      summary: r => r.institution || 'Sağlık raporu', sub: r => 'Belge ' + maskText(r.docNumber, 2),
+      fields: [
+        { k: 'docNumber', label: 'Belge numarası', type: 'text', req: true },
+        { k: 'institution', label: 'Kurum', type: 'text' },
+        { k: 'startDate', label: 'Veriliş tarihi', type: 'date' },
+        { k: 'endDate', label: 'Bitiş tarihi', type: 'date' },
+        mask(), cv, remind
+      ]
+    },
+    vaccine: {
+      title: 'Aşı belgeleri', expiry: 'endDate', masked: 'docNumber',
+      summary: r => r.institution || 'Aşı belgesi', sub: r => 'Belge ' + maskText(r.docNumber, 2),
+      fields: [
+        { k: 'docNumber', label: 'Belge numarası', type: 'text', req: true },
+        { k: 'institution', label: 'Kurum', type: 'text' },
+        { k: 'startDate', label: 'Veriliş tarihi', type: 'date' },
+        { k: 'endDate', label: 'Bitiş tarihi', type: 'date' },
+        mask(), cv, remind
+      ]
+    },
+    contract: {
+      title: 'Deniz hizmeti (sözleşmeler)', expiry: 'endDate', expiryLabel: 'Sözleşme bitişi', futureOnly: true,
+      summary: r => r.vesselName, sub: r => [r.rank, r.vesselType, r.flag].filter(Boolean).join(' · '),
+      sortBy: 'startDate', sortDesc: true,
+      fields: [
+        { k: 'vesselName', label: 'Gemi adı', type: 'text', req: true },
+        { k: 'imoNumber', label: 'IMO numarası', type: 'text', imo: true },
+        { k: 'owner', label: 'Armatör / şirket', type: 'text' },
+        { k: 'flag', label: 'Bayrak', type: 'select', opts: 'flags', allowCustom: true },
+        { k: 'vesselType', label: 'Gemi tipi', type: 'select', opts: 'vesselTypes', allowCustom: true },
+        { k: 'rank', label: 'Rütbe', type: 'select', opts: 'ranks', req: true },
+        { k: 'sufficiency', label: 'Kullanılan yeterlik', type: 'select', opts: 'sufficiencies', allowCustom: true },
+        { k: 'startDate', label: 'Katılış tarihi', type: 'date', req: true },
+        { k: 'endDate', label: 'Ayrılış tarihi', type: 'date', hint: 'Hâlâ gemideysen boş bırakabilirsin.' },
+        { k: 'dwt', label: 'DWT', type: 'text' },
+        { k: 'kw', label: 'Makine gücü (kW)', type: 'text' },
+        { k: 'mainEngine', label: 'Ana makine', type: 'text' },
+        { k: 'yearBuild', label: 'İnşa yılı', type: 'text' },
+        { k: 'placeBuild', label: 'İnşa yeri', type: 'text' },
+        { k: 'netTonnage', label: 'Net tonaj', type: 'text' },
+        { k: 'cargoOperation', label: 'Yük operasyonu / tahliye sistemi', type: 'select', opts: 'shipDischargeSystems', allowCustom: true },
+        cv,
+        { k: 'remindDays', label: 'Sözleşme bitişinden kaç gün önce hatırlatılsın', type: 'number', defFromSettings: true }
+      ]
+    },
+    reference: {
+      title: 'Referanslar',
+      summary: r => [r.name, r.surname].filter(Boolean).join(' '), sub: r => [r.rank, r.company].filter(Boolean).join(' · '),
+      fields: [
+        { k: 'name', label: 'Ad', type: 'text', req: true },
+        { k: 'surname', label: 'Soyad', type: 'text' },
+        { k: 'company', label: 'Şirket', type: 'text' },
+        { k: 'rank', label: 'Rütbe / unvan', type: 'select', opts: 'ranks', allowCustom: true },
+        { k: 'countryCode', label: 'Ülke kodu', type: 'select', opts: 'countryCodes' },
+        { k: 'phone', label: 'Telefon', type: 'tel' },
+        { k: 'email', label: 'E-posta', type: 'email' },
+        cv
+      ]
+    },
+    inspection: {
+      title: 'Denetimler (survey)',
+      summary: r => r.inspection, sub: r => r.vesselName, sortBy: 'inspectionDate', sortDesc: true, dateKey: 'inspectionDate',
+      fields: [
+        { k: 'vesselName', label: 'Gemi', type: 'vessel', req: true },
+        { k: 'inspection', label: 'Denetim', type: 'select', opts: 'inspection', allowCustom: true, req: true },
+        { k: 'inspectionDate', label: 'Tarih', type: 'date' },
+        cv
+      ]
+    },
+    drill: {
+      title: 'Tatbikatlar',
+      summary: r => r.drill, sub: r => r.vesselName, sortBy: 'drillDate', sortDesc: true, dateKey: 'drillDate',
+      fields: [
+        { k: 'vesselName', label: 'Gemi', type: 'vessel', req: true },
+        { k: 'drill', label: 'Tatbikat', type: 'select', opts: 'drills', allowCustom: true, req: true },
+        { k: 'drillDate', label: 'Tarih', type: 'date' }
+      ]
+    },
+    note: {
+      title: 'Notlar',
+      summary: r => r.title, sub: r => r.vesselName,
+      fields: [
+        { k: 'vesselName', label: 'Gemi', type: 'vessel' },
+        { k: 'title', label: 'Başlık', type: 'text', req: true },
+        { k: 'content', label: 'Not', type: 'textarea' }
+      ]
+    }
+  };
+
+  function short(v) { return v ? String(v).split('-')[0] : '-'; }
+  function maskText(v, status) {
+    if (!v) return '';
+    if (status === 1) return v;
+    if (status === 3) return '••••';
+    const s = String(v);
+    if (s.length <= 4) return s[0] + '•'.repeat(s.length - 1);
+    return s.slice(0, 2) + '•'.repeat(s.length - 4) + s.slice(-2);
+  }
+  window.maskText = maskText;
+  window.MASK_OPTS = MASK;
+})();
