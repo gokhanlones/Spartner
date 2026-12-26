@@ -115,11 +115,34 @@
     [/^cv$/, cvPage],
     [/^onyazi$/, coverPage],
     [/^bildirimler$/, alertsPage],
-    [/^ayarlar$/, settingsPage]
+    [/^ayarlar$/, settingsPage],
+    [/^giris$/, loginPage]
   ];
+  // ---------- Oturum (Firebase ile giriş ya da misafir) ----------
+  const GUEST_KEY = 'mc.guest';
+  const auth = () => window.MCAuth || { ready: false, configured: false, user: null };
+  let authTimedOut = false;
+  setTimeout(() => { authTimedOut = true; if (!auth().ready) render(); }, 5000);
+  window.addEventListener('mc-auth', () => {
+    if (auth().user) localStorage.removeItem(GUEST_KEY);
+    render();
+  });
+  const authReady = () => auth().ready || authTimedOut;
+  const hasSession = () => !!auth().user || localStorage.getItem(GUEST_KEY) === '1';
+  function splash() {
+    setHeader('Maritime Career', false);
+    document.body.classList.add('is-auth');
+    $tabbar.hidden = true;
+    $app.innerHTML = `<div class="splash">${icon('anchor')}<span>Yükleniyor…</span></div>`;
+  }
   function go(path) { location.hash = '#/' + path; }
   function render() {
     const path = location.hash.replace(/^#\/?/, '');
+    if (path !== 'giris' && !hasSession()) {
+      if (!authReady()) return splash();
+      return go('giris');
+    }
+    if (path === 'giris' && auth().user) return go('');
     for (const [re, fn] of routes) {
       const m = path.match(re);
       if (m) { window.scrollTo(0, 0); fn(...m.slice(1)); return; }
@@ -140,8 +163,9 @@
     $title.textContent = title; $back.hidden = !showBack;
     document.title = (path === '' ? '' : title + ' · ') + 'Maritime Career';
     document.body.classList.toggle('is-home', path === '');
+    document.body.classList.toggle('is-auth', path === 'giris');
     const isForm = /^s\/\w+\/[\w-]+$/.test(path);
-    $tabbar.hidden = isForm;
+    $tabbar.hidden = isForm || path === 'giris';
     $tabbar.innerHTML = TABS.map(t => { const on = t.match(path); return `<a href="#/${t.href}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''} >${icon(t.icon)}<span>${t.label}</span></a>`; }).join('');
   }
 
@@ -160,7 +184,9 @@
     const seaDays = totalSeaDays();
     const contracts = sorted('contract');
     const vessels = new Set(contracts.map(c => c.vesselName).filter(Boolean)).size;
-    const initials = p ? (((p.name || '')[0] || '') + ((p.surname || '')[0] || '')).toUpperCase() : '';
+    const u = auth().user;
+    const displayName = p ? p.name + ' ' + p.surname : (u && u.name) || '';
+    const initials = displayName ? displayName.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() : '';
     const [big, rest] = durationParts(seaDays);
     const docCount = GROUPS.belgeler.sections.reduce((t, k) => t + db.sections[k].length, 0);
     const docWarn = a.filter(x => GROUPS.belgeler.sections.includes(x.key)).length;
@@ -171,7 +197,7 @@
         <div class="hero-top">
           <a href="#/g/genel" class="who" aria-label="Profil">
             <span class="mark">${initials ? esc(initials) : icon('anchor')}</span>
-            <span class="who-t"><small>${greeting()}</small><b>${p ? esc(p.name + ' ' + p.surname) : 'Maritime Career'}</b></span>
+            <span class="who-t"><small>${greeting()}</small><b>${displayName ? esc(displayName) : 'Maritime Career'}</b></span>
           </a>
           <a href="#/bildirimler" class="icon-btn dark" aria-label="${a.length ? 'Hatırlatmalar, ' + a.length + ' uyarı' : 'Hatırlatmalar'}">${icon('bell')}${a.length ? `<span class="count">${a.length}</span>` : ''}</a>
         </div>
@@ -284,8 +310,15 @@
     const rec = isNew ? null : db.sections[sk].find(r => r.id === id);
     if (!isNew && !rec) return go('s/' + sk);
     setHeader((isNew ? 'Yeni: ' : '') + sec.title, true);
+    const u = auth().user;
+    const nameParts = u && u.name ? u.name.trim().split(/\s+/) : [];
+    const fromAccount = isNew && u ? ({
+      personal: { name: nameParts.slice(0, -1).join(' ') || nameParts[0] || '', surname: nameParts.length > 1 ? nameParts[nameParts.length - 1] : '' },
+      contact: { email: u.email }
+    }[sk] || {}) : {};
     const val = f => {
       if (rec && rec[f.k] !== undefined) return rec[f.k];
+      if (fromAccount[f.k]) return fromAccount[f.k];
       if (f.defFromSettings) return db.settings.remindDays;
       return f.def !== undefined ? f.def : '';
     };
@@ -504,10 +537,61 @@
   }
   function copy(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Kopyalandı'), () => toast('Kopyalanamadı, metni elle seçebilirsin')); }
 
+  // ---------- Giriş ----------
+  const GOOGLE_LOGO = '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.3 5.7c4.3-3.9 7-9.8 7-17.1z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.3-5.7c-2 1.4-4.7 2.3-8.6 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>';
+  const MS_LOGO = '<svg viewBox="0 0 21 21" width="18" height="18" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#F25022"/><rect x="11" y="1" width="9" height="9" fill="#7FBA00"/><rect x="1" y="11" width="9" height="9" fill="#00A4EF"/><rect x="11" y="11" width="9" height="9" fill="#FFB900"/></svg>';
+  function loginPage() {
+    setHeader('Giriş', false);
+    const A = auth();
+    const off = !A.configured;
+    $app.innerHTML = `
+      <section class="login">
+        <div class="login-brand">
+          <span class="mark big">${icon('anchor')}</span>
+          <h1>Maritime Career</h1>
+          <p>Belgelerin, deniz hizmetin ve CV’n tek yerde.</p>
+        </div>
+        <div class="login-box">
+          <h2>Giriş yap ya da kayıt ol</h2>
+          <button class="sso" id="g-btn" ${off ? 'disabled' : ''}>${GOOGLE_LOGO}<span>Google ile devam et</span></button>
+          <button class="sso" id="m-btn" ${off ? 'disabled' : ''}>${MS_LOGO}<span>Microsoft ile devam et</span></button>
+          <p class="sso-note">Gmail hesabın için Google’ı, Hotmail, Outlook ya da Live hesabın için Microsoft’u seçebilirsin. İlk girişte hesabın otomatik oluşturulur.</p>
+          ${off ? `<p class="login-warn">${A.loadFailed ? 'Giriş servisine şu an ulaşılamıyor.' : 'Google ve Microsoft ile giriş için Firebase ayarı henüz yapılmadı.'} Bu sırada misafir olarak devam edebilirsin.</p>` : ''}
+          <p class="login-err" id="login-err" role="alert">${A.error ? esc(A.error) : ''}</p>
+          <div class="or"><span>ya da</span></div>
+          <button class="btn ghost wide" id="guest-btn">Misafir olarak devam et</button>
+          <p class="sso-note">Verilerin şimdilik yalnızca bu cihazda, tarayıcıda saklanır. Giriş yapman bunu değiştirmez.</p>
+        </div>
+      </section>`;
+    const err = document.getElementById('login-err');
+    const go2 = kind => async () => {
+      err.textContent = '';
+      const b = document.getElementById(kind === 'google' ? 'g-btn' : 'm-btn');
+      b.disabled = true;
+      try { await auth().signIn(kind); }
+      catch (e) { err.textContent = auth().message(e); }
+      finally { b.disabled = false; }
+    };
+    if (!off) { document.getElementById('g-btn').onclick = go2('google'); document.getElementById('m-btn').onclick = go2('microsoft'); }
+    document.getElementById('guest-btn').onclick = () => { localStorage.setItem(GUEST_KEY, '1'); go(''); };
+  }
+
   // ---------- Ayarlar ----------
+  function accountPanel() {
+    const u = auth().user;
+    if (u) {
+      const prov = u.provider === 'google.com' ? 'Google' : u.provider === 'microsoft.com' ? 'Microsoft' : 'Hesap';
+      return `<div class="panel"><h3>Hesap</h3>
+        <div class="acct">${u.photo ? `<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="mark">${icon('user')}</span>`}<span><b>${esc(u.name || u.email)}</b><small>${esc(u.email)} · ${prov} ile giriş</small></span></div>
+        <div class="actions"><button class="btn ghost" id="signout">Çıkış yap</button></div></div>`;
+    }
+    return `<div class="panel"><h3>Hesap</h3><p class="muted small">Misafir olarak kullanıyorsun. Google ya da Microsoft hesabınla giriş yapabilirsin.</p>
+      <div class="actions"><button class="btn" id="signin">Giriş yap</button></div></div>`;
+  }
   function settingsPage() {
     setHeader('Ayarlar', true);
     $app.innerHTML = `
+      ${accountPanel()}
       <div class="panel">
         <h3>Hatırlatma</h3>
         <form id="sf" class="form">
@@ -524,7 +608,11 @@
         <h3>Veri</h3>
         <div class="actions"><button class="btn ghost" id="demo">Örnek veriyi yükle</button><button class="btn danger ghost" id="wipe">Tüm verileri sil</button></div>
       </div>
-      <p class="muted small">Maritime Career web prototipi · sürüm 0.1 · giriş/hesap, bulut eşitleme, IMO sorgusu, fotoğraftan sözleşme okuma ve yapay zekâ ile ön yazı bu sürümde yok.</p>`;
+      <p class="muted small">Maritime Career web prototipi · sürüm 0.1 · bulut eşitleme, IMO sorgusu, fotoğraftan sözleşme okuma ve yapay zekâ ile ön yazı bu sürümde yok.</p>`;
+    const so = document.getElementById('signout');
+    if (so) so.onclick = async () => { await auth().signOut(); localStorage.removeItem(GUEST_KEY); toast('Çıkış yapıldı'); go('giris'); };
+    const si = document.getElementById('signin');
+    if (si) si.onclick = () => { localStorage.removeItem(GUEST_KEY); go('giris'); };
     document.getElementById('sf').onsubmit = e => { e.preventDefault(); const v = Number(document.getElementById('s_rd').value); if (v > 0) { db.settings.remindDays = v; save(); toast('Kaydedildi'); } };
     document.getElementById('exp').onclick = () => {
       const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
