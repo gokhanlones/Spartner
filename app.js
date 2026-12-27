@@ -514,7 +514,22 @@
   };
   function cvMask(v, st, L) { if (!v) return ''; if (Number(st) === 3) return L.hidden; return maskText(v, Number(st) || 3); }
   function inc(sk) { return sorted(sk).filter(r => r.isIncludedInCv !== false); }
-  const vesselMeta = x => [x.vesselType, x.flag, x.imoNumber ? 'IMO ' + x.imoNumber : '', x.dwt ? x.dwt + ' DWT' : '', x.kw ? x.kw + ' kW' : ''].filter(Boolean).join(' · ');
+  // Deniz hizmeti: başlıklar solda tek sütun, her gemi karşısında bir sütun; sığmayan gemiler alt blokta devam eder.
+  function shipBlocks(contracts, L, lang, per) {
+    const rows = [
+      [L.vessel, x => x.vesselName, 'vn'], [L.type, x => x.vesselType], [L.flag, x => x.flag], ['IMO', x => x.imoNumber],
+      ['DWT', x => x.dwt], ['kW', x => x.kw], [L.rank, x => x.rank], [L.company, x => x.owner],
+      [L.from, x => fmt(x.startDate)], [L.to, x => x.endDate ? fmt(x.endDate) : L.present], [L.dur, x => durationText(contractDays(x), lang)]
+    ].filter(r => contracts.some(x => r[1](x)));
+    const out = [];
+    for (let i = 0; i < contracts.length; i += per) {
+      const group = contracts.slice(i, i + per);
+      const pad = Array(per - group.length).fill(null);
+      out.push(`<table class="cv-ships"><colgroup><col class="lab">${Array(per).fill('<col>').join('')}</colgroup><tbody>${rows.map(([label, get, cls]) =>
+        `<tr${cls ? ` class="${cls}"` : ''}><th scope="row">${esc(label)}</th>${group.map(x => `<td>${esc(get(x) || '')}</td>`).join('')}${pad.map(() => '<td></td>').join('')}</tr>`).join('')}</tbody></table>`);
+    }
+    return out.join('');
+  }
   function cvTable(head, rows) { return rows.length ? `<table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => c && typeof c === 'object' ? `<td${c.cls ? ` class="${c.cls}"` : ''}>${c.html}</td>` : `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''; }
   function cvPage() {
     setHeader('CV', true);
@@ -534,18 +549,14 @@
     const exp = (x, k) => x.isNonExpiring ? L.unlimited : fmt(x[k]);
     $app.innerHTML = `
       <button type="button" class="lang-btn no-print" id="cvlang" aria-haspopup="dialog"><span>${t('CV dili')}</span><b>${CV_LANGS[lang]}</b>${icon('back')}</button>
-      <article class="cv" id="cv" lang="${lang}">
+      <div class="paper-wrap" id="paper-wrap"><div class="paper" id="paper"><article class="cv cv-pdf" id="cv" lang="${lang}">
         <header>
           <h1>${esc(p ? p.name + ' ' + p.surname : t('Ad Soyad'))}</h1>
           <p>${esc(contracts[0] ? contracts[0].rank : '')}</p>
           <p class="cv-contact">${[c && c.phoneNumber ? (c.country ? c.country.split(' ').pop() + ' ' : '') + c.phoneNumber : '', c && c.email, c && c.website, c && [c.cityRes, c.countryRes].filter(Boolean).join(', ')].filter(Boolean).map(esc).join(' · ')}</p>
         </header>
         ${p ? sec(L.personal, `<dl>${[[L.dob, fmt(p.dateBirth)], [L.nat, p.nationality], [L.pob, [p.placeOfBirth, p.countryOfBirth].filter(Boolean).join(', ')], [L.native, p.nativeLanguage]].filter(x => x[1]).map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`) : ''}
-        ${sec(L.sea, contracts.length ? `<p><b>${L.total}:</b> ${durationText(durDays, lang)}</p>` + cvTable([L.vessel, L.rank, L.company, L.period, L.dur], contracts.map(x => [
-          { html: `<b>${esc(x.vesselName)}</b>${vesselMeta(x) ? `<small>${esc(vesselMeta(x))}</small>` : ''}` },
-          x.rank, x.owner,
-          { html: `${esc(fmt(x.startDate))}<br>${esc(x.endDate ? fmt(x.endDate) : L.present)}`, cls: 'nw' },
-          { html: esc(durationText(contractDays(x), lang)), cls: 'nw' }])) : '')}
+        ${sec(L.sea, contracts.length ? `<p><b>${L.total}:</b> ${durationText(durDays, lang)}</p>${shipBlocks(contracts, L, lang, 3)}` : '')}
         ${sec(L.suff, cvTable(['', L.issued, L.expiry], inc('sufficiency').map(x => [x.sufficiencyName, fmt(x.startDate), exp(x, 'endDate')])))}
         ${sec(L.certs, cvTable(['', L.issued, L.expiry], inc('certificate').map(x => [x.certificate, fmt(x.startDate), exp(x, 'endDate')])))}
         ${sec(L.docs, cvTable(['', L.no, L.issued, L.expiry], docsRows))}
@@ -557,7 +568,7 @@
           [x.name, x.surname].filter(Boolean).join(' '),
           { html: `${esc(x.company || '')}${x.rank ? `<small>${esc(x.rank)}</small>` : ''}` },
           { html: [[x.countryCode ? x.countryCode.split(' ').pop() : '', x.phone].join(' ').trim(), x.email].filter(Boolean).map(esc).join('<br>') }])))}
-      </article>
+      </article></div></div>
       <div class="cv-actions no-print">
         <button type="button" class="btn" id="cvshare">${t('PDF olarak paylaş')}</button>
         <button type="button" class="btn ghost" id="cvsave">${t('PDF olarak kaydet')}</button>
@@ -569,10 +580,56 @@
         hideSheet(() => cvPage());
       });
     });
+    fitPaper();
     const fileName = 'CV_' + (p ? [p.name, p.surname].join('_') : 'Maritime').replace(/\s+/g, '_') + '.pdf';
     document.getElementById('cvsave').onclick = () => cvPdf(fileName, false);
     document.getElementById('cvshare').onclick = () => cvPdf(fileName, true);
   }
+  // Önizleme: CV, PDF'teki A4 sayfanın aynısı (210 mm genişlik, 10 mm kenar); ekrana sığacak kadar küçültülür.
+  function fitPaper() {
+    const wrap = document.getElementById('paper-wrap'), paper = document.getElementById('paper');
+    if (!wrap || !paper) return;
+    const k = Math.min(1, wrap.clientWidth / paper.offsetWidth || 1);
+    paginate();
+    paper.style.transform = `scale(${k})`;
+    wrap.style.height = Math.ceil(paper.offsetHeight * k) + 'px';
+  }
+  // A4 sayfa sonları: PDF'teki yazı alanı 275 mm (1039 px). Sayfa sınırından taşacak blok, satır ya da başlık
+  // bir sonraki sayfaya itilir; önizlemede sınırlar kesik çizgiyle gösterilir. PDF aynı yerleşimi kullanır.
+  const PAGE_H = Math.floor(275 * 96 / 25.4);
+  function paginate() {
+    const cv = document.getElementById('cv'), paper = document.getElementById('paper');
+    if (!cv || !paper) return;
+    cv.querySelectorAll('.pg-sp').forEach(n => n.remove());
+    paper.querySelectorAll('.pg-line').forEach(n => n.remove());
+    const topOf = el => { let y = 0; for (let n = el; n && n !== paper; n = n.offsetParent) y += n.offsetTop; return y - cv.offsetTop; };
+    const items = [...cv.querySelectorAll('header, h3, dl, p, .cv-ships, table:not(.cv-ships) tr')];
+    for (const el of items) {
+      if (el.closest('.cv-ships') && el !== el.closest('.cv-ships')) continue;
+      const top = topOf(el), h = el.offsetHeight;
+      // başlık sayfanın dibinde yalnız kalmasın
+      const need = el.tagName === 'H3' ? h + 60 : h;
+      if (need >= PAGE_H) continue;
+      const pageEnd = (Math.floor(top / PAGE_H) + 1) * PAGE_H;
+      if (top + need <= pageEnd || top % PAGE_H === 0) continue;
+      const gap = pageEnd - top;
+      if (el.tagName === 'TR') {
+        const tr = document.createElement('tr'); tr.className = 'pg-sp';
+        tr.innerHTML = `<td colspan="${el.children.length}" style="height:${gap}px;padding:0;border:0"></td>`;
+        el.parentNode.insertBefore(tr, el);
+      } else {
+        const d = document.createElement('div'); d.className = 'pg-sp'; d.style.height = gap + 'px';
+        el.parentNode.insertBefore(d, el);
+      }
+    }
+    const pages = Math.max(1, Math.ceil(cv.offsetHeight / PAGE_H));
+    paper.style.minHeight = (pages * PAGE_H + 38 + 45) + 'px';
+    for (let i = 1; i < pages; i++) {
+      const l = document.createElement('div'); l.className = 'pg-line no-print'; l.style.top = (cv.offsetTop + i * PAGE_H) + 'px';
+      l.textContent = String(i + 1); paper.appendChild(l);
+    }
+  }
+  window.addEventListener('resize', () => { if (document.getElementById('paper')) fitPaper(); });
   const CV_LANGS = { en: 'English', tr: 'Türkçe' };
 
   // PDF, sayfadaki CV'den telefonda oluşturulur (lib/html2pdf, ilk kullanımda yüklenir; sunucuya bir şey gönderilmez).
@@ -595,13 +652,12 @@
     try {
       const h2p = await loadPdfLib();
       var scrollBack = window.scrollY; window.scrollTo(0, 0); // kaydırılmış sayfada çıktı kaymasın
-      el.classList.add('cv-pdf');
       const worker = h2p().set({
         margin: [10, 10, 12, 10], filename: fileName,
         image: { type: 'jpeg', quality: 0.95 },
         html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 718, scrollX: 0, scrollY: 0, ignoreElements: n => n.classList && (n.classList.contains('topbar') || n.classList.contains('tabbar') || n.id === 'toast') },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'h3', 'dl'] }
+        pagebreak: { mode: ['legacy'] } // sayfa sonları önizlemede paginate() ile ayarlandı
       }).from(el);
       const blob = await worker.outputPdf('blob');
       const file = new File([blob], fileName, { type: 'application/pdf' });
@@ -619,7 +675,7 @@
       toast(t('PDF oluşturulamadı, yazdırma ekranı açılıyor'));
       window.print();
     } finally {
-      el.classList.remove('cv-pdf'); pdfBusy = false;
+      pdfBusy = false;
       if (scrollBack) window.scrollTo(0, scrollBack);
     }
   }
