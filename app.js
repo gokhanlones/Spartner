@@ -422,6 +422,18 @@
       if (sec.nonExpiring && out[sec.nonExpiring]) out[sec.expiry] = '';
       const s = parseDate(out.startDate || out.validFrom), en = parseDate(out.endDate || out.validUntil);
       if (s && en && en < s) { toast(t('Bitiş tarihi başlangıçtan önce olamaz.')); return; }
+      if (sk === 'contract' && s) {
+        // Aktif (bitmemiş) bir kontratla tarihleri çakışan yeni kontrat kabul edilmez
+        const today = parseDate(new Date().toISOString().slice(0, 10));
+        const end = en || new Date(8.64e15);
+        const act = db.sections.contract.find(c => {
+          if (rec && c.id === rec.id) return false;
+          const cs = parseDate(c.startDate), ce = c.endDate ? parseDate(c.endDate) : null;
+          if (!cs || (ce && ce < today)) return false;
+          return s <= (ce || new Date(8.64e15)) && cs <= end;
+        });
+        if (act) { toast(t('Aktif kontratın var ({v}). Önce onu sonlandır.', { v: act.vesselName || '' })); return; }
+      }
       out.updatedAt = Date.now();
       if (rec) db.sections[sk][db.sections[sk].indexOf(rec)] = out; else db.sections[sk].push(out);
       save(); toast(t('Kaydedildi'));
