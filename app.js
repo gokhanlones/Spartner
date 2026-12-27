@@ -448,7 +448,7 @@
     const from = Math.max(cs.getTime(), Date.parse(data.from) || 0);
     const to = Math.min(ce ? ce.getTime() + day : now, Date.parse(data.to) || now, now);
     if (to <= from) return null;
-    const calls = (data.calls || []).map(c => ({ port: c.port, kind: c.kind, a: Date.parse(c.arr) || from, d: c.dep ? Date.parse(c.dep) : null }))
+    const calls = (data.calls || []).map(c => ({ port: c.port, near: c.near, kind: c.kind, a: Date.parse(c.arr) || from, d: c.dep ? Date.parse(c.dep) : null }))
       .filter(c => c.a < to && (c.d === null || c.d > from))
       .map(c => Object.assign(c, { s: Math.max(c.a, from), e: Math.min(c.d === null ? to : c.d, to) }))
       .sort((x, y) => x.a - y.a);
@@ -459,23 +459,25 @@
     return { calls, from, to, port, anch, sea: Math.max(0, to - from - port - anch) };
   }
   function movesHtml(rec, m) {
-    const dt = ms => { const d = new Date(ms); return fmt(d.toISOString().slice(0, 10)) + ' ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+    const p2 = n => String(n).padStart(2, '0');
+    const dt = ms => { const d = new Date(ms); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
     const tiles = [[t('Limanda'), m.port], [t('Demirde'), m.anch], [t('Denizde'), m.sea]]
       .map(([l, v]) => `<span><small>${l}</small><b>${hoursText(v)}</b></span>`).join('');
-    // Duraklar ve aralarındaki seyirler, sırayla
-    const rows = [];
-    let cur = m.from;
+    // Varış ve kalkış olayları, en yenisi üstte
+    const ev = [];
     m.calls.forEach(c => {
-      if (c.s - cur > 3600000) rows.push(`<div class="move move-sea"><b>${t('Seyir')}</b><small>${dt(cur)} – ${dt(c.s)} · ${hoursText(c.s - cur)}</small></div>`);
-      const name = c.port ? esc(c.port) + (isAnchor(c) ? ` <small>${t('demir')}</small>` : '') : t('Demir yeri');
-      rows.push(`<div class="move"><b>${name}</b><small>${dt(c.a)} – ${c.d === null ? (isAnchor(c) ? t('demirde') : t('limanda')) : dt(c.d)} · ${hoursText(c.e - c.s)}</small></div>`);
-      cur = Math.max(cur, c.e);
+      const anc = isAnchor(c);
+      const name = esc(c.port || c.near || '');
+      const place = name || t('Demir yeri');
+      const tag = anc && name ? ` <small>${t('demir')}</small>` : '';
+      if (c.a >= m.from) ev.push({ t: c.a, html: `<div class="move"><small class="ev-k">${t('Varış')}</small><b>${place}${tag}</b><small>${dt(c.a)}</small></div>` });
+      if (c.d !== null && c.d <= m.to) ev.push({ t: c.d, html: `<div class="move"><small class="ev-k">${t('Kalkış')}</small><b>${place}${tag}</b><small>${dt(c.d)}</small></div>` });
     });
-    if (m.to - cur > 3600000) rows.push(`<div class="move move-sea"><b>${t('Seyir')}</b><small>${dt(cur)} – ${t('devam ediyor')} · ${hoursText(m.to - cur)}</small></div>`);
+    ev.sort((x, y) => y.t - x.t);
     return `<section class="moves">
       <h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>
       <h3>${t('Analiz')}</h3><div class="moves-sum">${tiles}</div>
-      <h3>${t('Detay')}</h3><div class="moves-list">${rows.reverse().join('')}</div></section>`;
+      <h3>${t('Detay')}</h3><div class="moves-list">${ev.map(e => e.html).join('')}</div></section>`;
   }
   async function movesPage() {
     setHeader(t('Hareketler'));

@@ -56,13 +56,19 @@
       "port": "",
       "arr": "2026-12-18T18:49:20Z",
       "dep": "2026-12-23T16:18:03Z",
-      "kind": "anchor"
+      "kind": "anchor",
+      "near": "ST EUSTATIUS",
+      "lat": 17.482,
+      "lng": -63.003
     },
     {
       "port": "",
       "arr": "2026-12-23T22:56:34Z",
       "dep": "2026-12-26T17:34:37Z",
-      "kind": "anchor"
+      "kind": "anchor",
+      "near": "ST EUSTATIUS",
+      "lat": 17.484,
+      "lng": -63.013
     }
   ]
 }
