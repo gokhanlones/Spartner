@@ -181,7 +181,6 @@
         { k: 'yearBuild', label: 'İnşa yılı', type: 'text' },
         { k: 'placeBuild', label: 'İnşa yeri', type: 'text' },
         { k: 'netTonnage', label: 'Net tonaj', type: 'text' },
-        { k: 'cargoOperation', label: 'Yük operasyonu / tahliye sistemi', type: 'select', opts: 'shipDischargeSystems', allowCustom: true },
         cv,
         { k: 'remindDays', label: 'Hatırlatma (gün önce)', type: 'number', defFromSettings: true }
       ]
