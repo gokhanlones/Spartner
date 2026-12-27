@@ -463,7 +463,7 @@
     const sum = [[t('Limanda'), m.port], [t('Demirde'), m.anch], [t('Denizde'), m.sea]].filter(([, v]) => v > 0)
       .map(([l, v]) => `<span><small>${l}</small><b>${hoursText(v)}</b></span>`).join('');
     return `<h3>${t('Geminin hareketleri')}</h3><div class="moves-sum">${sum}</div>
-      <div class="moves-list">${m.calls.map(c => `<div class="move"><b>${esc(c.port || '')}${isAnchor(c) ? ` <small>${t('demir')}</small>` : ''}</b>
+      <div class="moves-list">${m.calls.map(c => `<div class="move"><b>${c.port ? esc(c.port) + (isAnchor(c) ? ` <small>${t('demir')}</small>` : '') : t('Demir yeri')}</b>
         <small>${dt(c.a)} – ${c.d === null ? t('limanda') : dt(c.d)} · ${hoursText(c.e - c.s)}</small></div>`).join('')}</div>`;
   }
   async function loadMoves(rec) {

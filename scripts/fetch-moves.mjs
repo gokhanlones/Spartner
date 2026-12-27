@@ -1,4 +1,4 @@
-// MyShipTracking'den bir geminin son günlerdeki liman uğraklarını çekip moves/<IMO>.json olarak yazar.
+// MyShipTracking'den bir geminin son günlerdeki liman uğraklarını ve demir beklemelerini çekip moves/<IMO>.json olarak yazar.
 // Anahtar yalnızca GitHub Actions gizli değişkeninden (MST_API_KEY) okunur; hiçbir yere yazılmaz.
 import { writeFileSync, mkdirSync } from 'node:fs';
 
@@ -9,37 +9,90 @@ if (!key) { console.error('MST_API_KEY gizli değişkeni tanımlı değil.'); pr
 if (imo.length !== 7) { console.error('IMO 7 haneli olmalı.'); process.exit(1); }
 
 const API = 'https://api.myshiptracking.com/api/v2';
-async function get(path) {
+const H = 3600000;
+let credits = 0;
+async function get(path, optional) {
   const r = await fetch(API + path, { headers: { 'x-api-key': key } });
   const body = await r.json().catch(() => ({}));
-  console.log(path.split('?')[0], r.status, 'kredi:', r.headers.get('x-credit-charged') || 0);
-  if (!r.ok || body.status === 'error') { console.error(body.code || '', body.message || ''); process.exit(1); }
+  const c = Number(r.headers.get('x-credit-charged') || 0); credits += c;
+  console.log(path.split('?')[0], r.status, 'kredi:', c, body.code || '');
+  if (!r.ok || body.status === 'error') {
+    if (optional) return null;
+    console.error(body.code || '', body.message || ''); process.exit(1);
+  }
   return body.data;
 }
+const iso = ms => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+const ms = s => { const t = Date.parse(s); return isNaN(t) ? null : t; };
 
-const vessel = await get(`/vessel?imo=${imo}`);
+// 1) Gemi ve güncel durumu (şu anki liman, son liman)
+const vessel = await get(`/vessel?imo=${imo}&response=extended`);
 const v = Array.isArray(vessel) ? vessel[0] : vessel;
 if (!v || !v.mmsi) { console.error('Gemi bulunamadı.'); process.exit(1); }
+const to = Date.now(), from = to - days * 86400000;
 
-const to = new Date(), from = new Date(to - days * 86400000);
-const events = (await get(`/port/calls?mmsi=${v.mmsi}&days=${days}`)) || [];
-
-// Varış ve ayrılış olaylarını liman uğraklarına çevir
+// 2) Liman olayları (varış / ayrılış)
+const events = (await get(`/port/calls?mmsi=${v.mmsi}&days=${days}`, true)) || [];
 const calls = [];
 events
-  .map(e => ({ ev: String(e.event || '').toUpperCase(), t: e.time_utc, port: e.port_name, unloco: e.unloco }))
+  .map(e => ({ ev: String(e.event || '').toUpperCase(), t: ms(e.time_utc), port: e.port_name, unloco: e.unloco }))
   .filter(e => e.t)
-  .sort((a, b) => Date.parse(a.t) - Date.parse(b.t))
+  .sort((a, b) => a.t - b.t)
   .forEach(e => {
-    const open = calls.length && !calls[calls.length - 1].dep && calls[calls.length - 1].port === e.port ? calls[calls.length - 1] : null;
-    if (e.ev === 'ARRIVAL') calls.push({ port: e.port, unloco: e.unloco || undefined, arr: e.t });
-    else if (e.ev === 'DEPARTURE') {
-      if (open) open.dep = e.t;
-      else calls.push({ port: e.port, unloco: e.unloco || undefined, arr: from.toISOString(), dep: e.t });
-    }
+    const last = calls[calls.length - 1];
+    const open = last && last.d === null && last.port === e.port ? last : null;
+    if (e.ev === 'ARRIVAL') calls.push({ port: e.port, unloco: e.unloco, a: e.t, d: null });
+    else if (e.ev === 'DEPARTURE') { if (open) open.d = e.t; else calls.push({ port: e.port, unloco: e.unloco, a: from, d: e.t }); }
   });
+// Kapanmamış varışlar: sonrasında başka bir uğrak varsa, o uğraktan önce bitmiş say
+calls.forEach((c, i) => { if (c.d === null && calls[i + 1]) c.d = calls[i + 1].a; });
+
+// Son liman ve şu anki liman bilgisi listede yoksa ekle
+const near = (c, t) => Math.abs(c - t) < 12 * H;
+const lpDep = ms(v.last_port_dep_utc);
+if (v.last_port && lpDep && lpDep > from && !calls.some(c => c.port === v.last_port && c.d && near(c.d, lpDep)))
+  calls.push({ port: v.last_port, unloco: v.last_port_unloco, a: from, d: lpDep, guessArr: true });
+
+// 3) Hız kayıtları: limanın dışında uzun süre durduysa demirde say
+const pts = [];
+for (let s = from; s < to; s += 4 * 86400000) {
+  const e = Math.min(s + 4 * 86400000, to);
+  const d = await get(`/vessel/track?mmsi=${v.mmsi}&fromdate=${iso(s)}&todate=${iso(e)}&timegroup=60`, true);
+  (d || []).forEach(p => { const t = ms(p.time); if (t) pts.push({ t, sp: Number(p.speed) }); });
+}
+pts.sort((a, b) => a.t - b.t);
+// Şu anki liman: varış saati yoksa son hareketten sonrası sayılır
+const cpArr = ms(v.current_port_arr_utc);
+if (v.current_port && !calls.some(c => c.port === v.current_port && c.d === null)) {
+  const lastMove = [...pts].reverse().find(p => p.sp >= 1);
+  calls.push({ port: v.current_port, unloco: v.current_port_unloco, a: cpArr && cpArr > from ? cpArr : (lastMove ? lastMove.t : from), d: null });
+}
+const inPort = t => calls.some(c => t >= c.a - H && t <= (c.d === null ? to : c.d) + H);
+const anchors = [];
+let run = null;
+const flush = () => { if (run && run.e - run.s >= 6 * H) anchors.push({ port: '', kind: 'anchor', a: run.s, d: run.e }); run = null; };
+pts.forEach(p => {
+  const still = p.sp < 1 && !inPort(p.t);
+  if (still) { if (run && p.t - run.e <= 6 * H) run.e = p.t; else { flush(); run = { s: p.t, e: p.t }; } }
+  else flush();
+});
+flush();
+// Gemi şu an duruyorsa ve son demir kaydı sona yakınsa, demir devam ediyor say
+const lastA = anchors[anchors.length - 1];
+if (lastA && to - lastA.d < 3 * H && Number(v.speed) < 1 && !v.current_port) lastA.d = null;
+// Demirden hemen sonra (12 saat içinde) aynı yere yanaşma varsa demir yerine o limanın adını ver
+anchors.forEach(a => { const nx = calls.find(c => c.a >= (a.d || to) && c.a - (a.d || to) < 12 * H); if (nx) a.port = nx.port; });
+
+const all = calls.concat(anchors).sort((x, y) => x.a - y.a).map(c => {
+  const o = { port: c.port || '', arr: iso(c.a) };
+  if (c.d !== null) o.dep = iso(c.d);
+  if (c.kind) o.kind = c.kind;
+  if (c.unloco) o.unloco = c.unloco;
+  return o;
+});
 
 mkdirSync('moves', { recursive: true });
-const out = { imo, mmsi: String(v.mmsi), vessel: v.vessel_name, source: 'MyShipTracking', from: from.toISOString(), to: to.toISOString(), calls };
+const out = { imo, mmsi: String(v.mmsi), vessel: v.vessel_name, source: 'MyShipTracking', from: iso(from), to: iso(to), calls: all };
 writeFileSync(`moves/${imo}.json`, JSON.stringify(out, null, 2) + '\n');
-console.log(`${calls.length} liman uğrağı yazıldı: moves/${imo}.json`);
+console.log(`${calls.length} liman, ${anchors.length} demir, ${pts.length} hız kaydı; toplam kredi ${credits}`);
+console.log('Durum:', JSON.stringify({ speed: v.speed, nav_status: v.nav_status, current_port: v.current_port || null, last_port: v.last_port || null, last_port_dep_utc: v.last_port_dep_utc || null, next_port: v.next_port || null }));
