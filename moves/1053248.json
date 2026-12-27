@@ -1,0 +1,16 @@
+{
+  "imo": "1053248",
+  "mmsi": "249961000",
+  "vessel": "ELIF BAYRAK",
+  "source": "MyShipTracking",
+  "from": "2026-12-07T17:30:20.854Z",
+  "to": "2026-12-27T17:30:20.854Z",
+  "calls": [
+    {
+      "port": "DEGRAD DES CANNES",
+      "unloco": "GFDDC",
+      "arr": "2026-12-14T10:16:13Z",
+      "dep": "2026-12-15T11:00:10Z"
+    }
+  ]
+}
