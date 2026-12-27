@@ -161,7 +161,7 @@
     if (path === 'giris' && auth().user) return go('');
     for (const [re, fn] of routes) {
       const m = path.match(re);
-      if (m) { window.scrollTo(0, 0); document.body.classList.remove('sheet-open', 'sheet-up'); fn(...m.slice(1)); return; }
+      if (m) { window.scrollTo(0, 0); document.body.classList.remove('sheet-open', 'sheet-up', 'peek-open'); fn(...m.slice(1)); return; }
     }
     go('');
   }
@@ -169,9 +169,8 @@
   $back.addEventListener('click', () => document.getElementById('picker') ? closePicker() : document.getElementById('sheet') ? closeSheet() : (history.length > 1 ? history.back() : go('')));
   const TABS = [
     { href: '', icon: 'home', label: t('Ana sayfa'), match: p => p === '' },
-    { href: 'g/belgeler', icon: 'doc', label: t('Belgeler'), match: p => /^g\/belgeler|^s\/(certificate|sufficiency|seamansBook|passport|visa|health|vaccine)$/.test(p) },
+    { href: 'cv', icon: 'cv', label: 'CV', match: p => p === 'cv' || p === 'onyazi' },
     { href: 'g/sozlesme', icon: 'ship', label: t('Hizmet'), match: p => /^g\/sozlesme|^s\/(contract|reference|note)$/.test(p) },
-    { href: 'hareketler', icon: 'anchor', label: t('Hareketler'), match: p => p === 'hareketler' },
     { href: 'ayarlar', icon: 'gear', label: t('Ayarlar'), match: p => p === 'ayarlar' }
   ];
   function setHeader(title, showBack) {
@@ -246,12 +245,37 @@
         ${tile('#/g/sozlesme', 'ship', t('Deniz hizmeti'), last ? t('Son: {v}', { v: last.vesselName }) : t('Henüz sözleşme yok'))}
         ${tile('#/analiz', 'chart', t('Analiz'), t('Gemi tipi, rütbe'))}
       </div>
-      <div class="cv-band">
-        <span class="cvb-t"><b>${contracts.length || genelCount ? t('CV’n hazır') : t('CV oluştur')}</b><small>${t('PDF olarak kaydet')}</small></span>
-        <a class="btn gold" href="#/cv">${t('Aç')}</a>
-      </div>
-      <a class="link-row" href="#/onyazi">${icon('mail')}<span>${t('Ön yazı hazırla')}</span><span class="chev">›</span></a>
+      <div class="peek-space"></div>
+      <section class="peek" id="peek" aria-label="${t('Hareketler')}">
+        <div class="peek-head" id="peekHead"><span class="peek-grip"></span><h3>${t('Hareketler')}</h3>
+          <button type="button" class="peek-x" id="peekX" aria-label="${t('Kapat')}">${icon('x')}</button></div>
+        <div class="peek-body" id="mv"></div>
+      </section>
     `;
+    wirePeek();
+    renderMoves(document.getElementById('mv'));
+  }
+  // Ana sayfada alttan ucu görünen Hareketler sayfası: yukarı çekince üst çubuğun altına kadar açılır, çarpıyla iner
+  function wirePeek() {
+    const pk = document.getElementById('peek'), head = document.getElementById('peekHead'), x = document.getElementById('peekX');
+    if (!pk) return;
+    const place = () => {
+      const top = document.querySelector('.topbar'), r = top ? top.getBoundingClientRect() : null;
+      pk.style.top = (r && r.height ? r.bottom : 0) + 'px';
+      pk.style.bottom = ($tabbar.hidden ? 0 : $tabbar.offsetHeight) + 'px';
+    };
+    place();
+    const setOpen = on => { place(); pk.classList.toggle('open', on); document.body.classList.toggle('peek-open', on); };
+    let y0 = null, moved = false;
+    head.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; moved = false; }, { passive: true });
+    head.addEventListener('touchmove', e => { if (y0 !== null && Math.abs(e.touches[0].clientY - y0) > 10) moved = true; }, { passive: true });
+    head.addEventListener('touchend', e => {
+      if (y0 === null) return;
+      const dy = e.changedTouches[0].clientY - y0; y0 = null;
+      if (dy < -30) setOpen(true); else if (dy > 30) setOpen(false);
+    });
+    head.addEventListener('click', e => { if (moved || e.target.closest('.peek-x')) return; setOpen(!pk.classList.contains('open')); });
+    x.addEventListener('click', e => { e.stopPropagation(); setOpen(false); });
   }
   function tile(href, ic, title, meta) {
     return `<a class="tile" href="${href}">${icon(ic)}<span><b>${esc(title)}</b><small>${esc(meta)}</small></span></a>`;
@@ -491,11 +515,10 @@
       <h3>${t('Analiz')}</h3><div class="moves-sum">${tiles}</div>
       <h3>${t('Detay')}</h3><div class="moves-list">${ev.map(e => e.html).join('')}</div></section>`;
   }
-  async function movesPage() {
-    setHeader(t('Hareketler'));
+  async function renderMoves(box) {
+    if (!box) return;
     const cs = db.sections.contract.filter(c => String(c.imoNumber || '').replace(/\D/g, '').length === 7)
       .sort((x, y) => String(y.startDate || '').localeCompare(String(x.startDate || '')));
-    $app.innerHTML = '<div id="mv"></div>';
     const out = await Promise.all(cs.map(async c => {
       try {
         const r = await fetch('moves/' + String(c.imoNumber).replace(/\D/g, '') + '.json', { cache: 'no-cache' });
@@ -504,10 +527,13 @@
         return m ? movesHtml(c, m) : '';
       } catch (e) { return ''; }
     }));
-    const box = document.getElementById('mv');
-    if (!box) return;
-    const html = out.join('');
-    box.innerHTML = html || `<p class="empty">${t('Henüz hareket verisi yok.')}</p>`;
+    if (!box.isConnected) return;
+    box.innerHTML = out.join('') || `<p class="empty">${t('Henüz hareket verisi yok.')}</p>`;
+  }
+  function movesPage() {
+    setHeader(t('Hareketler'));
+    $app.innerHTML = '<div id="mv"></div>';
+    renderMoves(document.getElementById('mv'));
   }
   // Telefon rehberinden kişi seçme (Android'de Chrome; desteklemeyen tarayıcıda düğme görünmez)
   const canPickContact = () => !!(navigator.contacts && navigator.contacts.select && window.ContactsManager);
