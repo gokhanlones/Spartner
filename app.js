@@ -502,7 +502,9 @@
     calls.forEach(c => { if (isAnchor(c)) anch += c.e - c.s; else port += c.e - c.s; });
     (data.gaps || []).forEach(g => { const a = Math.max(Date.parse(g.from) || 0, from), b = Math.min(Date.parse(g.to) || 0, to); if (b > a) unk += b - a; });
     const cc = new Set(calls.map(c => c.cc).filter(Boolean));
-    return { calls, from, to, port, anch, sea: Math.max(0, to - from - port - anch), cut: from > from0, countries: cc.size };
+    // Deniz süresi ilk kayıtlı olaydan başlar; ondan önceki kayıtsız günler hiçbir yere sayılmaz
+    const start = Math.min(...calls.map(c => c.s));
+    return { calls, from, to, port, anch, sea: Math.max(0, to - start - port - anch), cut: from > from0, countries: cc.size };
   }
   // Haritada aranacak metin: yer adı ve ülke (örn. "Degrad Des Cannes, French Guiana"); "anchorage" gibi ekler başka yerlere götürebiliyor
   const titleCase = v => String(v).toLowerCase().replace(/(^|[\s-])(\S)/g, (m, a, b) => a + b.toUpperCase());
