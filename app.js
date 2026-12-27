@@ -126,17 +126,25 @@
   setTimeout(() => { authTimedOut = true; if (!auth().ready) render(); }, 5000);
   localStorage.removeItem(GUEST_KEY); // misafir modu kaldırıldı
   window.addEventListener('mc-auth', () => render());
+  // İnternet yoksa yalnızca logo görünür; bağlantı gelince kaldığı yerden devam eder
+  window.addEventListener('offline', () => render());
+  window.addEventListener('online', () => {
+    const A = auth();
+    if (A.loadFailed || (!A.ready && !A.configured)) location.reload();
+    else render();
+  });
   const authReady = () => auth().ready || authTimedOut;
   const hasSession = () => !!auth().user;
   function splash() {
     setHeader('Maritime Career', false);
     document.body.classList.add('is-auth');
     $tabbar.hidden = true;
-    $app.innerHTML = `<div class="splash">${icon('anchor')}<span>Yükleniyor…</span></div>`;
+    $app.innerHTML = `<div class="splash" role="img" aria-label="Maritime Career"><span class="mark logo">${icon('anchor')}</span></div>`;
   }
   function go(path) { location.hash = '#/' + path; }
   function render() {
     const path = location.hash.replace(/^#\/?/, '');
+    if (!navigator.onLine) return splash();
     if (path !== 'giris' && !hasSession()) {
       if (!authReady()) return splash();
       return go('giris');
@@ -200,9 +208,8 @@
           </a>
           <a href="#/bildirimler" class="icon-btn dark" aria-label="${a.length ? 'Hatırlatmalar, ' + a.length + ' uyarı' : 'Hatırlatmalar'}">${icon('bell')}${a.length ? `<span class="count">${a.length}</span>` : ''}</a>
         </div>
-        <span class="eyebrow">Toplam deniz hizmeti</span>
-        <h1 class="sea">${seaDays ? esc(big) + (rest ? ` <span>${esc(rest)}</span>` : '') : '0 gün'}</h1>
-        <p class="hero-sub">${contracts.length ? `${contracts.length} sözleşme · ${vessels} gemi${last && last.rank ? ' · ' + esc(last.rank) : ''}` : 'Henüz sözleşme yok'}</p>
+        ${contracts.length ? `<p class="sea">${esc(big)}${rest ? ` <span>${esc(rest)}</span>` : ''}</p>
+        <p class="hero-sub">${contracts.length} sözleşme · ${vessels} gemi${last && last.rank ? ' · ' + esc(last.rank) : ''}</p>` : ''}
       </section>
       <section class="float-card">
         <div class="fc-head"><h2>${a.length ? 'Dikkat isteyen belgeler' : 'Belge durumu'}</h2>${a.length ? '<a href="#/bildirimler">Tümü</a>' : ''}</div>
@@ -260,7 +267,6 @@
     setHeader(sec.title, true);
     const items = sorted(sk);
     $app.innerHTML = `
-      ${sk === 'contract' && items.length ? `<p class="muted">Toplam deniz hizmeti: <b>${durationText(totalSeaDays())}</b></p>` : ''}
       <div class="list">
         ${items.length ? items.map(r => {
           const st = expiryState(sec, r);
