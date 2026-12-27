@@ -25,10 +25,12 @@ Görünüm: “Lacivert ve altın” tema. Fontlar Google Fonts’tan (Inter), i
 | Dosya | İçerik |
 | --- | --- |
 | `index.html` | Sayfa iskeleti |
+| `i18n.js` | Uygulama dili (Türkçe / English): telefonun dilinden başlar, Ayarlar’dan değişir |
 | `style.css` | Görünüm (mobil öncelikli, yazdırma stili dahil) |
 | `data.js` | Sabit listeler (MaritimeData.kt’den) |
 | `schema.js` | Bölümler ve alanlar (Room tablolarının karşılığı) |
 | `app.js` | Yönlendirme, ekranlar, kayıt, analiz, CV, ön yazı |
+| `lib/html2pdf.bundle.min.js` | CV’den PDF oluşturma (html2pdf.js 0.10.1, MIT) |
 
 Veriler yalnızca tarayıcıda (`localStorage`) tutulur; sunucuya hiçbir şey gönderilmez. Tarihler `yyyy-aa-gg` biçiminde saklanır, ekranda `gg.aa.yyyy` gösterilir.
 
@@ -46,4 +48,4 @@ API anahtarı gerektiren hiçbir şey koda konmadı. Bu özellikler, anahtarlar 
 
 `index.html` dosyasını tarayıcıda açmak yeterli. GitHub Pages için depo ayarlarında **Pages → Branch: main / root** seçilebilir.
 
-Tasarım ya da kod değiştiğinde `index.html` içindeki `?v=12` sürüm etiketini bir artırmak, telefondaki tarayıcının eski dosyaları önbellekten göstermesini önler.
+Tasarım ya da kod değiştiğinde `index.html` içindeki `?v=13` sürüm etiketini bir artırmak, telefondaki tarayıcının eski dosyaları önbellekten göstermesini önler.

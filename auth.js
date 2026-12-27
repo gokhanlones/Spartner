@@ -22,7 +22,8 @@ const ERRORS = {
   'auth/too-many-requests': 'Çok fazla deneme yapıldı. Biraz sonra tekrar deneyebilirsin.',
   'auth/missing-email': 'E-posta adresini yazman gerekiyor.'
 };
-MCAuth.message = e => (e && ERRORS[e.code]) || 'Giriş yapılamadı. Biraz sonra tekrar deneyebilirsin.';
+const tr = x => (window.t ? window.t(x) : x);
+MCAuth.message = e => tr((e && ERRORS[e.code]) || 'Giriş yapılamadı. Biraz sonra tekrar deneyebilirsin.');
 
 async function init() {
   const cfg = window.FIREBASE_CONFIG;
@@ -31,7 +32,7 @@ async function init() {
     const { initializeApp } = await import(SDK + 'firebase-app.js');
     const A = await import(SDK + 'firebase-auth.js');
     const auth = A.getAuth(initializeApp(cfg));
-    auth.languageCode = 'tr';
+    auth.languageCode = window.LANG || 'tr';
     MCAuth.configured = true;
 
     const provider = kind => {

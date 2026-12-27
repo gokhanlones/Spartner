@@ -64,7 +64,7 @@
     language: {
       title: 'Diller',
       summary: r => r.language,
-      sub: r => `Okuma ${short(r.reading)} · Yazma ${short(r.writing)} · Dinleme ${short(r.listening)} · Konuşma ${short(r.speaking)}`,
+      sub: r => `${t('Okuma')} ${short(r.reading)} · ${t('Yazma')} ${short(r.writing)} · ${t('Dinleme')} ${short(r.listening)} · ${t('Konuşma')} ${short(r.speaking)}`,
       fields: [
         { k: 'language', label: 'Dil', type: 'select', opts: 'Language', req: true },
         { k: 'reading', label: 'Okuma', type: 'select', opts: 'levelLang' },
@@ -98,7 +98,7 @@
     },
     seamansBook: {
       title: 'Gemiadamı cüzdanı', expiry: 'endDate', masked: 'seamanBook',
-      summary: r => 'Cüzdan ' + maskText(r.seamanBook, 2),
+      summary: r => t('Cüzdan') + ' ' + maskText(r.seamanBook, 2),
       sub: r => [r.portOfRegistry, r.placeOfIssue].filter(Boolean).join(' · '),
       fields: [
         { k: 'seamanBook', label: 'Cüzdan numarası', type: 'text', req: true },
@@ -112,7 +112,7 @@
     },
     passport: {
       title: 'Pasaport', expiry: 'endDate', masked: 'passport',
-      summary: r => 'Pasaport ' + maskText(r.passport, 2),
+      summary: r => t('Pasaport') + ' ' + maskText(r.passport, 2),
       sub: r => [r.passportType, r.placeOfIssue].filter(Boolean).join(' · '),
       fields: [
         { k: 'passportType', label: 'Pasaport türü', type: 'select', opts: 'passportType' },
@@ -125,7 +125,7 @@
     },
     visa: {
       title: 'Vizeler', expiry: 'validUntil', masked: 'visaNo',
-      summary: r => r.visaType || 'Vize', sub: r => r.issuePlace,
+      summary: r => r.visaType || t('Vize'), sub: r => r.issuePlace,
       sortBy: 'validUntil',
       fields: [
         { k: 'visaType', label: 'Vize türü', type: 'select', opts: 'visaType', req: true },
@@ -141,7 +141,7 @@
     },
     health: {
       title: 'Sağlık raporu', expiry: 'endDate', masked: 'docNumber',
-      summary: r => 'Sağlık raporu', sub: r => [r.institution, 'Belge ' + maskText(r.docNumber, 2)].filter(Boolean).join(' · '),
+      summary: r => t('Sağlık raporu'), sub: r => [r.institution, t('Belge') + ' ' + maskText(r.docNumber, 2)].filter(Boolean).join(' · '),
       fields: [
         { k: 'docNumber', label: 'Belge numarası', type: 'text', req: true },
         { k: 'institution', label: 'Kurum', type: 'text' },
@@ -152,7 +152,7 @@
     },
     vaccine: {
       title: 'Aşı belgeleri', expiry: 'endDate', masked: 'docNumber',
-      summary: r => 'Aşı belgesi', sub: r => [r.institution, 'Belge ' + maskText(r.docNumber, 2)].filter(Boolean).join(' · '),
+      summary: r => t('Aşı belgesi'), sub: r => [r.institution, t('Belge') + ' ' + maskText(r.docNumber, 2)].filter(Boolean).join(' · '),
       fields: [
         { k: 'docNumber', label: 'Belge numarası', type: 'text', req: true },
         { k: 'institution', label: 'Kurum', type: 'text' },
@@ -229,6 +229,14 @@
       ]
     }
   };
+
+  // Başlık ve etiketleri seçili uygulama diline çevir
+  Object.values(window.GROUPS).forEach(g => { g.title = t(g.title); g.desc = t(g.desc); });
+  Object.values(window.SECTIONS).forEach(sec => {
+    sec.title = t(sec.title); if (sec.expiryLabel) sec.expiryLabel = t(sec.expiryLabel);
+    sec.fields.forEach(f => { if (!f._tr) { f.label = t(f.label); f._tr = true; } });
+  });
+  MASK.forEach(m => { m.t = t(m.t); });
 
   function short(v) { return v ? String(v).split('-')[0] : '-'; }
   function maskText(v, status) {
