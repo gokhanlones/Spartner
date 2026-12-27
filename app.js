@@ -457,10 +457,16 @@
     const e = parseDate(c.endDate) || today();
     return Math.max(0, daysBetween(s, e) + 1);
   }
-  function totalSeaDays() { return db.sections.contract.reduce((t, c) => t + contractDays(c), 0); }
+  // Toplam deniz hizmeti: devam eden sözleşmede yalnızca bugüne kadar geçen günler sayılır, ileriki günler sayılmaz.
+  function servedDays(c) {
+    const s = parseDate(c.startDate), now = today(); if (!s || s > now) return 0;
+    const e = parseDate(c.endDate); const end = !e || e > now ? now : e;
+    return Math.max(0, daysBetween(s, end) + 1);
+  }
+  function totalSeaDays() { return db.sections.contract.reduce((t, c) => t + servedDays(c), 0); }
   function groupDays(key) {
     const m = {};
-    db.sections.contract.forEach(c => { const k = c[key] || t('Belirtilmemiş'); m[k] = (m[k] || 0) + contractDays(c); });
+    db.sections.contract.forEach(c => { const k = c[key] || t('Belirtilmemiş'); m[k] = (m[k] || 0) + servedDays(c); });
     return Object.entries(m).sort((a, b) => b[1] - a[1]);
   }
   const COLORS = ['#0b1f3a', '#c9a24a', '#3e6ea8', '#8fb0d8', '#8a6a1f', '#5b6676', '#1b7c83', '#d9a21b', '#2a4a78', '#b9c4d2'];
@@ -542,7 +548,7 @@
     if (!contracts.length) return '';
     const group = get => {
       const m = new Map();
-      contracts.forEach(x => { const k = (get(x) || '').trim(); if (!k) return; const g = m.get(k) || { n: 0, d: 0 }; g.n++; g.d += contractDays(x); m.set(k, g); });
+      contracts.forEach(x => { const k = (get(x) || '').trim(); if (!k) return; const g = m.get(k) || { n: 0, d: 0 }; g.n++; g.d += servedDays(x); m.set(k, g); });
       return [...m.entries()].sort((a, b) => b[1].d - a[1].d);
     };
     const cols = [[L.byRank, group(x => x.rank)], [L.byType, group(x => x.vesselType)], [L.byCompany, group(x => x.owner)]].filter(c => c[1].length);
@@ -557,7 +563,7 @@
     const L = CVL[lang];
     const p = inc('personal')[0], c = inc('contact')[0];
     const contracts = inc('contract');
-    const durDays = contracts.reduce((t, x) => t + contractDays(x), 0);
+    const durDays = contracts.reduce((t, x) => t + servedDays(x), 0);
     const sec = (t, body) => body ? `<section><h3>${esc(t)}</h3>${body}</section>` : '';
     const docsRows = [];
     inc('passport').forEach(x => docsRows.push([L.passport + (x.passportType ? ' (' + x.passportType + ')' : ''), cvMask(x.passport, x.maskStatus, L), fmt(x.startDate), fmt(x.endDate)]));
