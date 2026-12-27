@@ -533,7 +533,7 @@
       <h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>
       <h3>${t('Analiz')}${m.cut ? ` <small>${t('Son 7 gün')}</small>` : ''}</h3><div class="moves-sum">${tiles}</div>
       <h3>${t('Detay')}</h3><div class="moves-list">${ev.map(e => e.html).join('')}</div>
-      ${m.cut ? `<button type="button" class="moves-btn" data-premium>${icon('lock')}<span>${t('Premium ile tüm kontratı gör')}</span></button>`
+      ${m.cut ? `<button type="button" class="moves-btn" data-premium><span>${t('Daha fazla gör')}</span></button>`
         : isPremium() ? `<button type="button" class="moves-btn" data-share="${esc(rec.id)}">${icon('share')}<span>${t('Paylaş')}</span></button>` : ''}</section>`;
   }
   let movesRun = 0;
@@ -554,10 +554,26 @@
     }));
     if (!box.isConnected || run !== movesRun) return;
     box.innerHTML = out.join('') || `<p class="empty">${t('Henüz hareket verisi yok.')}</p>`;
-    box.querySelectorAll('[data-premium]').forEach(b => b.onclick = () => go('ayarlar'));
+    box.querySelectorAll('[data-premium]').forEach(b => b.onclick = () => premiumSheet(() => renderMoves(box)));
     box.querySelectorAll('[data-share]').forEach(b => b.onclick = () => shareCard(shareData[b.dataset.share]));
   }
   const shareData = {};
+  // Premium tanıtımı: yalnızca prototipte gerçekten olanlar; ödeme yok, test anahtarını açar
+  function premiumSheet(after) {
+    const items = [['anchor', t('Kontratın tamamı boyunca hareketler')], ['chart', t('Tüm kontratın analizi')], ['share', t('Instagram için paylaşım kartı')]];
+    showSheet(t('Premium'), `<ul class="prem-list">${items.map(([i, l]) => `<li>${icon(i)}<span>${l}</span></li>`).join('')}</ul>
+      <div class="actions"><button type="button" class="btn prem-go" id="premGo">${t('Premium ol')}</button></div>`, sheet => {
+      sheet.querySelector('#premGo').onclick = () => { db.settings.premium = true; save(); hideSheet(after); };
+    }, true);
+  }
+  // Noktalı dünya haritası: 120×48 ızgara (3°), Natural Earth kara verisinden (kamu malı), yalnızca süs
+  const WORLD_DOTS = 'AAAAAf4P+AAAAAAAAAAAAAAAD+P//ADQAAAYAAAAAAAZL8f/+AAAACADgAAAAAAYvsB/+AAAAgH/9BAAA8ADy/g/4AAMADf///+Ah////64/gAB/z/f/////A////7wcBgDv///////+B///+DAMAAPf//////9cAIP/+DoAACLP/////+BAAAD//j8AACCf/////4DAAAB//7+AAF////////CAAAAf//wAAB////////AAAAAf//wAAB/9e////9AAAAAf//gAAF34d////5AAAAAf/+AAAHBz+///9gAAAAAf/+AAAHCX+///+iAAAAAP/8AAAD4A////8MAAAAAH/4AAAH+Y////+QAAAAAB8IAAAP/+9///+AAAAAAA8AAAAf//+P//8AAAAAAAYEAAAf//fx/fwAAAAAAAcggAAf//Pg8egAAAAAAAHgAAA///vA4fCAAAAAAAAwAAA///8AYHAAAAAAAAAR0AAf//+AYBAAAAAAAAAD8AAP//+AAABAAAAAAAAD/gAEP/8AAIMAAAAAAAAD/gAAH/4AAG4AAAAAAAAH/4AAH/wAACaIAAAAAAAH/+AAD/gAACAHAAAAAAAH//AAD/gAAAwDgAAAAAAD//AAD/gAAAAAAAAAAAAB/+AAD/yAAAAZAAAAAAAA/+AAD/mAAAB9gAAAAAAAf+AAD/EAAAD/gAAAAAAAf8AAB/MAAAP/wAAAAAAA/wAAB+AAAAP/4AAAAAAA/wAAB+AAAAP/4AAAAAAA/gAAA8AAAAH/4AAAAAAA/AAAAgAAAAEDwAAAAAAB+AAAAAAAAAABwCAAAAAB4AAAAAAAAAAAACAAAAAAwAAAAAAAAAAAAEAAAAABwAAAAAAAAAAAAIAAAAABgAAAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+  const CARD_ICONS = {
+    sea: 'M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2',
+    anchor: 'M12 7.5V21M5 13a7 7 0 0 0 14 0M8 11h8M14.5 5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0',
+    port: 'M5 21V4M5 4h11l-2 4 2 4H5'
+  };
+  const cardName = () => { const p = db.sections.personal[0], u = window.MCAuth && MCAuth.user; return ((p && [p.name, p.surname].filter(Boolean).join(' ')) || (u && u.name) || '').trim(); };
   // Instagram hikâyesi boyutunda kontrat özeti (rota veya konum yok, yalnızca toplamlar)
   function cardCanvas(rec, m) {
     const W = 1080, H = 1920, cv = document.createElement('canvas');
@@ -565,6 +581,10 @@
     const g = cv.getContext('2d'), F = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
     const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b1f3a'); bg.addColorStop(1, '#12294a');
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    // Soluk dünya haritası
+    const bin = atob(WORLD_DOTS), C = 120, R = 48, mw = W - 160, sp = mw / C, my = 570;
+    g.fillStyle = 'rgba(201,162,74,0.24)';
+    for (let i = 0; i < C * R; i++) if (bin.charCodeAt(i >> 3) & (128 >> (i & 7))) { g.beginPath(); g.arc(80 + (i % C + 0.5) * sp, my + (Math.floor(i / C) + 0.5) * sp, sp * 0.3, 0, 7); g.fill(); }
     g.strokeStyle = '#c9a24a'; g.lineWidth = 4; g.strokeRect(60, 60, W - 120, H - 120);
     g.textAlign = 'center';
     const text = (s, y, size, color, weight, spacing) => {
@@ -575,17 +595,22 @@
       if ('letterSpacing' in g) g.letterSpacing = '0px';
     };
     text('MARITIME CAREER', 200, 34, '#c9a24a', 600, 8);
-    text(rec.vesselName || '', 390, 78, '#ffffff', 700);
+    text(cardName() || rec.vesselName || '', 390, 78, '#ffffff', 700);
     text(`${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}`, 460, 36, '#a9b6c8', 400);
     const days = ms => Math.round(ms / 86400000);
     text(String(m.countries), 760, 220, '#c9a24a', 700);
     text((LANG === 'en' ? (m.countries === 1 ? 'country' : 'countries') : 'ülke').toUpperCase(), 840, 38, '#ffffff', 600, 6);
-    const rows = [[t('Denizde'), days(m.sea)], [t('Demirde'), days(m.anch)], [t('Limanda'), days(m.port)]];
-    rows.forEach(([l, v], i) => {
-      const y = 1100 + i * 210;
+    const rows = [['sea', t('Denizde'), days(m.sea)], ['anchor', t('Demirde'), days(m.anch)], ['port', t('Limanda'), days(m.port)]];
+    rows.forEach(([ic, l, v], i) => {
+      const y = 1100 + i * 210, x = 360;
       g.strokeStyle = '#23395c'; g.lineWidth = 2; g.beginPath(); g.moveTo(160, y - 110); g.lineTo(W - 160, y - 110); g.stroke();
-      text(`${v} ${LANG === 'en' ? (v === 1 ? 'day' : 'days') : 'gün'}`, y, 84, '#ffffff', 700);
-      text(l.toUpperCase(), y + 56, 30, '#a9b6c8', 600, 5);
+      // İkon: altın çerçeveli daire içinde
+      g.save(); g.strokeStyle = '#c9a24a'; g.lineWidth = 3; g.beginPath(); g.arc(250, y - 14, 58, 0, 7); g.stroke();
+      g.translate(250 - 36, y - 14 - 36); g.scale(3, 3); g.lineWidth = 1.8; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(new Path2D(CARD_ICONS[ic])); g.restore();
+      g.textAlign = 'left';
+      g.font = `700 84px ${F}`; g.fillStyle = '#ffffff'; g.fillText(`${v} ${LANG === 'en' ? (v === 1 ? 'day' : 'days') : 'gün'}`, x, y);
+      g.font = `600 30px ${F}`; g.fillStyle = '#a9b6c8'; if ('letterSpacing' in g) g.letterSpacing = '5px'; g.fillText(l.toUpperCase(), x + 4, y + 50); if ('letterSpacing' in g) g.letterSpacing = '0px';
+      g.textAlign = 'center';
     });
     return cv;
   }
@@ -640,11 +665,13 @@
   }
 
   // Rotası olmayan, alttan açılan seçim sayfası (örneğin CV dili)
-  function showSheet(title, body, wire) {
+  function showSheet(title, body, wire, withX) {
     hideSheet(null, true);
-    $app.insertAdjacentHTML('beforeend', `<div class="sheet-bg" id="sheet-bg"></div><section class="sheet sheet-pick" id="sheet" data-local="1" role="dialog" aria-label="${esc(title)}"><div class="sheet-in"><h2 class="sheet-title">${esc(title)}</h2>${body}</div></section>`);
+    const head = withX ? `<header class="sheet-head"><h2 class="sheet-title">${esc(title)}</h2><button type="button" class="icon-btn picker-x" id="sheetX" aria-label="${t('Kapat')}">${icon('x')}</button></header>` : `<h2 class="sheet-title">${esc(title)}</h2>`;
+    $app.insertAdjacentHTML('beforeend', `<div class="sheet-bg" id="sheet-bg"></div><section class="sheet sheet-pick" id="sheet" data-local="1" role="dialog" aria-label="${esc(title)}"><div class="sheet-in">${head}${body}</div></section>`);
     const sheet = document.getElementById('sheet');
     document.getElementById('sheet-bg').onclick = () => hideSheet();
+    const sx = document.getElementById('sheetX'); if (sx) sx.onclick = () => hideSheet();
     if (wire) wire(sheet);
     openSheet();
   }
