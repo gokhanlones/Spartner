@@ -335,3 +335,11 @@ body.peek-open { overflow: hidden; }
 .move-gap { position: relative; height: 0; border-top: 1px solid var(--line); }
 .move-gap span { position: absolute; right: 10px; top: -9px; display: inline-block; padding: 0 8px; background: var(--card); font-size: 11px; line-height: 16px; color: var(--muted); }
 .move-gap + .move { border-top: 0; }
+/* Ödüllü reklam yer tutucusu */
+.ad-layer { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: #111; color: #fff; }
+.ad-top { display: flex; align-items: center; justify-content: space-between; padding: max(12px, env(safe-area-inset-top)) 14px 12px; }
+.ad-top small { font-size: 12px; padding: 2px 8px; border: 1px solid rgba(255,255,255,.4); border-radius: 6px; color: rgba(255,255,255,.8); }
+.ad-count, .ad-x { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; background: rgba(255,255,255,.12); color: #fff; font-size: 15px; font-weight: 600; border: 0; }
+.ad-x { cursor: pointer; }
+.ad-x svg { width: 20px; height: 20px; }
+.ad-body { flex: 1; display: grid; place-items: center; font-size: 28px; font-weight: 700; color: rgba(255,255,255,.35); letter-spacing: .1em; text-transform: uppercase; }
