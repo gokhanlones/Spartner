@@ -25,6 +25,12 @@ async function get(path, optional) {
 const iso = ms => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
 const ms = s => { const t = Date.parse(s); return isNaN(t) ? null : t; };
 
+// 0) Kalan kredi (ücretsiz)
+const acct = await get('/account/info', true);
+const startCoins = acct ? Number(acct.available_coins) : null;
+console.log('Kalan kredi:', startCoins, 'bitiş:', acct && acct.expire_date);
+const BUDGET = Math.min(Number(process.env.MAX_CREDITS || 1200), startCoins == null ? 1200 : Math.max(0, startCoins - 50));
+
 // 1) Gemi ve güncel durumu (şu anki liman, son liman)
 const vessel = await get(`/vessel?imo=${imo}&response=extended`);
 const v = Array.isArray(vessel) ? vessel[0] : vessel;
@@ -55,12 +61,18 @@ if (v.last_port && lpDep && lpDep > from && !calls.some(c => c.port === v.last_p
 
 // 3) Hız kayıtları: limanın dışında uzun süre durduysa demirde say
 const pts = [];
-for (let s = from; s < to; s += 4 * 86400000) {
-  const e = Math.min(s + 4 * 86400000, to);
-  const d = await get(`/vessel/track?mmsi=${v.mmsi}&fromdate=${iso(s)}&todate=${iso(e)}&timegroup=60`, true);
-  (d || []).forEach(p => { const t = ms(p.time); if (t) pts.push({ t, sp: Number(p.speed) }); });
+const TG = Math.min(Math.max(parseInt(process.env.TIMEGROUP || '1', 10) || 1, 1), 60);
+let capped = false;
+async function trackWindow(s, e) {
+  if (credits >= BUDGET) { capped = true; return; }
+  const d = (await get(`/vessel/track?mmsi=${v.mmsi}&fromdate=${iso(s)}&todate=${iso(e)}&timegroup=${TG}`, true)) || [];
+  // Deneme anahtarında bir istek en fazla 100 kayıt döner: dolduysa pencereyi ikiye bölüp yeniden iste
+  if (d.length >= 100 && e - s > 10 * 60000) { const m = s + Math.floor((e - s) / 2); await trackWindow(s, m); await trackWindow(m, e); return; }
+  d.forEach(p => { const t = ms(p.time); if (t) pts.push({ t, sp: Number(p.speed), lat: p.lat, lng: p.lng }); });
 }
+for (let s = from; s < to; s += 86400000) await trackWindow(s, Math.min(s + 86400000, to));
 pts.sort((a, b) => a.t - b.t);
+for (let i = pts.length - 1; i > 0; i--) if (pts[i].t === pts[i - 1].t) pts.splice(i, 1);
 // Şu anki liman: varış saati yoksa son hareketten sonrası sayılır
 const cpArr = ms(v.current_port_arr_utc);
 if (v.current_port && !calls.some(c => c.port === v.current_port && c.d === null)) {
@@ -94,7 +106,8 @@ const all = calls.concat(anchors).sort((x, y) => x.a - y.a).map(c => {
 });
 
 mkdirSync('moves', { recursive: true });
-const out = { imo, mmsi: String(v.mmsi), vessel: v.vessel_name, source: 'MyShipTracking', from: iso(from), to: iso(to), calls: all };
+const out = { imo, mmsi: String(v.mmsi), vessel: v.vessel_name, source: 'MyShipTracking', from: iso(from), to: iso(to), points: pts.length, complete: !capped, calls: all };
 writeFileSync(`moves/${imo}.json`, JSON.stringify(out, null, 2) + '\n');
-console.log(`${calls.length} liman, ${anchors.length} demir, ${pts.length} hız kaydı; toplam kredi ${credits}`);
+writeFileSync(`moves/${imo}.track.json`, JSON.stringify({ imo, from: iso(from), to: iso(to), fields: ['time', 'speed', 'lat', 'lng'], points: pts.map(p => [iso(p.t), p.sp, p.lat ?? null, p.lng ?? null]) }) + '\n');
+console.log(`${calls.length} liman, ${anchors.length} demir, ${pts.length} konum kaydı; harcanan kredi ${credits}${capped ? ' (kredi sınırında durdu)' : ''}`);
 console.log('Durum:', JSON.stringify({ speed: v.speed, nav_status: v.nav_status, current_port: v.current_port || null, last_port: v.last_port || null, last_port_dep_utc: v.last_port_dep_utc || null, next_port: v.next_port || null }));
