@@ -958,12 +958,5 @@ window.MD = {
   "Single",
   "Double",
   "Multiple"
- ],
- "shipDischargeSystems": [
-  "Pump Room System",
-  "Hydraulic System",
-  "Electric System",
-  "Hydraulic & Pump Room System",
-  "Electric & Pump Room System "
  ]
 };

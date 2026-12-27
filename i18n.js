@@ -87,7 +87,7 @@
     'Deniz hizmeti (sözleşmeler)': 'Sea service (contracts)', 'Sözleşme bitişi': 'Contract end', 'Gemi adı': 'Vessel name', 'IMO numarası': 'IMO number',
     'Armatör / şirket': 'Owner / company', 'Bayrak': 'Flag', 'Gemi tipi': 'Vessel type', 'Rütbe': 'Rank', 'Kullanılan yeterlik': 'Competency used',
     'Katılış tarihi': 'Sign-on date', 'Ayrılış tarihi': 'Sign-off date', 'Makine gücü (kW)': 'Engine power (kW)', 'Ana makine': 'Main engine',
-    'İnşa yılı': 'Year built', 'İnşa yeri': 'Place built', 'Net tonaj': 'Net tonnage', 'Yük operasyonu / tahliye sistemi': 'Cargo operation / discharge system',
+    'İnşa yılı': 'Year built', 'İnşa yeri': 'Place built', 'Net tonaj': 'Net tonnage',
     'Referanslar': 'References', 'Rütbe / unvan': 'Rank / title', 'Ülke kodu': 'Country code', 'Gemi': 'Vessel',
     'Tarih': 'Date', 'Notlar': 'Notes', 'Başlık': 'Title', 'Not': 'Note',
     // Giriş hataları (auth.js)
