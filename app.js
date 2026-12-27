@@ -303,7 +303,7 @@
     const req = f.req ? ' required' : '';
     const label = `<label for="${id}">${esc(f.label)}${f.req ? ' *' : ''}</label>`;
     const hint = f.hint ? `<small class="hint">${esc(f.hint)}</small>` : '';
-    if (f.type === 'check') return `<label class="field toggle" for="${id}"><span>${esc(f.label)}</span><input type="checkbox" role="switch" id="${id}" name="${f.k}" ${val ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
+    if (f.type === 'check') return `<label class="field toggle" for="${id}"><span>${esc(f.label)}</span><input type="checkbox" role="switch" id="${id}" name="${f.k}" ${(f.mask ? Number(val) === 1 : val) ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
     if (f.type === 'textarea') return `<div class="field">${label}<textarea id="${id}" name="${f.k}" rows="5"${req}>${esc(val)}</textarea>${hint}</div>`;
     if (f.type === 'select' || f.type === 'vessel') {
       let opts = f.type === 'vessel' ? vesselNames() : optsOf(f);
@@ -366,7 +366,7 @@
       const out = rec ? Object.assign({}, rec) : { id: uid(), createdAt: Date.now() };
       sec.fields.forEach(f => {
         const el = frm.elements[f.k];
-        if (f.type === 'check') out[f.k] = el.checked;
+        if (f.type === 'check') out[f.k] = f.mask ? (el.checked ? 1 : 3) : el.checked;
         else if (f.type === 'number' || (f.type === 'select' && f.opts === MASK_OPTS)) out[f.k] = el.value === '' ? null : Number(el.value);
         else out[f.k] = el.value.trim();
       });
@@ -519,7 +519,7 @@
     en: { summary: 'Summary', byRank: 'By rank', byType: 'By vessel type', byCompany: 'By company', contracts: 'Contracts', personal: 'Personal Details', contact: 'Contact', sea: 'Sea Service', certs: 'Certificates', suff: 'Certificates of Competency', docs: 'Travel Documents', health: 'Medical', edu: 'Education', lang: 'Languages', ref: 'References', dob: 'Date of birth', nat: 'Nationality', pob: 'Place of birth', native: 'Native language', vessel: 'Vessel', type: 'Type', flag: 'Flag', rank: 'Rank', from: 'From', to: 'To', dur: 'Duration', company: 'Company', issued: 'Issued', expiry: 'Expiry', unlimited: 'Unlimited', present: 'Present', period: 'Period', total: 'Total sea service', no: 'No', passport: 'Passport', book: "Seaman's Book", visa: 'Visa', med: 'Medical certificate', vac: 'Vaccination', phone: 'Phone', email: 'E-mail', web: 'Web', addr: 'Address', r: 'Reading', w: 'Writing', l: 'Listening', s: 'Speaking', hidden: 'Available on request' },
     tr: { summary: 'Özet', byRank: 'Rütbeye göre', byType: 'Gemi tipine göre', byCompany: 'Şirkete göre', contracts: 'Sözleşme', personal: 'Kişisel Bilgiler', contact: 'İletişim', sea: 'Deniz Hizmeti', certs: 'Sertifikalar', suff: 'Yeterlikler', docs: 'Seyahat Belgeleri', health: 'Sağlık', edu: 'Eğitim', lang: 'Diller', ref: 'Referanslar', dob: 'Doğum tarihi', nat: 'Uyruk', pob: 'Doğum yeri', native: 'Ana dil', vessel: 'Gemi', type: 'Tip', flag: 'Bayrak', rank: 'Rütbe', from: 'Katılış', to: 'Ayrılış', dur: 'Süre', company: 'Şirket', issued: 'Veriliş', expiry: 'Bitiş', unlimited: 'Süresiz', present: 'Devam ediyor', period: 'Dönem', total: 'Toplam deniz hizmeti', no: 'No', passport: 'Pasaport', book: 'Gemiadamı cüzdanı', visa: 'Vize', med: 'Sağlık raporu', vac: 'Aşı', phone: 'Telefon', email: 'E-posta', web: 'Web', addr: 'Adres', r: 'Okuma', w: 'Yazma', l: 'Dinleme', s: 'Konuşma', hidden: 'İstenirse paylaşılır' }
   };
-  function cvMask(v, st, L) { if (!v) return ''; if (Number(st) === 3) return L.hidden; return maskText(v, Number(st) || 3); }
+  function cvMask(v, st, L) { if (!v) return ''; return Number(st) === 1 ? v : L.hidden; }
   function inc(sk) { return sorted(sk).filter(r => r.isIncludedInCv !== false); }
   // Deniz hizmeti: başlıklar solda tek sütun, her gemi karşısında bir sütun; sığmayan gemiler alt blokta devam eder.
   function shipBlocks(contracts, L, lang, per) {
