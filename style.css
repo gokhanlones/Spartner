@@ -195,8 +195,12 @@ body.sheet-up .sheet-bg { opacity: 1; }
 .paper-wrap { position: relative; overflow: hidden; margin-bottom: 4px; }
 .paper { position: absolute; top: 0; left: 0; width: 794px; min-height: 1123px; padding: 68px 38px 53px; background: #fff; box-shadow: 0 4px 18px rgba(11,31,58,.14); transform-origin: 0 0; }
 .paper .cv { border-radius: 0; }
-.pg-line { position: absolute; left: 0; right: 0; border-top: 2px dashed #c9ced6; }
-.pg-line { color: #9aa3af; font-size: 18px; text-align: right; padding-right: 10px; line-height: 1.6; }
+/* önizlemede sayfa arası: alt boşluk 53px + gri şerit 14px + üst boşluk 68px (PDF'te yok) */
+.pg-gap { position: relative; height: 135px; margin: 0 -38px; background: linear-gradient(#fff 0 53px, #f3f0ea 53px 67px, #fff 67px); }
+tr.pg-gap { margin: 0; background: none; }
+tr.pg-gap td { position: relative; height: 135px; padding: 0 !important; border: 0 !important; }
+tr.pg-gap td::before { content: ''; position: absolute; top: 0; bottom: 0; left: -38px; right: -38px; background: linear-gradient(#fff 0 53px, #f3f0ea 53px 67px, #fff 67px); }
+.pg-gap span { position: absolute; right: 10px; top: 72px; color: #9aa3af; font-size: 14px; z-index: 1; }
 
 .cv td small { display: block; margin-top: 1px; color: #555; font-size: .9em; }
 .cv td b { font-weight: 600; }
