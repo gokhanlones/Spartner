@@ -29,6 +29,7 @@ body.is-home .container { padding-top: 0; }
 .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .who { display: flex; align-items: center; gap: 10px; color: #fff; min-width: 0; }
 .mark { width: 40px; height: 40px; border-radius: 12px; background: var(--gold); color: var(--navy); font-weight: 700; display: grid; place-items: center; flex: none; }
+.mark.photo { object-fit: cover; border-radius: 20px; background: var(--navy-2); }
 .who-t { display: flex; flex-direction: column; min-width: 0; }
 .who-t small { font-size: 12px; color: var(--soft); }
 .who-t b { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

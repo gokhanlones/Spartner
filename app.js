@@ -203,7 +203,7 @@
       <section class="hero">
         <div class="hero-top">
           <a href="#/g/genel" class="who" aria-label="Profil">
-            <span class="mark">${initials ? esc(initials) : icon('anchor')}</span>
+            ${u && u.photo ? `<img class="mark photo" src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="mark">${initials ? esc(initials) : icon('anchor')}</span>`}
             <span class="who-t"><small>${greeting()}</small><b>${displayName ? esc(displayName) : 'Maritime Career'}</b></span>
           </a>
           <a href="#/bildirimler" class="icon-btn dark" aria-label="${a.length ? 'Hatırlatmalar, ' + a.length + ' uyarı' : 'Hatırlatmalar'}">${icon('bell')}${a.length ? `<span class="count">${a.length}</span>` : ''}</a>
