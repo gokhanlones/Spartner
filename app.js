@@ -28,6 +28,7 @@
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     share: '<path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
     alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'
   };
@@ -522,8 +523,13 @@
       const name = esc(c.port || c.near || '');
       const place = name || t('Demir yeri');
       const tag = anc && name ? ` <small>${t('demir')}</small>` : '';
-      if (c.a >= m.from) ev.push({ t: c.a, html: `<div class="move"><small class="ev-k">${t('Varış')}</small><b>${place}${tag}</b><small>${dt(c.a, c.lng)}</small></div>` });
-      if (c.d !== null && c.d <= m.to) ev.push({ t: c.d, html: `<div class="move"><small class="ev-k">${t('Kalkış')}</small><b>${place}${tag}</b><small>${dt(c.d, c.lng)}</small></div>` });
+      // Haritada yerin adı aratılır; AIS konumu gösterilmez
+      const q = name ? (c.port || c.near) + (anc ? ' anchorage' : ' port') : '';
+      const row = (k, ms) => q
+        ? `<a class="move" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">${k}</small><b>${place}${tag}</b><small>${dt(ms, c.lng)}</small>${icon('pin')}</a>`
+        : `<div class="move"><small class="ev-k">${k}</small><b>${place}${tag}</b><small>${dt(ms, c.lng)}</small></div>`;
+      if (c.a >= m.from) ev.push({ t: c.a, html: row(t('Varış'), c.a) });
+      if (c.d !== null && c.d <= m.to) ev.push({ t: c.d, html: row(t('Kalkış'), c.d) });
     });
     // Aynı olay iki kez gelirse bir kez göster
     const seen = new Set();
