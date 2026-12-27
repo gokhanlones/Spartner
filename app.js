@@ -530,6 +530,11 @@
     }
     return out.join('');
   }
+  // Belge tabloları: aynı sütun genişlikleri, böylece farklı bölümlerde de tarih sütunları alt alta hizalanır.
+  function cvDocTable(head, rows) {
+    if (!rows.length) return '';
+    return cvTable(head, rows).replace('<table>', '<table class="cv-docs"><colgroup><col><col class="c-mid"><col class="c-date"><col class="c-date"></colgroup>');
+  }
   function cvTable(head, rows) { return rows.length ? `<table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => c && typeof c === 'object' ? `<td${c.cls ? ` class="${c.cls}"` : ''}>${c.html}</td>` : `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''; }
   function cvPage() {
     setHeader('CV', true);
@@ -557,11 +562,11 @@
         </header>
         ${p ? sec(L.personal, `<dl>${[[L.dob, fmt(p.dateBirth)], [L.nat, p.nationality], [L.pob, [p.placeOfBirth, p.countryOfBirth].filter(Boolean).join(', ')], [L.native, p.nativeLanguage]].filter(x => x[1]).map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`) : ''}
         ${sec(L.sea, contracts.length ? `<p><b>${L.total}:</b> ${durationText(durDays, lang)}</p>${shipBlocks(contracts, L, lang, 3)}` : '')}
-        ${sec(L.suff, cvTable(['', L.issued, L.expiry], inc('sufficiency').map(x => [x.sufficiencyName, fmt(x.startDate), exp(x, 'endDate')])))}
-        ${sec(L.certs, cvTable(['', L.issued, L.expiry], inc('certificate').map(x => [x.certificate, fmt(x.startDate), exp(x, 'endDate')])))}
-        ${sec(L.docs, cvTable(['', L.no, L.issued, L.expiry], docsRows))}
-        ${sec(L.health, cvTable(['', L.no, L.issued, L.expiry], medRows))}
-        ${sec(L.edu, cvTable(['', '', L.from, L.to], inc('education').map(x => [x.school, [x.department, x.degree].filter(Boolean).join(', '), fmt(x.startDate), fmt(x.endDate)])))}
+        ${sec(L.suff, cvDocTable(['', '', L.issued, L.expiry], inc('sufficiency').map(x => [x.sufficiencyName, '', fmt(x.startDate), exp(x, 'endDate')])))}
+        ${sec(L.certs, cvDocTable(['', '', L.issued, L.expiry], inc('certificate').map(x => [x.certificate, '', fmt(x.startDate), exp(x, 'endDate')])))}
+        ${sec(L.docs, cvDocTable(['', L.no, L.issued, L.expiry], docsRows))}
+        ${sec(L.health, cvDocTable(['', L.no, L.issued, L.expiry], medRows))}
+        ${sec(L.edu, cvDocTable(['', '', L.from, L.to], inc('education').map(x => [x.school, [x.department, x.degree].filter(Boolean).join(', '), fmt(x.startDate), fmt(x.endDate)])))}
         ${sec(L.lang, cvTable(['', L.r, L.w, L.l, L.s], inc('language').map(x => [x.language, x.reading, x.writing, x.listening, x.speaking])))}
         ${sec(L.insp, cvTable([L.vessel, '', ''], inc('inspection').map(x => [x.vesselName, x.inspection, fmt(x.inspectionDate)])))}
         ${sec(L.ref, cvTable(['', L.company, L.contact], inc('reference').map(x => [
