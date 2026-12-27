@@ -29,12 +29,12 @@ body.is-home .container { padding-top: 0; }
 .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .who { display: flex; align-items: center; gap: 10px; color: #fff; min-width: 0; }
 .mark { width: 40px; height: 40px; border-radius: 12px; background: var(--gold); color: var(--navy); font-weight: 700; display: grid; place-items: center; flex: none; }
+.mark.photo { object-fit: cover; border-radius: 20px; background: var(--navy-2); }
 .who-t { display: flex; flex-direction: column; min-width: 0; }
 .who-t small { font-size: 12px; color: var(--soft); }
 .who-t b { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.eyebrow { display: block; margin-top: 26px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
-.sea { margin: 6px 0 0; font-family: "Space Grotesk", Inter, sans-serif; font-size: 40px; line-height: 1.05; font-weight: 600; letter-spacing: -.01em; }
-.sea span { color: var(--soft); font-size: 26px; }
+.sea { margin: 28px 0 0; font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.sea span { color: var(--soft); font-weight: 600; }
 .hero-sub { margin: 8px 0 0; font-size: 13px; color: var(--soft); }
 .float-card { margin: -40px 0 0; background: var(--card); border-radius: 18px; box-shadow: 0 10px 30px rgba(11,31,58,.12); padding: 16px; display: flex; flex-direction: column; gap: 12px; position: relative; }
 .fc-head { display: flex; justify-content: space-between; align-items: center; }
@@ -117,7 +117,7 @@ body.is-home .container { padding-top: 0; }
 /* Analiz */
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
 .stats div { background: var(--navy); color: #fff; border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; }
-.stats b { font-family: "Space Grotesk", Inter, sans-serif; font-size: 20px; font-weight: 600; }
+.stats b { font-size: 20px; font-weight: 600; }
 .stats small { color: var(--soft); font-size: 12px; }
 .chart { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
 .donut { width: 132px; height: 132px; transform: rotate(-90deg); flex: none; }
@@ -132,7 +132,7 @@ body.is-home .container { padding-top: 0; }
 .toolbar select { width: auto; padding: 8px 12px; }
 .cv { background: #fff; border-radius: 8px; padding: 28px; font-size: 13px; color: #111; box-shadow: 0 2px 10px rgba(11,31,58,.06); }
 .cv header { border-bottom: 2px solid var(--navy); padding-bottom: 10px; margin-bottom: 10px; }
-.cv h1 { margin: 0; font-family: "Space Grotesk", Inter, sans-serif; font-size: 26px; color: var(--navy); }
+.cv h1 { margin: 0; font-size: 26px; color: var(--navy); }
 .cv header p { margin: 2px 0; }
 .cv-contact { color: #444; }
 .cv section { margin-top: 14px; break-inside: avoid; }
@@ -167,13 +167,14 @@ body.is-home .container { padding-top: 0; }
 body.is-auth .topbar, body.is-auth .tabbar { display: none !important; }
 body.is-auth { background: #fff; }
 body.is-auth .container { padding-top: 0; padding-bottom: 32px; max-width: 420px; }
-.splash { min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--muted); }
-.splash svg { width: 40px; height: 40px; color: var(--gold); }
+.splash { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+.mark.logo { width: 84px; height: 84px; border-radius: 24px; }
+.mark.logo svg { width: 46px; height: 46px; color: var(--navy); stroke-width: 2; }
 .login { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: max(36px, env(safe-area-inset-top)) 6px 28px; }
 .login-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; color: var(--navy); }
 .mark.sm { width: 36px; height: 36px; border-radius: 10px; }
 .mark.sm svg { width: 20px; height: 20px; color: var(--navy); stroke-width: 2; }
-.login-title { margin: 32px 0 6px; font-family: "Space Grotesk", Inter, sans-serif; font-size: 30px; line-height: 1.1; font-weight: 600; color: var(--navy); letter-spacing: -.01em; }
+.login-title { margin: 32px 0 6px; font-size: 30px; line-height: 1.1; font-weight: 600; color: var(--navy); letter-spacing: -.01em; }
 .seg { margin-top: 24px; display: grid; grid-template-columns: 1fr 1fr; background: #f1efe9; border-radius: 12px; padding: 4px; }
 .seg button { font: inherit; font-size: 14px; font-weight: 600; border: 0; background: transparent; color: var(--muted); min-height: 40px; border-radius: 9px; cursor: pointer; }
 .seg button.on { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(11,31,58,.12); }

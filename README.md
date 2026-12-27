@@ -20,7 +20,7 @@ Açılır listeler (bayrak, gemi tipi, rütbe, STCW yeterlik ve sertifikaları, 
 
 Telefona uygulama gibi kurulabilir (manifest + servis çalışanı). Derleme adımı olmayan düz HTML + CSS + vanilla JavaScript; GitHub Pages’te doğrudan çalışır.
 
-Görünüm: “Lacivert ve altın” tema. Fontlar Google Fonts’tan (Inter, Space Grotesk), ikonlar satır içi SVG; ücretli bir kaynak kullanılmıyor.
+Görünüm: “Lacivert ve altın” tema. Fontlar Google Fonts’tan (Inter), ikonlar satır içi SVG; ücretli bir kaynak kullanılmıyor.
 
 | Dosya | İçerik |
 | --- | --- |
@@ -46,4 +46,4 @@ API anahtarı gerektiren hiçbir şey koda konmadı. Bu özellikler, anahtarlar 
 
 `index.html` dosyasını tarayıcıda açmak yeterli. GitHub Pages için depo ayarlarında **Pages → Branch: main / root** seçilebilir.
 
-Tasarım ya da kod değiştiğinde `index.html` içindeki `?v=5` sürüm etiketini bir artırmak, telefondaki tarayıcının eski dosyaları önbellekten göstermesini önler.
+Tasarım ya da kod değiştiğinde `index.html` içindeki `?v=7` sürüm etiketini bir artırmak, telefondaki tarayıcının eski dosyaları önbellekten göstermesini önler.
