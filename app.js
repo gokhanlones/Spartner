@@ -560,13 +560,20 @@
     box.querySelectorAll('[data-share]').forEach(b => b.onclick = () => shareCard(shareData[b.dataset.share]));
   }
   const shareData = {};
+  // Yıllık önerilen ve varsayılan seçenek
+  const PLANS = [{ id: 'yearly', label: 'Yıllık', price: '€19,99' }, { id: 'monthly', label: 'Aylık', price: '€2,99' }];
   // Premium tanıtımı: yalnızca prototipte gerçekten olanlar; ödeme yok, test anahtarını açar
   function premiumSheet(after) {
     const items = [['anchor', t('Kontratın tamamı boyunca hareketler')], ['chart', t('Tüm kontratın analizi')], ['ban', t('Reklamsız')]];
     showSheet(t('Premium'), `<ul class="prem-list">${items.map(([i, l]) => `<li>${icon(i)}<span>${l}</span></li>`).join('')}</ul>
-      <p class="prem-price">${t('Yıllık {p}', { p: LANG === 'en' ? '€14.99' : '€14,99' })}</p>
+      <div class="prem-plans" role="radiogroup">${PLANS.map((p, i) => `<button type="button" class="prem-plan${i ? '' : ' on'}" role="radio" aria-checked="${!i}" data-plan="${p.id}"><span>${t(p.label)}</span><b>${LANG === 'en' ? p.price.replace(',', '.') : p.price}</b></button>`).join('')}</div>
       <div class="actions"><button type="button" class="btn prem-go" id="premGo">${t('Premium ol')}</button></div>`, sheet => {
-      sheet.querySelector('#premGo').onclick = () => { db.settings.premium = true; save(); hideSheet(after); };
+      let plan = PLANS[0].id;
+      sheet.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => {
+        plan = b.dataset.plan;
+        sheet.querySelectorAll('[data-plan]').forEach(o => { const on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-checked', on); });
+      });
+      sheet.querySelector('#premGo').onclick = () => { db.settings.premium = true; db.settings.premiumPlan = plan; save(); hideSheet(after); };
     }, true);
   }
   // Noktalı dünya haritası: 120×48 ızgara (3°), Natural Earth kara verisinden (kamu malı), yalnızca süs
