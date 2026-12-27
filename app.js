@@ -577,12 +577,12 @@
         </header>
         ${cvSummary(contracts, durDays, L, lang)}
         ${p ? sec(L.personal, `<dl>${[[L.dob, fmt(p.dateBirth)], [L.nat, p.nationality], [L.pob, [p.placeOfBirth, p.countryOfBirth].filter(Boolean).join(', ')], [L.native, p.nativeLanguage]].filter(x => x[1]).map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`) : ''}
-        ${sec(L.sea, contracts.length ? shipBlocks(contracts, L, lang, 3) : '')}
         ${sec(L.suff, cvDocTable(['', '', L.issued, L.expiry], inc('sufficiency').map(x => [x.sufficiencyName, '', fmt(x.startDate), exp(x, 'endDate')])))}
         ${sec(L.certs, cvDocTable(['', '', L.issued, L.expiry], inc('certificate').map(x => [x.certificate, '', fmt(x.startDate), exp(x, 'endDate')])))}
         ${sec(L.docs, cvDocTable(['', L.no, L.issued, L.expiry], docsRows))}
         ${sec(L.health, cvDocTable(['', L.no, L.issued, L.expiry], medRows))}
         ${sec(L.edu, cvDocTable(['', '', L.from, L.to], inc('education').map(x => [x.school, [x.department, x.degree].filter(Boolean).join(', '), fmt(x.startDate), fmt(x.endDate)])))}
+        ${contracts.length ? `<section class="pg-break"><h3>${esc(L.sea)}</h3>${shipBlocks(contracts, L, lang, 3)}</section>` : ''}
         ${sec(L.lang, cvTable(['', L.r, L.w, L.l, L.s], inc('language').map(x => [x.language, x.reading, x.writing, x.listening, x.speaking])))}
         ${sec(L.ref, cvTable(['', L.company, L.contact], inc('reference').map(x => [
           [x.name, x.surname].filter(Boolean).join(' '),
@@ -601,11 +601,12 @@
       });
     });
     fitPaper();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (document.getElementById('paper')) fitPaper(); });
     const fileName = 'CV_' + (p ? [p.name, p.surname].join('_') : 'Maritime').replace(/\s+/g, '_') + '.pdf';
     document.getElementById('cvsave').onclick = () => cvPdf(fileName, false);
     document.getElementById('cvshare').onclick = () => cvPdf(fileName, true);
   }
-  // Önizleme: CV, PDF'teki A4 sayfanın aynısı (210 mm genişlik, 10 mm kenar); ekrana sığacak kadar küçültülür.
+  // Önizleme: CV, PDF'teki A4 sayfanın aynısı (210 mm genişlik, PDF_MARGIN kenarları); ekrana sığacak kadar küçültülür.
   function fitPaper() {
     const wrap = document.getElementById('paper-wrap'), paper = document.getElementById('paper');
     if (!wrap || !paper) return;
@@ -614,19 +615,27 @@
     paper.style.transform = `scale(${k})`;
     wrap.style.height = Math.ceil(paper.offsetHeight * k) + 'px';
   }
-  // A4 sayfa sonları: PDF'teki yazı alanı 275 mm (1039 px). Sayfa sınırından taşacak blok, satır ya da başlık
+  // A4 sayfa sonları: PDF'teki yazı alanı 265 mm (1001 px). Sayfa sınırından taşacak blok, satır ya da başlık
   // bir sonraki sayfaya itilir; önizlemede sınırlar kesik çizgiyle gösterilir. PDF aynı yerleşimi kullanır.
-  const PAGE_H = Math.floor(275 * 96 / 25.4);
+  // Kenar boşlukları (mm): üst, sağ, alt, sol. Yazı alanı 210-20 = 190 mm genişlik, 297-18-14 = 265 mm yükseklik.
+  const PDF_MARGIN = [18, 10, 14, 10];
+  const MM = 96 / 25.4;
+  const PAGE_H = Math.floor((297 - PDF_MARGIN[0] - PDF_MARGIN[2]) * MM);
   function paginate() {
     const cv = document.getElementById('cv'), paper = document.getElementById('paper');
     if (!cv || !paper) return;
     cv.querySelectorAll('.pg-sp').forEach(n => n.remove());
     paper.querySelectorAll('.pg-line').forEach(n => n.remove());
     const topOf = el => { let y = 0; for (let n = el; n && n !== paper; n = n.offsetParent) y += n.offsetTop; return y - cv.offsetTop; };
-    const items = [...cv.querySelectorAll('header, h3, dl, p, .cv-ships, table:not(.cv-ships) tr')];
+    const items = [...cv.querySelectorAll('section.pg-break, header, h3, dl, p, .cv-ships, table:not(.cv-ships) tr')];
     for (const el of items) {
       if (el.closest('.cv-ships') && el !== el.closest('.cv-ships')) continue;
       const top = topOf(el), h = el.offsetHeight;
+      // deniz hizmeti her zaman yeni bir sayfadan başlar
+      if (el.classList.contains('pg-break')) {
+        if (top % PAGE_H !== 0 && top > 0) { const d = document.createElement('div'); d.className = 'pg-sp'; d.style.height = (Math.ceil(top / PAGE_H) * PAGE_H - top) + 'px'; el.parentNode.insertBefore(d, el); }
+        continue;
+      }
       // başlık sayfanın dibinde yalnız kalmasın
       const need = el.tagName === 'H3' ? h + 60 : h;
       if (need >= PAGE_H) continue;
@@ -643,7 +652,7 @@
       }
     }
     const pages = Math.max(1, Math.ceil(cv.offsetHeight / PAGE_H));
-    paper.style.minHeight = (pages * PAGE_H + 38 + 45) + 'px';
+    paper.style.minHeight = Math.ceil(pages * PAGE_H + (PDF_MARGIN[0] + PDF_MARGIN[2]) * MM) + 'px';
     for (let i = 1; i < pages; i++) {
       const l = document.createElement('div'); l.className = 'pg-line no-print'; l.style.top = (cv.offsetTop + i * PAGE_H) + 'px';
       l.textContent = String(i + 1); paper.appendChild(l);
@@ -671,9 +680,11 @@
     toast(t('PDF hazırlanıyor…'));
     try {
       const h2p = await loadPdfLib();
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      fitPaper(); // yazı tipleri geç yüklendiyse sayfa sonları yeniden hesaplanır
       var scrollBack = window.scrollY; window.scrollTo(0, 0); // kaydırılmış sayfada çıktı kaymasın
       const worker = h2p().set({
-        margin: [10, 10, 12, 10], filename: fileName,
+        margin: PDF_MARGIN, filename: fileName,
         image: { type: 'jpeg', quality: 0.95 },
         html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 718, scrollX: 0, scrollY: 0, ignoreElements: n => n.classList && (n.classList.contains('topbar') || n.classList.contains('tabbar') || n.id === 'toast') },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
