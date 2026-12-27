@@ -504,6 +504,13 @@
     const cc = new Set(calls.map(c => c.cc).filter(Boolean));
     return { calls, from, to, port, anch, sea: Math.max(0, to - from - port - anch), cut: from > from0, countries: cc.size };
   }
+  // Haritada aranacak metin: yer adı ve ülke (örn. "Degrad Des Cannes, French Guiana"); "anchorage" gibi ekler başka yerlere götürebiliyor
+  const titleCase = v => String(v).toLowerCase().replace(/(^|[\s-])(\S)/g, (m, a, b) => a + b.toUpperCase());
+  function mapQuery(place, cc) {
+    let country = '';
+    try { if (cc) country = new Intl.DisplayNames(['en'], { type: 'region' }).of(String(cc).toUpperCase()) || ''; } catch (e) { country = ''; }
+    return titleCase(place) + (country && country !== cc ? ', ' + country : '');
+  }
   function movesHtml(rec, m) {
     const p2 = n => String(n).padStart(2, '0');
     // Saat, yerin denizcilik saat dilimine göre (boylam / 15); konum yoksa telefonun saati
@@ -524,7 +531,7 @@
       const place = name || t('Demir yeri');
       const tag = anc && name ? ` <small>${t('demir')}</small>` : '';
       // Haritada yerin adı aratılır; AIS konumu gösterilmez
-      const q = name ? (c.port || c.near) + (anc ? ' anchorage' : ' port') : '';
+      const q = name ? mapQuery(c.port || c.near, c.cc) : '';
       const row = (k, ms) => q
         ? `<a class="move" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">${k}</small><b>${place}${tag}</b><small>${dt(ms, c.lng)}</small>${icon('pin')}</a>`
         : `<div class="move"><small class="ev-k">${k}</small><b>${place}${tag}</b><small>${dt(ms, c.lng)}</small></div>`;
