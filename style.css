@@ -332,6 +332,6 @@ body.peek-open { overflow: hidden; }
 .prem-price { margin: 0 0 12px; font-size: 20px; font-weight: 700; color: var(--navy); text-align: center; }
 .moves-list { background: var(--card); }
 /* İki olay arasında geçen süre, ayırıcı çizginin üstünde */
-.move-gap { height: 0; border-top: 1px solid var(--line); text-align: center; }
-.move-gap span { position: relative; top: -8px; display: inline-block; padding: 0 8px; background: var(--card); font-size: 11px; line-height: 16px; color: var(--muted); }
+.move-gap { position: relative; height: 0; border-top: 1px solid var(--line); }
+.move-gap span { position: absolute; right: 10px; top: -9px; display: inline-block; padding: 0 8px; background: var(--card); font-size: 11px; line-height: 16px; color: var(--muted); }
 .move-gap + .move { border-top: 0; }
