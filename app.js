@@ -26,6 +26,8 @@
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     anchor: '<circle cx="12" cy="5" r="2.5"/><path d="M12 7.5V21M5 13a7 7 0 0 0 14 0M8 11h8"/>',
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    share: '<path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
     alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'
   };
   const icon = (n, extra) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"${extra || ''}>${ICON_PATHS[n] || ''}</svg>`;
@@ -477,14 +479,18 @@
     return d ? (r ? D(d) + ' ' + H(r) : D(d)) : H(r);
   }
   const isAnchor = c => c.kind === 'anchor' || /\banch|anchorage/i.test(c.port || '');
-  function movesFor(rec, data) {
+  const FREE_DAYS = 7;
+  const isPremium = () => !!(db.settings && db.settings.premium);
+  function movesFor(rec, data, full) {
     const day = 86400000, now = Date.now();
     const cs = parseDate(rec.startDate), ce = rec.endDate ? parseDate(rec.endDate) : null;
     if (!cs) return null;
-    const from = Math.max(cs.getTime(), Date.parse(data.from) || 0);
+    const from0 = Math.max(cs.getTime(), Date.parse(data.from) || 0);
     const to = Math.min(ce ? ce.getTime() + day : now, Date.parse(data.to) || now, now);
+    // Ücretsiz kullanıcı yalnızca son 7 günü görür
+    const from = full ? from0 : Math.max(from0, to - FREE_DAYS * day);
     if (to <= from) return null;
-    const calls = (data.calls || []).map(c => ({ port: c.port, near: c.near, kind: c.kind, lng: typeof c.lng === 'number' ? c.lng : null, a: Date.parse(c.arr) || from, d: c.dep ? Date.parse(c.dep) : null }))
+    const calls = (data.calls || []).map(c => ({ port: c.port, near: c.near, kind: c.kind, cc: c.cc || (c.unloco ? String(c.unloco).slice(0, 2) : ''), lng: typeof c.lng === 'number' ? c.lng : null, a: Date.parse(c.arr) || from, d: c.dep ? Date.parse(c.dep) : null }))
       .filter(c => c.a < to && (c.d === null || c.d > from))
       .map(c => Object.assign(c, { s: Math.max(c.a, from), e: Math.min(c.d === null ? to : c.d, to) }))
       .sort((x, y) => x.a - y.a)
@@ -493,7 +499,8 @@
     let port = 0, anch = 0, unk = 0;
     calls.forEach(c => { if (isAnchor(c)) anch += c.e - c.s; else port += c.e - c.s; });
     (data.gaps || []).forEach(g => { const a = Math.max(Date.parse(g.from) || 0, from), b = Math.min(Date.parse(g.to) || 0, to); if (b > a) unk += b - a; });
-    return { calls, from, to, port, anch, sea: Math.max(0, to - from - port - anch) };
+    const cc = new Set(calls.map(c => c.cc).filter(Boolean));
+    return { calls, from, to, port, anch, sea: Math.max(0, to - from - port - anch), cut: from > from0, countries: cc.size };
   }
   function movesHtml(rec, m) {
     const p2 = n => String(n).padStart(2, '0');
@@ -524,8 +531,10 @@
     ev.sort((x, y) => y.t - x.t);
     return `<section class="moves">
       <h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>
-      <h3>${t('Analiz')}</h3><div class="moves-sum">${tiles}</div>
-      <h3>${t('Detay')}</h3><div class="moves-list">${ev.map(e => e.html).join('')}</div></section>`;
+      <h3>${t('Analiz')}${m.cut ? ` <small>${t('Son 7 gün')}</small>` : ''}</h3><div class="moves-sum">${tiles}</div>
+      <h3>${t('Detay')}</h3><div class="moves-list">${ev.map(e => e.html).join('')}</div>
+      ${m.cut ? `<button type="button" class="moves-btn" data-premium>${icon('lock')}<span>${t('Premium ile tüm kontratı gör')}</span></button>`
+        : isPremium() ? `<button type="button" class="moves-btn" data-share="${esc(rec.id)}">${icon('share')}<span>${t('Paylaş')}</span></button>` : ''}</section>`;
   }
   let movesRun = 0;
   async function renderMoves(box) {
@@ -537,12 +546,61 @@
       try {
         const r = await fetch('moves/' + String(c.imoNumber).replace(/\D/g, '') + '.json', { cache: 'no-cache' });
         if (!r.ok) return '';
-        const m = movesFor(c, await r.json());
+        const data = await r.json();
+        const m = movesFor(c, data, isPremium());
+        if (m && isPremium()) shareData[c.id] = { rec: c, m };
         return m ? movesHtml(c, m) : '';
       } catch (e) { return ''; }
     }));
     if (!box.isConnected || run !== movesRun) return;
     box.innerHTML = out.join('') || `<p class="empty">${t('Henüz hareket verisi yok.')}</p>`;
+    box.querySelectorAll('[data-premium]').forEach(b => b.onclick = () => go('ayarlar'));
+    box.querySelectorAll('[data-share]').forEach(b => b.onclick = () => shareCard(shareData[b.dataset.share]));
+  }
+  const shareData = {};
+  // Instagram hikâyesi boyutunda kontrat özeti (rota veya konum yok, yalnızca toplamlar)
+  function cardCanvas(rec, m) {
+    const W = 1080, H = 1920, cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'), F = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b1f3a'); bg.addColorStop(1, '#12294a');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#c9a24a'; g.lineWidth = 4; g.strokeRect(60, 60, W - 120, H - 120);
+    g.textAlign = 'center';
+    const text = (s, y, size, color, weight, spacing) => {
+      g.font = `${weight || 400} ${size}px ${F}`; g.fillStyle = color;
+      if ('letterSpacing' in g) g.letterSpacing = (spacing || 0) + 'px';
+      let str = String(s); while (g.measureText(str).width > W - 200 && str.length > 4) str = str.slice(0, -2) + '…';
+      g.fillText(str, W / 2, y);
+      if ('letterSpacing' in g) g.letterSpacing = '0px';
+    };
+    text('MARITIME CAREER', 200, 34, '#c9a24a', 600, 8);
+    text(rec.vesselName || '', 390, 78, '#ffffff', 700);
+    text(`${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}`, 460, 36, '#a9b6c8', 400);
+    const days = ms => Math.round(ms / 86400000);
+    text(String(m.countries), 760, 220, '#c9a24a', 700);
+    text((LANG === 'en' ? (m.countries === 1 ? 'country' : 'countries') : 'ülke').toUpperCase(), 840, 38, '#ffffff', 600, 6);
+    const rows = [[t('Denizde'), days(m.sea)], [t('Demirde'), days(m.anch)], [t('Limanda'), days(m.port)]];
+    rows.forEach(([l, v], i) => {
+      const y = 1100 + i * 210;
+      g.strokeStyle = '#23395c'; g.lineWidth = 2; g.beginPath(); g.moveTo(160, y - 110); g.lineTo(W - 160, y - 110); g.stroke();
+      text(`${v} ${LANG === 'en' ? (v === 1 ? 'day' : 'days') : 'gün'}`, y, 84, '#ffffff', 700);
+      text(l.toUpperCase(), y + 56, 30, '#a9b6c8', 600, 5);
+    });
+    return cv;
+  }
+  async function shareCard(d) {
+    if (!d) return;
+    const blob = await new Promise(r => cardCanvas(d.rec, d.m).toBlob(r, 'image/png'));
+    if (!blob) return toast(t('Görsel hazırlanamadı'));
+    const name = 'maritime-career-' + String(d.rec.vesselName || 'kontrat').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.png';
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); } catch (e) { if (e && e.name !== 'AbortError') toast(t('Paylaşılamadı')); }
+      return;
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   function movesPage() {
     setHeader(t('Hareketler'));
@@ -1055,6 +1113,7 @@
       ${accountPanel()}
       <button type="button" class="lang-btn" id="applang" aria-haspopup="dialog"><span>${t('Uygulama dili')}</span><b>${CV_LANGS[LANG]}</b>${icon('back')}</button>
       ${installPanel}
+      <div class="panel"><label class="field toggle" for="s_pr"><span>${t('Premium (test)')}</span><input type="checkbox" role="switch" id="s_pr" ${isPremium() ? 'checked' : ''}><i aria-hidden="true"></i></label></div>
       <div class="panel">
         <h3>${t('Hatırlatma')}</h3>
         <form id="sf" class="form">
@@ -1083,6 +1142,7 @@
     if (ib) ib.onclick = async () => { const ev = installEvt; installEvt = null; ev.prompt(); await ev.userChoice; settingsPage(); };
     const si = document.getElementById('signin');
     if (si) si.onclick = () => go('giris');
+    document.getElementById('s_pr').onchange = e => { db.settings.premium = e.target.checked; save(); };
     document.getElementById('sf').onsubmit = e => { e.preventDefault(); const v = Number(document.getElementById('s_rd').value); if (v > 0) { db.settings.remindDays = v; save(); toast(t('Kaydedildi')); } };
     document.getElementById('exp').onclick = () => {
       const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });

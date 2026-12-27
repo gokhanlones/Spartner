@@ -121,13 +121,14 @@ for (let i = 1; i < edges.length; i++) {
 const lastA = anchors[anchors.length - 1];
 if (lastA && to - lastA.d < 3 * H && Number(v.speed) < 1 && !v.current_port) lastA.d = null;
 // Demirden hemen sonra (12 saat içinde) aynı yere yanaşma varsa demir yerine o limanın adını ver
-anchors.forEach(a => { const nx = calls.find(c => c.a >= (a.d || to) && c.a - (a.d || to) < 12 * H); if (nx) a.port = nx.port; });
+anchors.forEach(a => { const nx = calls.find(c => c.a >= (a.d || to) && c.a - (a.d || to) < 12 * H); if (nx) { a.port = nx.port; if (nx.unloco) a.cc = String(nx.unloco).slice(0, 2); } });
 
 const all = calls.concat(anchors).sort((x, y) => x.a - y.a).map(c => {
   const o = { port: c.port || '', arr: iso(c.a) };
   if (c.d !== null) o.dep = iso(c.d);
   if (c.kind) o.kind = c.kind;
   if (c.unloco) o.unloco = c.unloco;
+  if (c.cc) o.cc = c.cc;
   if (c.lat != null) { o.lat = c.lat; o.lng = c.lng; }
   return o;
 });
