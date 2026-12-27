@@ -945,41 +945,80 @@
     return pdfLib;
   }
   let pdfBusy = false;
-  async function cvPdf(fileName, share) {
-    if (pdfBusy) return; pdfBusy = true;
+  // PDF arka planda hazırlanır; ücretsiz kullanıcı bu sırada ödüllü reklamı izler
+  async function buildCvPdf(fileName) {
     const el = document.getElementById('cv');
-    toast(t('PDF hazırlanıyor…'));
+    let scrollBack = 0;
     try {
       const h2p = await loadPdfLib();
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
       paginate(true); // sayfa sonları yeniden hesaplanır; önizlemedeki sayfa arası boşluklar PDF'e girmez
-      var scrollBack = window.scrollY; window.scrollTo(0, 0); // kaydırılmış sayfada çıktı kaymasın
+      scrollBack = window.scrollY; window.scrollTo(0, 0); // kaydırılmış sayfada çıktı kaymasın
       const worker = h2p().set({
         margin: PDF_MARGIN, filename: fileName,
         image: { type: 'jpeg', quality: 0.95 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 718, scrollX: 0, scrollY: 0, ignoreElements: n => n.classList && (n.classList.contains('topbar') || n.classList.contains('tabbar') || n.id === 'toast') },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 718, scrollX: 0, scrollY: 0, ignoreElements: n => n.classList && (n.classList.contains('topbar') || n.classList.contains('tabbar') || n.id === 'toast' || n.id === 'adLayer') },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
         pagebreak: { mode: ['legacy'] } // sayfa sonları önizlemede paginate() ile ayarlandı
       }).from(el);
-      const blob = await worker.outputPdf('blob');
-      const file = new File([blob], fileName, { type: 'application/pdf' });
-      if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: fileName.replace(/\.pdf$/, '') }); }
-        catch (e) { if (e && e.name !== 'AbortError') throw e; }
-      } else {
+      return await worker.outputPdf('blob');
+    } finally {
+      fitPaper();
+      if (scrollBack) window.scrollTo(0, scrollBack);
+    }
+  }
+  // Ödüllü reklam: prototipte yer tutucu. Geri sayımdan sonra çarpıyla kapanır; kapatma dokunuşu paylaşım menüsünü açabilmek için gerekir.
+  // Reklam gösterilemezse hiç beklemeden devam edilir.
+  function rewardedAd() {
+    if (isPremium()) return Promise.resolve();
+    return new Promise(done => {
+      try {
+        const lay = document.createElement('div');
+        lay.id = 'adLayer'; lay.className = 'ad-layer'; lay.setAttribute('role', 'dialog'); lay.setAttribute('aria-label', t('Reklam'));
+        lay.innerHTML = `<div class="ad-top"><small>${t('Reklam')}</small><span class="ad-count" id="adCount">5</span></div><div class="ad-body">${t('Reklam')}</div>`;
+        document.body.appendChild(lay);
+        let n = 5;
+        const tick = setInterval(() => {
+          n--;
+          const c = document.getElementById('adCount');
+          if (!c) { clearInterval(tick); return done(); }
+          if (n > 0) { c.textContent = n; return; }
+          clearInterval(tick);
+          c.outerHTML = `<button type="button" class="ad-x" id="adX" aria-label="${t('Kapat')}">${icon('x')}</button>`;
+          document.getElementById('adX').onclick = () => { lay.remove(); done(); };
+        }, 1000);
+      } catch (e) { done(); }
+    });
+  }
+  async function cvPdf(fileName, share) {
+    if (pdfBusy) return; pdfBusy = true;
+    if (isPremium()) toast(t('PDF hazırlanıyor…'));
+    const job = buildCvPdf(fileName).then(b => ({ b }), e => ({ e }));
+    try {
+      await rewardedAd();
+      const r = await job;
+      if (r.e) throw r.e;
+      const blob = r.b, file = new File([blob], fileName, { type: 'application/pdf' });
+      const download = msg => {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a'); a.href = url; a.download = fileName;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
-        toast(share ? t('Bu tarayıcı paylaşmayı desteklemiyor, PDF indirildi') : t('PDF indirildi'));
-      }
+        toast(msg);
+      };
+      if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: fileName.replace(/\.pdf$/, '') }); }
+        catch (e) {
+          // Paylaşım izni düştüyse (örneğin PDF geç hazırlandıysa) dosya indirilir
+          if (e && e.name === 'NotAllowedError') download(t('PDF indirildi'));
+          else if (e && e.name !== 'AbortError') throw e;
+        }
+      } else download(share ? t('Bu tarayıcı paylaşmayı desteklemiyor, PDF indirildi') : t('PDF indirildi'));
     } catch (e) {
       toast(t('PDF oluşturulamadı, yazdırma ekranı açılıyor'));
       window.print();
     } finally {
       pdfBusy = false;
-      fitPaper();
-      if (scrollBack) window.scrollTo(0, scrollBack);
     }
   }
 
