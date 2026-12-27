@@ -162,8 +162,8 @@ body.sheet-up .sheet-bg { opacity: 1; }
 .picker-x { color: var(--navy); background: none; border: 0; }
 .picker-x svg { width: 22px; height: 22px; stroke-width: 2.2; }
 .picker-search { margin: 4px 16px 10px; font: inherit; font-size: 16px; padding: 11px 14px; border: 1px solid #d8d0bd; border-radius: 12px; }
-.picker-list { margin: 0 16px 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 0 1 auto; min-height: 0; }
-.picker-list .choice-row { text-align: left; gap: 10px; }
+.choice.picker-list { margin: 0 16px 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; flex: 0 1 auto; min-height: 0; }
+.picker-list .choice-row { text-align: left; gap: 10px; flex-shrink: 0; }
 .picker-none { padding: 16px; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .picker, .pick-bg { transition: none; } }
 .sheet-title { margin: 0 0 12px; font-size: 18px; font-weight: 700; }
