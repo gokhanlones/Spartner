@@ -18,6 +18,7 @@
     bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     back: '<path d="M15 18l-6-6 6-6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     cv: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
@@ -377,6 +378,23 @@
       save(); toast('Silindi'); closeSheet();
     };
   }
+  // Rotası olmayan, alttan açılan seçim sayfası (örneğin CV dili)
+  function showSheet(title, body, wire) {
+    hideSheet(null, true);
+    $app.insertAdjacentHTML('beforeend', `<div class="sheet-bg" id="sheet-bg"></div><section class="sheet sheet-pick" id="sheet" data-local="1" role="dialog" aria-label="${esc(title)}"><div class="sheet-in"><h2 class="sheet-title">${esc(title)}</h2>${body}</div></section>`);
+    const sheet = document.getElementById('sheet');
+    document.getElementById('sheet-bg').onclick = () => hideSheet();
+    if (wire) wire(sheet);
+    openSheet();
+  }
+  function hideSheet(after, instant) {
+    const sheet = document.getElementById('sheet');
+    const done = () => { document.querySelectorAll('#sheet, #sheet-bg').forEach(n => n.remove()); document.body.classList.remove('sheet-open', 'sheet-up'); if (after) after(); };
+    if (!sheet) { if (after) after(); return; }
+    if (instant) return done();
+    document.body.classList.remove('sheet-up');
+    setTimeout(done, 260);
+  }
   function openSheet() {
     const sheet = document.getElementById('sheet'); if (!sheet) return;
     const top = document.querySelector('.topbar');
@@ -388,6 +406,7 @@
   }
   function closeSheet() {
     const sheet = document.getElementById('sheet');
+    if (sheet && sheet.dataset.local) return hideSheet();
     if (!sheet || !document.body.classList.contains('sheet-up')) return history.length > 1 ? history.back() : go('');
     document.body.classList.remove('sheet-up');
     setTimeout(() => history.length > 1 ? history.back() : go(''), 260);
@@ -475,10 +494,7 @@
     inc('vaccine').forEach(x => medRows.push([L.vac, cvMask(x.docNumber, x.maskStatus, L), fmt(x.startDate), fmt(x.endDate)]));
     const exp = (x, k) => x.isNonExpiring ? L.unlimited : fmt(x[k]);
     $app.innerHTML = `
-      <div class="toolbar no-print">
-        <label>CV dili <select id="cvlang"><option value="en" ${lang === 'en' ? 'selected' : ''}>İngilizce</option><option value="tr" ${lang === 'tr' ? 'selected' : ''}>Türkçe</option></select></label>
-        <button class="btn" id="print">PDF olarak kaydet</button>
-      </div>
+      <button type="button" class="lang-btn no-print" id="cvlang" aria-haspopup="dialog"><span>CV dili</span><b>${CV_LANGS[lang]}</b>${icon('back')}</button>
       <article class="cv" id="cv">
         <header>
           <h1>${esc(p ? p.name + ' ' + p.surname : 'Ad Soyad')}</h1>
@@ -495,9 +511,69 @@
         ${sec(L.lang, cvTable(['', L.r, L.w, L.l, L.s], inc('language').map(x => [x.language, x.reading, x.writing, x.listening, x.speaking])))}
         ${sec(L.insp, cvTable([L.vessel, '', ''], inc('inspection').map(x => [x.vesselName, x.inspection, fmt(x.inspectionDate)])))}
         ${sec(L.ref, cvTable(['', L.company, L.rank, L.phone, L.email], inc('reference').map(x => [[x.name, x.surname].join(' '), x.company, x.rank, [x.countryCode ? x.countryCode.split(' ').pop() : '', x.phone].join(' ').trim(), x.email])))}
-      </article>`;
-    document.getElementById('cvlang').onchange = e => { localStorage.setItem('mc.cvLang', e.target.value); cvPage(); };
-    document.getElementById('print').onclick = () => window.print();
+      </article>
+      <div class="cv-actions no-print">
+        <button type="button" class="btn" id="cvshare">PDF olarak paylaş</button>
+        <button type="button" class="btn ghost" id="cvsave">PDF olarak kaydet</button>
+      </div>`;
+    document.getElementById('cvlang').onclick = () => showSheet('CV dili', `<div class="choice">${Object.entries(CV_LANGS).map(([k, v]) =>
+      `<button type="button" class="choice-row${k === lang ? ' on' : ''}" data-lang="${k}" aria-pressed="${k === lang}"><span>${v}</span>${k === lang ? icon('check') : ''}</button>`).join('')}</div>`, sheet => {
+      sheet.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
+        localStorage.setItem('mc.cvLang', b.dataset.lang);
+        hideSheet(() => cvPage());
+      });
+    });
+    const fileName = 'CV_' + (p ? [p.name, p.surname].join('_') : 'Maritime').replace(/\s+/g, '_') + '.pdf';
+    document.getElementById('cvsave').onclick = () => cvPdf(fileName, false);
+    document.getElementById('cvshare').onclick = () => cvPdf(fileName, true);
+  }
+  const CV_LANGS = { en: 'English', tr: 'Türkçe' };
+
+  // PDF, sayfadaki CV'den telefonda oluşturulur (lib/html2pdf, ilk kullanımda yüklenir; sunucuya bir şey gönderilmez).
+  let pdfLib;
+  function loadPdfLib() {
+    if (window.html2pdf) return Promise.resolve(window.html2pdf);
+    if (!pdfLib) pdfLib = new Promise((ok, fail) => {
+      const s = document.createElement('script');
+      s.src = 'lib/html2pdf.bundle.min.js'; s.onload = () => window.html2pdf ? ok(window.html2pdf) : fail(new Error('yok'));
+      s.onerror = () => { pdfLib = null; fail(new Error('yüklenemedi')); };
+      document.head.appendChild(s);
+    });
+    return pdfLib;
+  }
+  let pdfBusy = false;
+  async function cvPdf(fileName, share) {
+    if (pdfBusy) return; pdfBusy = true;
+    const el = document.getElementById('cv');
+    toast('PDF hazırlanıyor…');
+    try {
+      const h2p = await loadPdfLib();
+      el.classList.add('cv-pdf');
+      const worker = h2p().set({
+        margin: [10, 10, 12, 10], filename: fileName,
+        image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 900 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'h3', 'dl'] }
+      }).from(el);
+      const blob = await worker.outputPdf('blob');
+      const file = new File([blob], fileName, { type: 'application/pdf' });
+      if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: fileName.replace(/\.pdf$/, '') }); }
+        catch (e) { if (e && e.name !== 'AbortError') throw e; }
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = fileName;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        toast(share ? 'Bu tarayıcı paylaşmayı desteklemiyor, PDF indirildi' : 'PDF indirildi');
+      }
+    } catch (e) {
+      toast('PDF oluşturulamadı, yazdırma ekranı açılıyor');
+      window.print();
+    } finally {
+      el.classList.remove('cv-pdf'); pdfBusy = false;
+    }
   }
 
   // ---------- Ön yazı ----------
