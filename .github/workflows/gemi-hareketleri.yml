@@ -1,0 +1,41 @@
+name: Gemi hareketlerini çek
+
+on:
+  workflow_dispatch:
+    inputs:
+      imo:
+        description: "IMO numarası"
+        required: true
+        default: "1053248"
+      days:
+        description: "Kaç gün geriye (deneme anahtarında en fazla 20)"
+        required: true
+        default: "20"
+
+permissions:
+  contents: write
+
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: MyShipTracking'den liman uğraklarını çek
+        env:
+          MST_API_KEY: ${{ secrets.MST_API_KEY }}
+          IMO: ${{ inputs.imo }}
+          DAYS: ${{ inputs.days }}
+        run: node scripts/fetch-moves.mjs
+      - name: Dosyayı ayrı bir dala gönder
+        env:
+          IMO: ${{ inputs.imo }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "hareket-verisi-$IMO"
+          git add "moves/$IMO.json"
+          git commit -m "Gemi hareketleri: IMO $IMO"
+          git push -f origin "hareket-verisi-$IMO"
