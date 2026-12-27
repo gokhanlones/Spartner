@@ -292,18 +292,17 @@ body.is-auth .container { padding-top: 0; padding-bottom: 32px; max-width: 420px
 .moves { margin: 0 0 22px; }
 .moves-ship { display: flex; flex-direction: column; gap: 2px; margin: 0 0 14px; font-size: 18px; font-weight: 700; }
 .moves-ship small { font-size: 13px; font-weight: 400; color: var(--muted); }
-.move .ev-k { font-size: 12px; color: var(--gold-ink, var(--muted)); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.move .ev-k { font-size: 11px; color: var(--gold-ink, var(--muted)); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
 .moves h3 { margin: 16px 0 10px; font-size: 16px; font-weight: 700; }
 .moves-sum { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .moves-sum span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
 .moves-sum small { font-size: 12px; color: var(--muted); }
 .moves-sum b { font-size: 14px; font-weight: 600; }
-.moves-list { border: 1px solid var(--line); border-radius: 12px; }
-.move { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.move { display: flex; flex-direction: column; gap: 2px; padding: 9px 0; border-top: 1px solid #e3e5e8; }
 .move:first-child { border-top: 0; }
-.move b { font-size: 15px; font-weight: 600; }
+.move b { font-size: 14px; font-weight: 600; }
 .move b small { font-weight: 400; color: var(--muted); }
-.move > small { font-size: 13px; color: var(--muted); }
+.move > small { font-size: 12px; color: var(--muted); }
 .peek-space { height: 72px; }
 .peek { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 9; display: flex; flex-direction: column; background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -6px 20px rgba(11,31,58,.14); transform: translateY(calc(100% - 56px)); transition: transform .26s cubic-bezier(.2,.8,.2,1); }
 .peek.open { transform: none; }
@@ -317,7 +316,7 @@ body.is-auth .container { padding-top: 0; padding-bottom: 32px; max-width: 420px
 .peek-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 4px 16px 16px; }
 body.peek-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .peek { transition: none; } }
-.move .tz { margin-left: 4px; font-size: 11px; color: var(--muted); }
+.move .tz { margin-left: 4px; font-size: 10px; color: var(--muted); }
 .moves h3 small { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
 .moves-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 12px; padding: 12px; border: 1px solid var(--gold); border-radius: 12px; background: none; color: var(--gold-ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .moves-btn svg { width: 18px; height: 18px; }
@@ -334,10 +333,9 @@ body.peek-open { overflow: hidden; }
 .prem-plan span { font-size: 13px; color: var(--muted); }
 .prem-plan b { font-size: 18px; font-weight: 700; color: var(--navy); }
 .prem-plan.on { border: 2px solid var(--gold); padding: 11px 7px; }
-.moves-list { background: var(--card); }
 /* İki olay arasında geçen süre, ayırıcı çizginin üstünde */
-.move-gap { position: relative; height: 0; border-top: 1px solid var(--line); }
-.move-gap span { position: absolute; right: 10px; top: -9px; display: inline-block; padding: 0 8px; background: var(--card); font-size: 11px; line-height: 16px; color: var(--muted); }
+.move-gap { position: relative; height: 0; border-top: 1px solid #e3e5e8; }
+.move-gap span { position: absolute; right: 0; top: -8px; display: inline-block; padding: 0 0 0 8px; background: #fff; font-size: 10px; line-height: 16px; color: var(--muted); }
 .move-gap + .move { border-top: 0; }
 /* Ödüllü reklam yer tutucusu */
 .ad-layer { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: #111; color: #fff; }
@@ -347,5 +345,5 @@ body.peek-open { overflow: hidden; }
 .ad-x { cursor: pointer; }
 .ad-x svg { width: 20px; height: 20px; }
 .ad-body { flex: 1; display: grid; place-items: center; font-size: 28px; font-weight: 700; color: rgba(255,255,255,.35); letter-spacing: .1em; text-transform: uppercase; }
-a.move { position: relative; color: inherit; text-decoration: none; padding-right: 40px; }
-a.move > svg { position: absolute; right: 14px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--gold-ink); }
+a.move { position: relative; color: inherit; text-decoration: none; padding-right: 28px; }
+a.move > svg { position: absolute; right: 0; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--gold-ink); }
