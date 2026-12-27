@@ -193,7 +193,7 @@ body.sheet-up .sheet-bg { opacity: 1; }
 .cv.cv-pdf .cv-ships col.lab { width: 86px; }
 /* Önizleme kâğıdı: 794 px = 210 mm, 38 px = 10 mm kenar; içteki CV 718 px (PDF ile aynı) */
 .paper-wrap { position: relative; overflow: hidden; margin-bottom: 4px; }
-.paper { position: absolute; top: 0; left: 0; width: 794px; min-height: 1123px; padding: 38px 38px 45px; background: #fff; box-shadow: 0 4px 18px rgba(11,31,58,.14); transform-origin: 0 0; }
+.paper { position: absolute; top: 0; left: 0; width: 794px; min-height: 1123px; padding: 68px 38px 53px; background: #fff; box-shadow: 0 4px 18px rgba(11,31,58,.14); transform-origin: 0 0; }
 .paper .cv { border-radius: 0; }
 .pg-line { position: absolute; left: 0; right: 0; border-top: 2px dashed #c9ced6; }
 .pg-line { color: #9aa3af; font-size: 18px; text-align: right; padding-right: 10px; line-height: 1.6; }
