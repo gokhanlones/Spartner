@@ -138,8 +138,15 @@ const all = calls.concat(anchors).sort((x, y) => x.a - y.a).map(c => {
 
 const OUT = process.env.OUT_DIR || 'moves';
 mkdirSync(OUT, { recursive: true });
+// Sıradaki varış: ekibin AIS'e girdiği ETA, yoksa kaynağın sıradaki liman tahmini. Gemi limandaysa yazılmaz.
+const etaMs = ms(v.eta) || ms(v.next_port_eta_utc);
+const lastPt = pts[pts.length - 1] || {};
+const next = !v.current_port && etaMs && etaMs > to - 6 * H
+  ? { place: v.next_port || v.destination || '', unloco: v.next_port_unloco || '', dest: v.destination || '', eta: iso(etaMs), lng: typeof lastPt.lng === 'number' ? lastPt.lng : null }
+  : null;
 const out = { imo, mmsi: String(v.mmsi), vessel: v.vessel_name, source: 'MyShipTracking', from: iso(from), to: iso(to), points: pts.length, complete: !capped, gaps, calls: all };
+if (next && next.place) out.next = next;
 writeFileSync(`${OUT}/${imo}.json`, JSON.stringify(out, null, 2) + '\n');
 writeFileSync(`${OUT}/${imo}.track.json`, JSON.stringify({ imo, from: iso(from), to: iso(to), fields: ['time', 'speed', 'lat', 'lng'], points: pts.map(p => [iso(p.t), p.sp, p.lat ?? null, p.lng ?? null]) }) + '\n');
 console.log(`${calls.length} liman, ${anchors.length} demir, ${pts.length} konum kaydı; harcanan kredi ${credits}${capped ? ' (kredi sınırında durdu)' : ''}`);
-console.log('Durum:', JSON.stringify({ speed: v.speed, nav_status: v.nav_status, current_port: v.current_port || null, last_port: v.last_port || null, last_port_dep_utc: v.last_port_dep_utc || null, next_port: v.next_port || null }));
+console.log('Durum:', JSON.stringify({ speed: v.speed, nav_status: v.nav_status, current_port: v.current_port || null, last_port: v.last_port || null, last_port_dep_utc: v.last_port_dep_utc || null, next_port: v.next_port || null, destination: v.destination || null, eta: v.eta || null, next_port_eta_utc: v.next_port_eta_utc || null }));

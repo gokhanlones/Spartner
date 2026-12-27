@@ -504,7 +504,13 @@
     const cc = new Set(calls.map(c => c.cc).filter(Boolean));
     // Deniz süresi ilk kayıtlı olaydan başlar; ondan önceki kayıtsız günler hiçbir yere sayılmaz
     const start = Math.min(...calls.map(c => c.s));
-    return { calls, from, to, port, anch, sea: Math.max(0, to - start - port - anch), cut: from > from0, countries: cc.size };
+    // Son olay kalkışsa ve sözleşme sürüyorsa sıradaki varış (ETA); varınca gerçek varış satırı onun yerini alır
+    const last = calls[calls.length - 1];
+    const n = data.next, eta = n ? Date.parse(n.eta) : NaN;
+    const next = n && n.place && !isNaN(eta) && last.d !== null && last.d <= to && eta > last.d && (!ce || eta <= ce.getTime() + 30 * day)
+      ? { place: n.place, cc: n.unloco ? String(n.unloco).slice(0, 2) : '', t: eta, lng: (calls.find(c => c.port && c.port === n.place && c.lng != null) || {}).lng ?? (typeof n.lng === 'number' ? n.lng : null) }
+      : null;
+    return { calls, from, to, port, anch, sea: Math.max(0, to - start - port - anch), cut: from > from0, countries: cc.size, next };
   }
   // Haritada aranacak metin: yer adı ve ülke (örn. "Degrad Des Cannes, French Guiana"); "anchorage" gibi ekler başka yerlere götürebiliyor
   const titleCase = v => String(v).toLowerCase().replace(/(^|[\s-])(\S)/g, (m, a, b) => a + b.toUpperCase());
@@ -545,6 +551,10 @@
     const uniq = ev.filter(e => !isNaN(e.t) && !seen.has(e.html) && seen.add(e.html));
     ev.length = 0; ev.push(...uniq);
     ev.sort((x, y) => y.t - x.t);
+    if (m.next) {
+      const n = m.next, q = mapQuery(n.place, n.cc), place = esc(n.place);
+      ev.unshift({ t: n.t, html: `<a class="move move-eta" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">ETA</small><b>${place}</b><small>${dt(n.t, n.lng)}</small>${icon('pin')}</a>` });
+    }
     return `<section class="moves">
       <h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>
       <h3>${t('Analiz')}${m.cut ? ` <small>${t('Son 7 gün')}</small>` : ''}</h3><div class="moves-sum">${tiles}</div>
