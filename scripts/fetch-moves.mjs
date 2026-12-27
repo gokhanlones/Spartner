@@ -91,6 +91,8 @@ pts.forEach(p => {
 });
 flush();
 for (let i = anchors.length - 1; i > 0; i--) if (anchors[i].a - anchors[i - 1].d <= 6 * H) { anchors[i - 1].d = anchors[i].d; anchors.splice(i, 1); }
+// Demir yerinin ortalama konumu (konum kaydı varsa)
+anchors.forEach(a => { const q = pts.filter(p => p.t >= a.a && p.t <= a.d && typeof p.lat === 'number'); if (q.length) { a.lat = +(q.reduce((x, p) => x + p.lat, 0) / q.length).toFixed(3); a.lng = +(q.reduce((x, p) => x + p.lng, 0) / q.length).toFixed(3); } });
 // Kayıt olmayan aralıklar (6 saatten uzun, liman ve demir dışında): bilinmiyor olarak ayrı yazılır
 const covered = calls.map(c => [c.a, c.d === null ? to : c.d]).concat(anchors.map(a => [a.a, a.d]));
 const gaps = [];
@@ -114,6 +116,7 @@ const all = calls.concat(anchors).sort((x, y) => x.a - y.a).map(c => {
   if (c.d !== null) o.dep = iso(c.d);
   if (c.kind) o.kind = c.kind;
   if (c.unloco) o.unloco = c.unloco;
+  if (c.lat != null) { o.lat = c.lat; o.lng = c.lng; }
   return o;
 });
 
