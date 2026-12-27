@@ -227,7 +227,7 @@
         <p class="hero-sub">${t('{c} sözleşme · {v} gemi', { c: contracts.length, v: vessels })}${last && last.rank ? ' · ' + esc(last.rank) : ''}</p>` : ''}
       </section>
       <section class="float-card">
-        <div class="fc-head"><h2>${a.length ? t('Dikkat isteyen belgeler') : t('Belge durumu')}</h2>${a.length ? `<a href="#/bildirimler">${t('Tümü')}</a>` : ''}</div>
+        ${a.length ? `<div class="fc-head"><a href="#/bildirimler">${t('Tümü')}</a></div>` : ''}
         ${a.length ? a.slice(0, 3).map(x => `
           <a class="alert-row" href="#/s/${x.key}/${x.rec.id}">
             <span class="flag ${x.st.cls}"></span>
@@ -710,7 +710,7 @@
         </div>
         <form id="lf" class="login-form" novalidate>
           ${up ? `<div class="lfield"><label for="l_name">${t('Ad soyad')}</label><input id="l_name" name="name" autocomplete="name" placeholder="${t('Adın ve soyadın')}"></div>` : ''}
-          <div class="lfield"><label for="l_email">${t('E-posta')}</label><input id="l_email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="ornek@gmail.com" required></div>
+          <div class="lfield"><label for="l_email">${t('E-posta')}</label><input id="l_email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="${t('ornek@gmail.com')}" required></div>
           <div class="lfield"><label for="l_pass">${t('Şifre')}</label>
             <div class="pass"><input id="l_pass" name="pass" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" placeholder="${up ? t('En az 6 karakter') : t('Şifren')}" required><button type="button" class="eye" id="eye" aria-label="${t('Şifreyi göster')}">${icon('eye')}</button></div>
           </div>
