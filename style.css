@@ -347,3 +347,5 @@ body.peek-open { overflow: hidden; }
 .ad-x { cursor: pointer; }
 .ad-x svg { width: 20px; height: 20px; }
 .ad-body { flex: 1; display: grid; place-items: center; font-size: 28px; font-weight: 700; color: rgba(255,255,255,.35); letter-spacing: .1em; text-transform: uppercase; }
+a.move { position: relative; color: inherit; text-decoration: none; padding-right: 40px; }
+a.move > svg { position: absolute; right: 14px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--gold-ink); }
