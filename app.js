@@ -19,6 +19,8 @@
     back: '<path d="M15 18l-6-6 6-6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
     cv: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
@@ -148,6 +150,7 @@
   }
   function go(path) { location.hash = '#/' + path; }
   function render() {
+    closePicker(true);
     const path = location.hash.replace(/^#\/?/, '');
     if (!navigator.onLine) return splash();
     if (path !== 'giris' && !hasSession()) {
@@ -162,7 +165,7 @@
     go('');
   }
   window.addEventListener('hashchange', render);
-  $back.addEventListener('click', () => document.getElementById('sheet') ? closeSheet() : (history.length > 1 ? history.back() : go('')));
+  $back.addEventListener('click', () => document.getElementById('picker') ? closePicker() : document.getElementById('sheet') ? closeSheet() : (history.length > 1 ? history.back() : go('')));
   const TABS = [
     { href: '', icon: 'home', label: t('Ana sayfa'), match: p => p === '' },
     { href: 'g/belgeler', icon: 'doc', label: t('Belgeler'), match: p => /^g\/belgeler|^s\/(certificate|sufficiency|seamansBook|passport|visa|health|vaccine)$/.test(p) },
@@ -298,6 +301,53 @@
     return [...new Set(db.sections.contract.map(c => c.vesselName).filter(Boolean))];
   }
 
+  const PICKS = {};
+  function setPick(frm, k, v) {
+    const el = frm.elements[k]; if (!el) return;
+    el.value = v;
+    const b = document.getElementById('f_' + k + '_btn'); if (!b) return;
+    const p = PICKS[k], o = p && p.opts.find(x => x.v === String(v));
+    b.querySelector('span').textContent = o ? o.t : (v || t('Seçiniz'));
+    b.classList.toggle('empty', !v);
+  }
+  function closePicker(instant) {
+    const pk = document.getElementById('picker'); if (!pk) return;
+    const done = () => document.querySelectorAll('#picker, #pick-bg').forEach(n => n.remove());
+    if (instant) return done();
+    pk.classList.remove('up'); document.getElementById('pick-bg').classList.remove('up');
+    setTimeout(done, 240);
+  }
+  function openPicker(frm, k) {
+    const p = PICKS[k]; if (!p) return;
+    closePicker(true);
+    const cur = frm.elements[k].value;
+    const searchable = p.custom || p.opts.length > 8;
+    document.body.insertAdjacentHTML('beforeend', `<div class="pick-bg" id="pick-bg"></div><section class="picker" id="picker" role="dialog" aria-label="${esc(p.label)}">
+      <header class="picker-head"><h2>${esc(p.label)}</h2><button type="button" class="icon-btn picker-x" aria-label="${t('Kapat')}">${icon('x')}</button></header>
+      ${searchable ? `<input class="picker-search" type="search" placeholder="${p.custom ? t('Ara ya da yaz') : t('Ara')}" autocomplete="off">` : ''}
+      <div class="choice picker-list"></div></section>`);
+    const pk = document.getElementById('picker'), list = pk.querySelector('.picker-list'), q = pk.querySelector('.picker-search');
+    const top = document.querySelector('.topbar'), r = top ? top.getBoundingClientRect() : null;
+    pk.style.top = (r && r.height ? r.bottom : 0) + 'px';
+    const row = (v, label, on) => `<button type="button" class="choice-row${on ? ' on' : ''}" data-v="${esc(v)}"><span>${esc(label)}</span>${on ? icon('check') : ''}</button>`;
+    const render = () => {
+      const term = q ? q.value.trim() : '';
+      const low = term.toLocaleLowerCase('tr');
+      const hits = p.opts.filter(o => !low || o.t.toLocaleLowerCase('tr').includes(low));
+      let html = '';
+      if (p.custom && term && !p.opts.some(o => o.t.toLocaleLowerCase('tr') === low)) html += row(term, t('"{v}" kullan', { v: term }), false);
+      if (!p.req && !term && cur) html += row('', t('Boş bırak'), false);
+      html += hits.map(o => row(o.v, o.t, o.v === cur)).join('');
+      list.innerHTML = html || `<p class="muted picker-none">${t('Sonuç yok')}</p>`;
+      list.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { setPick(frm, k, b.dataset.v); closePicker(); });
+    };
+    render();
+    if (q) { q.oninput = render; q.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const first = list.querySelector('[data-v]'); if (first) first.click(); } }; }
+    pk.querySelector('.picker-x').onclick = () => closePicker();
+    document.getElementById('pick-bg').onclick = () => closePicker();
+    const on = list.querySelector('.on'); if (on) on.scrollIntoView({ block: 'center' });
+    requestAnimationFrame(() => requestAnimationFrame(() => { pk.classList.add('up'); document.getElementById('pick-bg').classList.add('up'); }));
+  }
   function fieldHtml(f, val) {
     const id = 'f_' + f.k;
     const req = f.req ? ' required' : '';
@@ -306,16 +356,13 @@
     if (f.type === 'check') return `<label class="field toggle" for="${id}"><span>${esc(f.label)}</span><input type="checkbox" role="switch" id="${id}" name="${f.k}" ${(f.mask ? Number(val) === 1 : val) ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
     if (f.type === 'textarea') return `<div class="field">${label}<textarea id="${id}" name="${f.k}" rows="5"${req}>${esc(val)}</textarea>${hint}</div>`;
     if (f.type === 'select' || f.type === 'vessel') {
-      let opts = f.type === 'vessel' ? vesselNames() : optsOf(f);
-      const isObj = opts.length && typeof opts[0] === 'object';
-      if (!isObj && (f.allowCustom || f.type === 'vessel')) {
-        const listId = 'dl_' + f.k;
-        return `<div class="field">${label}<input id="${id}" name="${f.k}" list="${listId}" value="${esc(val)}" autocomplete="off"${req}><datalist id="${listId}">${opts.map(o => `<option value="${esc(o)}">`).join('')}</datalist>${hint}</div>`;
-      }
-      const o = isObj ? opts.map(x => `<option value="${x.v}" ${String(x.v) === String(val) ? 'selected' : ''}>${esc(x.t)}</option>`)
-        : [`<option value="">${t('Seçiniz')}</option>`].concat(opts.map(x => `<option ${x === val ? 'selected' : ''}>${esc(x)}</option>`));
-      if (!isObj && val && !opts.includes(val)) o.push(`<option selected>${esc(val)}</option>`);
-      return `<div class="field">${label}<select id="${id}" name="${f.k}"${req}>${o.join('')}</select>${hint}</div>`;
+      // Tarayıcının açılır listesi yerine alttan açılan seçim sayfası (Android hissi)
+      const raw = f.type === 'vessel' ? vesselNames() : optsOf(f);
+      const opts = raw.map(x => typeof x === 'object' ? { v: String(x.v), t: x.t } : { v: x, t: x });
+      PICKS[f.k] = { label: f.label, opts, custom: !!(f.allowCustom || f.type === 'vessel'), req: !!f.req };
+      const cur = opts.find(o => o.v === String(val ?? ''));
+      const shown = cur ? cur.t : (val ? String(val) : '');
+      return `<div class="field">${label}<button type="button" class="pick${shown ? '' : ' empty'}" id="${id}_btn" data-k="${f.k}" aria-haspopup="dialog"><span>${esc(shown || t('Seçiniz'))}</span>${icon('down')}</button><input type="hidden" id="${id}" name="${f.k}" value="${esc(val ?? '')}">${hint}</div>`;
     }
     const type = { date: 'date', number: 'number', email: 'email', tel: 'tel', url: 'url' }[f.type] || 'text';
     const imoBtn = '';
@@ -359,10 +406,11 @@
     const frm = document.getElementById('frm');
     const pickc = document.getElementById('pickc');
     if (pickc) pickc.onclick = () => pickContact(frm);
+    frm.querySelectorAll('.pick').forEach(b => b.onclick = () => openPicker(frm, b.dataset.k));
     frm.onsubmit = e => {
       e.preventDefault();
       const missing = sec.fields.filter(f => f.req && !String(frm.elements[f.k].value || '').trim());
-      if (missing.length) { toast(t('Doldurulması gereken alan: {f}', { f: missing.map(f => f.label).join(', ') })); frm.elements[missing[0].k].focus(); return; }
+      if (missing.length) { toast(t('Doldurulması gereken alan: {f}', { f: missing.map(f => f.label).join(', ') })); (document.getElementById('f_' + missing[0].k + '_btn') || frm.elements[missing[0].k]).focus(); return; }
       const out = rec ? Object.assign({}, rec) : { id: uid(), createdAt: Date.now() };
       sec.fields.forEach(f => {
         const el = frm.elements[f.k];
@@ -406,7 +454,7 @@
       if (!c) return;
       const full = (c.name && c.name[0] || '').trim();
       const parts = full.split(/\s+/).filter(Boolean);
-      const set = (k, v) => { if (frm.elements[k] && v) frm.elements[k].value = v; };
+      const set = (k, v) => { if (frm.elements[k] && v) { if (PICKS[k]) setPick(frm, k, v); else frm.elements[k].value = v; } };
       if (parts.length) { set('name', parts.length > 1 ? parts.slice(0, -1).join(' ') : parts[0]); set('surname', parts.length > 1 ? parts[parts.length - 1] : ''); }
       const tel = splitPhone(c.tel && c.tel[0]);
       if (tel.code) set('countryCode', tel.code);

@@ -8,7 +8,7 @@
   const EN = {
     // Genel
     'Kaydet': 'Save', 'Sil': 'Delete', 'Kaydedildi': 'Saved', 'Silindi': 'Deleted', 'Aç': 'Open', 'Geri': 'Back', 'Tümü': 'All',
-    'Seçiniz': 'Select', 'Kopyala': 'Copy', 'Kopyalandı': 'Copied', 'Kopyalanamadı, metni elle seçebilirsin': 'Could not copy; you can select the text by hand',
+    'Seçiniz': 'Select', 'Kapat': 'Close', 'Ara': 'Search', 'Ara ya da yaz': 'Search or type', '"{v}" kullan': 'Use "{v}"', 'Boş bırak': 'Leave empty', 'Sonuç yok': 'No results', 'Kopyala': 'Copy', 'Kopyalandı': 'Copied', 'Kopyalanamadı, metni elle seçebilirsin': 'Could not copy; you can select the text by hand',
     'Ana menü': 'Main menu', 'Bu uygulama için JavaScript gerekiyor.': 'This app needs JavaScript.',
     // Sekmeler ve başlıklar
     'Ana sayfa': 'Home', 'Belgeler': 'Documents', 'Hizmet': 'Service', 'Ayarlar': 'Settings', 'Analiz': 'Analysis',
