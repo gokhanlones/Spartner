@@ -46,4 +46,4 @@ API anahtarı gerektiren hiçbir şey koda konmadı. Bu özellikler, anahtarlar 
 
 `index.html` dosyasını tarayıcıda açmak yeterli. GitHub Pages için depo ayarlarında **Pages → Branch: main / root** seçilebilir.
 
-Tasarım ya da kod değiştiğinde `index.html` içindeki `?v=11` sürüm etiketini bir artırmak, telefondaki tarayıcının eski dosyaları önbellekten göstermesini önler.
+Tasarım ya da kod değiştiğinde `index.html` içindeki `?v=12` sürüm etiketini bir artırmak, telefondaki tarayıcının eski dosyaları önbellekten göstermesini önler.

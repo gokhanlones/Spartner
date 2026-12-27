@@ -343,6 +343,7 @@
     $app.insertAdjacentHTML('beforeend', `<div class="sheet-bg"></div><section class="sheet" id="sheet" role="dialog" aria-label="${esc(sec.title)}"><div class="sheet-in">
       ${st ? `<p class="pill big ${st.cls}">${esc(st.text)}</p>` : ''}
       ${sk === 'contract' && rec ? `<p class="muted">Hizmet süresi: <b>${durationText(contractDays(rec))}</b></p>` : ''}
+      ${sk === 'reference' && canPickContact() ? `<button type="button" class="btn ghost pick-contact" id="pickc">${icon('user')}Rehberden seç</button>` : ''}
       <form id="frm" class="form" novalidate>
         ${sec.fields.map(f => fieldHtml(f, val(f))).join('')}
         <div class="actions">
@@ -352,6 +353,8 @@
       </form></div></section>`);
     openSheet();
     const frm = document.getElementById('frm');
+    const pickc = document.getElementById('pickc');
+    if (pickc) pickc.onclick = () => pickContact(frm);
     frm.onsubmit = e => {
       e.preventDefault();
       const missing = sec.fields.filter(f => f.req && !String(frm.elements[f.k].value || '').trim());
@@ -378,6 +381,38 @@
       save(); toast('Silindi'); closeSheet();
     };
   }
+  // Telefon rehberinden kişi seçme (Android'de Chrome; desteklemeyen tarayıcıda düğme görünmez)
+  const canPickContact = () => !!(navigator.contacts && navigator.contacts.select && window.ContactsManager);
+  function splitPhone(raw) {
+    let t = String(raw || '').replace(/[^\d+]/g, '');
+    if (t.startsWith('00')) t = '+' + t.slice(2);
+    if (!t.startsWith('+')) return { code: '', phone: t };
+    const digits = t.slice(1);
+    let best = '', bestLen = 0;
+    (MD.countryCodes || []).forEach(o => {
+      const m = o.match(/\+([\d-]+)$/); if (!m) return;
+      const cd = m[1].replace(/-/g, '');
+      if (digits.startsWith(cd) && cd.length > bestLen) { best = o; bestLen = cd.length; }
+    });
+    return best ? { code: best, phone: digits.slice(bestLen) } : { code: '', phone: t };
+  }
+  async function pickContact(frm) {
+    try {
+      const [c] = await navigator.contacts.select(['name', 'tel', 'email'], { multiple: false });
+      if (!c) return;
+      const full = (c.name && c.name[0] || '').trim();
+      const parts = full.split(/\s+/).filter(Boolean);
+      const set = (k, v) => { if (frm.elements[k] && v) frm.elements[k].value = v; };
+      if (parts.length) { set('name', parts.length > 1 ? parts.slice(0, -1).join(' ') : parts[0]); set('surname', parts.length > 1 ? parts[parts.length - 1] : ''); }
+      const tel = splitPhone(c.tel && c.tel[0]);
+      if (tel.code) set('countryCode', tel.code);
+      set('phone', tel.phone);
+      set('email', c.email && c.email[0]);
+    } catch (e) {
+      if (e && e.name !== 'AbortError') toast('Rehber açılamadı');
+    }
+  }
+
   // Rotası olmayan, alttan açılan seçim sayfası (örneğin CV dili)
   function showSheet(title, body, wire) {
     hideSheet(null, true);
