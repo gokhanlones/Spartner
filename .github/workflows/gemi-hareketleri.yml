@@ -1,6 +1,9 @@
 name: Gemi hareketlerini çek
 
 on:
+  schedule:
+    # Her gün 06:00 UTC
+    - cron: "0 6 * * *"
   workflow_dispatch:
     inputs:
       imo:
@@ -15,27 +18,37 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: gemi-hareketleri
+  cancel-in-progress: false
+
 jobs:
   cek:
     runs-on: ubuntu-latest
+    env:
+      IMO: ${{ inputs.imo || '1053248' }}
+      DAYS: ${{ inputs.days || '20' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: MyShipTracking'den liman uğraklarını çek
+      - name: MyShipTracking'den hareketleri çek
         env:
           MST_API_KEY: ${{ secrets.MST_API_KEY }}
-          IMO: ${{ inputs.imo }}
-          DAYS: ${{ inputs.days }}
+          OUT_DIR: /tmp/yeni
+          # Bir tam çekim ~115 kredi; bunun altına inildiyse çekim yapılmaz, eldeki veri kalır
+          MIN_CREDITS: "170"
         run: node scripts/fetch-moves.mjs
-      - name: Dosyayı ayrı bir dala gönder
-        env:
-          IMO: ${{ inputs.imo }}
+      - name: Uygulamanın dosyasıyla birleştir ve ana dala işle
         run: |
+          node scripts/merge-moves.mjs "/tmp/yeni/$IMO.json" "moves/$IMO.json"
+          if git diff --quiet -- "moves/$IMO.json"; then echo "Değişiklik yok."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "hareket-verisi-$IMO"
-          git add "moves/$IMO.json" "moves/$IMO.track.json"
-          git commit -m "Gemi hareketleri: IMO $IMO"
-          git push -f origin "hareket-verisi-$IMO"
+          git add "moves/$IMO.json"
+          git commit -m "Gemi hareketleri güncellendi: IMO $IMO"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push origin HEAD:main && exit 0; sleep 5; done
+          exit 1
