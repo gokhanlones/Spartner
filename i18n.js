@@ -28,7 +28,7 @@
     // Listeler ve formlar
     '{n} kayıt': '{n} records', 'Henüz kayıt yok': 'No records yet', 'Henüz kayıt yok.': 'No records yet.', 'Kayıtlı': 'Saved', 'Eklenmedi': 'Not added',
     '{n} uyarı': '{n} alerts', '(adsız)': '(untitled)', 'Yeni kayıt': 'New record', 'CV dışı': 'Not in CV', 'devam ediyor': 'ongoing',
-    'Yeni: {t}': 'New: {t}', 'Hizmet süresi:': 'Service time:', 'Geminin hareketleri': 'Vessel movements', 'Limanda': 'In port', 'Demirde': 'At anchor', 'Denizde': 'At sea', 'demir': 'anchorage', 'Demir yeri': 'Anchorage', 'limanda': 'in port', 'Rehberden seç': 'Pick from contacts', 'Rehber açılamadı': 'Could not open contacts',
+    'Yeni: {t}': 'New: {t}', 'Hizmet süresi:': 'Service time:', 'Geminin hareketleri': 'Vessel movements', 'Limanda': 'In port', 'Demirde': 'At anchor', 'Denizde': 'At sea', 'demir': 'anchorage', 'Demir yeri': 'Anchorage', 'Kayıt yok': 'No data', 'limanda': 'in port', 'Rehberden seç': 'Pick from contacts', 'Rehber açılamadı': 'Could not open contacts',
     'Doldurulması gereken alan: {f}': 'Required field: {f}', 'Bitiş tarihi başlangıçtan önce olamaz.': 'The end date can’t be before the start date.',
     'Bu kaydı silmek istediğine emin misin?': 'Delete this record?',
     // Analiz

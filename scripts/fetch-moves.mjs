@@ -80,17 +80,29 @@ if (v.current_port && !calls.some(c => c.port === v.current_port && c.d === null
   calls.push({ port: v.current_port, unloco: v.current_port_unloco, a: cpArr && cpArr > from ? cpArr : (lastMove ? lastMove.t : from), d: null });
 }
 const inPort = t => calls.some(c => t >= c.a - H && t <= (c.d === null ? to : c.d) + H);
+// Duran kayıtlar: hız 1 knotun altında ve liman dışında. Arada kayıt olmasa da iki ucu duruyorsa (en çok 72 saat) beklemenin sürdüğü sayılır.
 const anchors = [];
 let run = null;
 const flush = () => { if (run && run.e - run.s >= 6 * H) anchors.push({ port: '', kind: 'anchor', a: run.s, d: run.e }); run = null; };
 pts.forEach(p => {
   const still = p.sp < 1 && !inPort(p.t);
-  if (still) { if (run && p.t - run.e <= 6 * H) run.e = p.t; else { flush(); run = { s: p.t, e: p.t }; } }
+  if (still) { if (run && p.t - run.e <= 72 * H) run.e = p.t; else { flush(); run = { s: p.t, e: p.t }; } }
   else flush();
 });
 flush();
-// Arada 6 saatten kısa hareket olan demir beklemelerini birleştir (demir yeri değiştirme)
 for (let i = anchors.length - 1; i > 0; i--) if (anchors[i].a - anchors[i - 1].d <= 6 * H) { anchors[i - 1].d = anchors[i].d; anchors.splice(i, 1); }
+// Kayıt olmayan aralıklar (6 saatten uzun, liman ve demir dışında): bilinmiyor olarak ayrı yazılır
+const covered = calls.map(c => [c.a, c.d === null ? to : c.d]).concat(anchors.map(a => [a.a, a.d]));
+const gaps = [];
+const edges = [from].concat(pts.map(p => p.t), [to]);
+for (let i = 1; i < edges.length; i++) {
+  let s = edges[i - 1], e = edges[i];
+  if (e - s <= 6 * H) continue;
+  // Liman ve demir sürelerini aralıktan çıkar
+  let parts = [[s, e]];
+  covered.forEach(([cs, ce]) => { parts = parts.flatMap(([a, b]) => ce <= a || cs >= b ? [[a, b]] : [[a, Math.max(a, cs)], [Math.min(b, ce), b]].filter(([x, y]) => y - x > 0)); });
+  parts.filter(([a, b]) => b - a > 6 * H).forEach(([a, b]) => gaps.push({ from: iso(a), to: iso(b) }));
+}
 // Gemi şu an duruyorsa ve son demir kaydı sona yakınsa, demir devam ediyor say
 const lastA = anchors[anchors.length - 1];
 if (lastA && to - lastA.d < 3 * H && Number(v.speed) < 1 && !v.current_port) lastA.d = null;
@@ -106,7 +118,7 @@ const all = calls.concat(anchors).sort((x, y) => x.a - y.a).map(c => {
 });
 
 mkdirSync('moves', { recursive: true });
-const out = { imo, mmsi: String(v.mmsi), vessel: v.vessel_name, source: 'MyShipTracking', from: iso(from), to: iso(to), points: pts.length, complete: !capped, calls: all };
+const out = { imo, mmsi: String(v.mmsi), vessel: v.vessel_name, source: 'MyShipTracking', from: iso(from), to: iso(to), points: pts.length, complete: !capped, gaps, calls: all };
 writeFileSync(`moves/${imo}.json`, JSON.stringify(out, null, 2) + '\n');
 writeFileSync(`moves/${imo}.track.json`, JSON.stringify({ imo, from: iso(from), to: iso(to), fields: ['time', 'speed', 'lat', 'lng'], points: pts.map(p => [iso(p.t), p.sp, p.lat ?? null, p.lng ?? null]) }) + '\n');
 console.log(`${calls.length} liman, ${anchors.length} demir, ${pts.length} konum kaydı; harcanan kredi ${credits}${capped ? ' (kredi sınırında durdu)' : ''}`);
