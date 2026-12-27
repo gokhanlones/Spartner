@@ -77,6 +77,8 @@ pts.forEach(p => {
   else flush();
 });
 flush();
+// Arada 6 saatten kısa hareket olan demir beklemelerini birleştir (demir yeri değiştirme)
+for (let i = anchors.length - 1; i > 0; i--) if (anchors[i].a - anchors[i - 1].d <= 6 * H) { anchors[i - 1].d = anchors[i].d; anchors.splice(i, 1); }
 // Gemi şu an duruyorsa ve son demir kaydı sona yakınsa, demir devam ediyor say
 const lastA = anchors[anchors.length - 1];
 if (lastA && to - lastA.d < 3 * H && Number(v.speed) < 1 && !v.current_port) lastA.d = null;
