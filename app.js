@@ -533,7 +533,7 @@
     return `<section class="moves">
       <h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>
       <h3>${t('Analiz')}${m.cut ? ` <small>${t('Son 7 gün')}</small>` : ''}</h3><div class="moves-sum">${tiles}</div>
-      <h3>${t('Detay')}</h3><div class="moves-list">${ev.map(e => e.html).join('')}</div>
+      <h3>${t('Detay')}</h3><div class="moves-list">${ev.map((e, i) => (i ? `<div class="move-gap"><span>${hoursText(ev[i - 1].t - e.t)}</span></div>` : '') + e.html).join('')}</div>
       <div class="moves-acts">${m.cut ? `<button type="button" class="moves-btn" data-premium><span>${t('Daha fazla gör')}</span></button>`
         : isPremium() ? `<button type="button" class="moves-btn" data-share="${esc(rec.id)}">${icon('share')}<span>${t('Paylaş')}</span></button>` : ''}</div></section>`;
   }
