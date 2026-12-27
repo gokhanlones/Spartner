@@ -29,6 +29,9 @@ const ms = s => { const t = Date.parse(s); return isNaN(t) ? null : t; };
 const acct = await get('/account/info', true);
 const startCoins = acct ? Number(acct.available_coins) : null;
 console.log('Kalan kredi:', startCoins, 'bitiş:', acct && acct.expire_date);
+// Kredi azaldıysa hiçbir şey yazmadan dur; eldeki veri olduğu gibi kalır
+const MIN = Number(process.env.MIN_CREDITS || 0);
+if (MIN && startCoins != null && startCoins < MIN) { console.log(`Kredi ${MIN}'in altında, çekim yapılmadı.`); process.exit(0); }
 const BUDGET = Math.min(Number(process.env.MAX_CREDITS || 1200), startCoins == null ? 1200 : Math.max(0, startCoins - 50));
 
 // 1) Gemi ve güncel durumu (şu anki liman, son liman)
@@ -133,9 +136,10 @@ const all = calls.concat(anchors).sort((x, y) => x.a - y.a).map(c => {
   return o;
 });
 
-mkdirSync('moves', { recursive: true });
+const OUT = process.env.OUT_DIR || 'moves';
+mkdirSync(OUT, { recursive: true });
 const out = { imo, mmsi: String(v.mmsi), vessel: v.vessel_name, source: 'MyShipTracking', from: iso(from), to: iso(to), points: pts.length, complete: !capped, gaps, calls: all };
-writeFileSync(`moves/${imo}.json`, JSON.stringify(out, null, 2) + '\n');
-writeFileSync(`moves/${imo}.track.json`, JSON.stringify({ imo, from: iso(from), to: iso(to), fields: ['time', 'speed', 'lat', 'lng'], points: pts.map(p => [iso(p.t), p.sp, p.lat ?? null, p.lng ?? null]) }) + '\n');
+writeFileSync(`${OUT}/${imo}.json`, JSON.stringify(out, null, 2) + '\n');
+writeFileSync(`${OUT}/${imo}.track.json`, JSON.stringify({ imo, from: iso(from), to: iso(to), fields: ['time', 'speed', 'lat', 'lng'], points: pts.map(p => [iso(p.t), p.sp, p.lat ?? null, p.lng ?? null]) }) + '\n');
 console.log(`${calls.length} liman, ${anchors.length} demir, ${pts.length} konum kaydı; harcanan kredi ${credits}${capped ? ' (kredi sınırında durdu)' : ''}`);
 console.log('Durum:', JSON.stringify({ speed: v.speed, nav_status: v.nav_status, current_port: v.current_port || null, last_port: v.last_port || null, last_port_dep_utc: v.last_port_dep_utc || null, next_port: v.next_port || null }));
