@@ -28,6 +28,7 @@
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     share: '<path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
+    ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
     alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'
   };
   const icon = (n, extra) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"${extra || ''}>${ICON_PATHS[n] || ''}</svg>`;
@@ -533,8 +534,8 @@
       <h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>
       <h3>${t('Analiz')}${m.cut ? ` <small>${t('Son 7 gün')}</small>` : ''}</h3><div class="moves-sum">${tiles}</div>
       <h3>${t('Detay')}</h3><div class="moves-list">${ev.map(e => e.html).join('')}</div>
-      ${m.cut ? `<button type="button" class="moves-btn" data-premium><span>${t('Daha fazla gör')}</span></button>`
-        : isPremium() ? `<button type="button" class="moves-btn" data-share="${esc(rec.id)}">${icon('share')}<span>${t('Paylaş')}</span></button>` : ''}</section>`;
+      <div class="moves-acts">${m.cut ? `<button type="button" class="moves-btn" data-premium><span>${t('Daha fazla gör')}</span></button>`
+        : isPremium() ? `<button type="button" class="moves-btn" data-share="${esc(rec.id)}">${icon('share')}<span>${t('Paylaş')}</span></button>` : ''}</div></section>`;
   }
   let movesRun = 0;
   async function renderMoves(box) {
@@ -548,6 +549,7 @@
         if (!r.ok) return '';
         const data = await r.json();
         const m = movesFor(c, data, isPremium());
+        // Paylaşım yalnızca premium'da; kart eldeki tüm kontrat verisini özetler
         if (m && isPremium()) shareData[c.id] = { rec: c, m };
         return m ? movesHtml(c, m) : '';
       } catch (e) { return ''; }
@@ -560,8 +562,9 @@
   const shareData = {};
   // Premium tanıtımı: yalnızca prototipte gerçekten olanlar; ödeme yok, test anahtarını açar
   function premiumSheet(after) {
-    const items = [['anchor', t('Kontratın tamamı boyunca hareketler')], ['chart', t('Tüm kontratın analizi')], ['share', t('Instagram için paylaşım kartı')]];
+    const items = [['anchor', t('Kontratın tamamı boyunca hareketler')], ['chart', t('Tüm kontratın analizi')], ['ban', t('Reklamsız')]];
     showSheet(t('Premium'), `<ul class="prem-list">${items.map(([i, l]) => `<li>${icon(i)}<span>${l}</span></li>`).join('')}</ul>
+      <p class="prem-price">${t('Yıllık {p}', { p: LANG === 'en' ? '€14.99' : '€14,99' })}</p>
       <div class="actions"><button type="button" class="btn prem-go" id="premGo">${t('Premium ol')}</button></div>`, sheet => {
       sheet.querySelector('#premGo').onclick = () => { db.settings.premium = true; save(); hideSheet(after); };
     }, true);
