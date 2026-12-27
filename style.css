@@ -317,3 +317,4 @@ body.is-auth .container { padding-top: 0; padding-bottom: 32px; max-width: 420px
 .peek-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 4px 16px 16px; }
 body.peek-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .peek { transition: none; } }
+.move .tz { margin-left: 4px; font-size: 11px; color: var(--muted); }

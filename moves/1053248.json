@@ -3,13 +3,13 @@
   "mmsi": "249961000",
   "vessel": "ELIF BAYRAK",
   "source": "MyShipTracking",
-  "from": "2026-12-07T17:43:48Z",
-  "to": "2026-12-27T17:43:48Z",
-  "points": 570,
+  "from": "2026-12-07T19:04:37Z",
+  "to": "2026-12-27T19:04:37Z",
+  "points": 561,
   "complete": true,
   "gaps": [
     {
-      "from": "2026-12-07T17:43:48Z",
+      "from": "2026-12-07T19:04:37Z",
       "to": "2026-12-08T11:01:27Z"
     },
     {
@@ -39,10 +39,6 @@
     {
       "from": "2026-12-23T16:47:29Z",
       "to": "2026-12-23T22:56:34Z"
-    },
-    {
-      "from": "2026-12-26T17:45:47Z",
-      "to": "2026-12-27T10:27:32Z"
     }
   ],
   "calls": [
@@ -50,25 +46,27 @@
       "port": "DEGRAD DES CANNES",
       "arr": "2026-12-14T10:16:13Z",
       "dep": "2026-12-15T11:00:10Z",
-      "unloco": "GFDDC"
+      "unloco": "GFDDC",
+      "lat": 4.85,
+      "lng": -52.27
     },
     {
       "port": "",
       "arr": "2026-12-18T18:49:20Z",
       "dep": "2026-12-23T16:18:03Z",
       "kind": "anchor",
-      "near": "ST EUSTATIUS",
       "lat": 17.482,
-      "lng": -63.003
+      "lng": -63.003,
+      "near": "ST EUSTATIUS"
     },
     {
       "port": "",
       "arr": "2026-12-23T22:56:34Z",
-      "dep": "2026-12-26T17:34:37Z",
+      "dep": "2026-12-27T10:04:08Z",
       "kind": "anchor",
-      "near": "ST EUSTATIUS",
       "lat": 17.484,
-      "lng": -63.013
+      "lng": -63.013,
+      "near": "ST EUSTATIUS"
     }
   ]
 }
