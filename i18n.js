@@ -48,7 +48,7 @@
     'Ön yazı kaydedildi': 'Cover letter saved', 'Bu ön yazıyı silmek istediğine emin misin?': 'Delete this cover letter?',
     // Giriş
     'Hesap oluştur': 'Create account', 'Tekrar hoş geldin': 'Welcome back', 'Giriş ya da kayıt': 'Sign in or sign up', 'Giriş yap': 'Sign in', 'Kayıt ol': 'Sign up',
-    'Ad soyad': 'Full name', 'Adın ve soyadın': 'Your first and last name', 'E-posta': 'Email', 'Şifre': 'Password', 'En az 6 karakter': 'At least 6 characters',
+    'Ad soyad': 'Full name', 'Adın ve soyadın': 'Your first and last name', 'E-posta': 'Email', 'ornek@gmail.com': 'name@example.com', 'Şifre': 'Password', 'En az 6 karakter': 'At least 6 characters',
     'Şifren': 'Your password', 'Şifremi unuttum': 'Forgot password', 'Şifreyi göster': 'Show password', 'Şifreyi gizle': 'Hide password',
     'Giriş servisine şu an ulaşılamıyor. Biraz sonra tekrar deneyebilirsin.': 'The sign-in service can’t be reached right now. You can try again in a moment.',
     'Giriş için Firebase ayarı bulunamadı.': 'Sign-in settings were not found.', 'ya da şununla devam et': 'or continue with',

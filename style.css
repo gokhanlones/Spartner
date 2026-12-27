@@ -37,8 +37,7 @@ body.is-home .container { padding-top: 0; }
 .sea span { color: var(--soft); font-weight: 600; }
 .hero-sub { margin: 8px 0 0; font-size: 13px; color: var(--soft); }
 .float-card { margin: -40px 0 0; background: var(--card); border-radius: 18px; box-shadow: 0 10px 30px rgba(11,31,58,.12); padding: 16px; display: flex; flex-direction: column; gap: 12px; position: relative; }
-.fc-head { display: flex; justify-content: space-between; align-items: center; }
-.fc-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.fc-head { display: flex; justify-content: flex-end; align-items: center; margin-bottom: -6px; }
 .fc-head a { font-size: 13px; font-weight: 600; }
 .alert-row { display: flex; align-items: center; gap: 12px; color: var(--ink); min-height: 44px; }
 .flag { width: 8px; height: 36px; border-radius: 4px; background: var(--muted); flex: none; }
@@ -179,6 +178,20 @@ body.sheet-up .sheet-bg { opacity: 1; }
 .cv th, .cv td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #eee; vertical-align: top; }
 .cv th { font-size: 11px; color: #555; font-weight: 600; }
 .cv td.nw { white-space: nowrap; }
+.cv-ships { table-layout: fixed; margin-bottom: 10px; }
+.cv-ships col.lab { width: 92px; }
+.cv-ships th[scope="row"] { font-size: 11px; color: #555; font-weight: 600; white-space: nowrap; }
+.cv-ships td { overflow-wrap: break-word; }
+.cv-ships tr.vn td { font-weight: 600; color: var(--navy); }
+.cv-ships tr:last-child th, .cv-ships tr:last-child td { border-bottom: 2px solid #ddd; }
+.cv.cv-pdf .cv-ships col.lab { width: 86px; }
+/* Önizleme kâğıdı: 794 px = 210 mm, 38 px = 10 mm kenar; içteki CV 718 px (PDF ile aynı) */
+.paper-wrap { position: relative; overflow: hidden; margin-bottom: 4px; }
+.paper { position: absolute; top: 0; left: 0; width: 794px; min-height: 1123px; padding: 38px 38px 45px; background: #fff; box-shadow: 0 4px 18px rgba(11,31,58,.14); transform-origin: 0 0; }
+.paper .cv { border-radius: 0; }
+.pg-line { position: absolute; left: 0; right: 0; border-top: 2px dashed #c9ced6; }
+.pg-line { color: #9aa3af; font-size: 18px; text-align: right; padding-right: 10px; line-height: 1.6; }
+
 .cv td small { display: block; margin-top: 1px; color: #555; font-size: .9em; }
 .cv td b { font-weight: 600; }
 .cv dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 0; }
@@ -201,7 +214,9 @@ body.sheet-up .sheet-bg { opacity: 1; }
   body { background: #fff; }
   .container { max-width: none; padding: 0; }
   .cv { box-shadow: none; padding: 0; }
-  @page { margin: 14mm; }
+  .paper-wrap { height: auto !important; overflow: visible; }
+  .paper { position: static; transform: none !important; width: auto; min-height: 0; padding: 0; box-shadow: none; }
+  @page { margin: 10mm; }
 }
 
 /* Giriş */
