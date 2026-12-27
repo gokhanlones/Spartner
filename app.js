@@ -46,6 +46,7 @@
       const db = JSON.parse(raw);
       const base = emptyDb();
       db.sections = Object.assign(base.sections, db.sections || {});
+      Object.keys(db.sections).forEach(k => { if (!SECTIONS[k]) delete db.sections[k]; });
       db.settings = Object.assign(base.settings, db.settings || {});
       db.coverLetters = db.coverLetters || [];
       return db;
@@ -165,7 +166,7 @@
   const TABS = [
     { href: '', icon: 'home', label: t('Ana sayfa'), match: p => p === '' },
     { href: 'g/belgeler', icon: 'doc', label: t('Belgeler'), match: p => /^g\/belgeler|^s\/(certificate|sufficiency|seamansBook|passport|visa|health|vaccine)$/.test(p) },
-    { href: 'g/sozlesme', icon: 'ship', label: t('Hizmet'), match: p => /^g\/sozlesme|^s\/(contract|reference|inspection|drill|note)$/.test(p) },
+    { href: 'g/sozlesme', icon: 'ship', label: t('Hizmet'), match: p => /^g\/sozlesme|^s\/(contract|reference|note)$/.test(p) },
     { href: 'cv', icon: 'cv', label: 'CV', match: p => p === 'cv' || p === 'onyazi' },
     { href: 'ayarlar', icon: 'gear', label: t('Ayarlar'), match: p => p === 'ayarlar' }
   ];
@@ -509,8 +510,8 @@
 
   // ---------- CV ----------
   const CVL = {
-    en: { personal: 'Personal Details', contact: 'Contact', sea: 'Sea Service', certs: 'Certificates', suff: 'Certificates of Competency', docs: 'Travel Documents', health: 'Medical', edu: 'Education', lang: 'Languages', ref: 'References', insp: 'Inspections Attended', dob: 'Date of birth', nat: 'Nationality', pob: 'Place of birth', native: 'Native language', vessel: 'Vessel', type: 'Type', flag: 'Flag', rank: 'Rank', from: 'From', to: 'To', dur: 'Duration', company: 'Company', issued: 'Issued', expiry: 'Expiry', unlimited: 'Unlimited', present: 'Present', period: 'Period', total: 'Total sea service', no: 'No', passport: 'Passport', book: "Seaman's Book", visa: 'Visa', med: 'Medical certificate', vac: 'Vaccination', phone: 'Phone', email: 'E-mail', web: 'Web', addr: 'Address', r: 'Reading', w: 'Writing', l: 'Listening', s: 'Speaking', hidden: 'Available on request' },
-    tr: { personal: 'Kişisel Bilgiler', contact: 'İletişim', sea: 'Deniz Hizmeti', certs: 'Sertifikalar', suff: 'Yeterlikler', docs: 'Seyahat Belgeleri', health: 'Sağlık', edu: 'Eğitim', lang: 'Diller', ref: 'Referanslar', insp: 'Katıldığı Denetimler', dob: 'Doğum tarihi', nat: 'Uyruk', pob: 'Doğum yeri', native: 'Ana dil', vessel: 'Gemi', type: 'Tip', flag: 'Bayrak', rank: 'Rütbe', from: 'Katılış', to: 'Ayrılış', dur: 'Süre', company: 'Şirket', issued: 'Veriliş', expiry: 'Bitiş', unlimited: 'Süresiz', present: 'Devam ediyor', period: 'Dönem', total: 'Toplam deniz hizmeti', no: 'No', passport: 'Pasaport', book: 'Gemiadamı cüzdanı', visa: 'Vize', med: 'Sağlık raporu', vac: 'Aşı', phone: 'Telefon', email: 'E-posta', web: 'Web', addr: 'Adres', r: 'Okuma', w: 'Yazma', l: 'Dinleme', s: 'Konuşma', hidden: 'İstenirse paylaşılır' }
+    en: { personal: 'Personal Details', contact: 'Contact', sea: 'Sea Service', certs: 'Certificates', suff: 'Certificates of Competency', docs: 'Travel Documents', health: 'Medical', edu: 'Education', lang: 'Languages', ref: 'References', dob: 'Date of birth', nat: 'Nationality', pob: 'Place of birth', native: 'Native language', vessel: 'Vessel', type: 'Type', flag: 'Flag', rank: 'Rank', from: 'From', to: 'To', dur: 'Duration', company: 'Company', issued: 'Issued', expiry: 'Expiry', unlimited: 'Unlimited', present: 'Present', period: 'Period', total: 'Total sea service', no: 'No', passport: 'Passport', book: "Seaman's Book", visa: 'Visa', med: 'Medical certificate', vac: 'Vaccination', phone: 'Phone', email: 'E-mail', web: 'Web', addr: 'Address', r: 'Reading', w: 'Writing', l: 'Listening', s: 'Speaking', hidden: 'Available on request' },
+    tr: { personal: 'Kişisel Bilgiler', contact: 'İletişim', sea: 'Deniz Hizmeti', certs: 'Sertifikalar', suff: 'Yeterlikler', docs: 'Seyahat Belgeleri', health: 'Sağlık', edu: 'Eğitim', lang: 'Diller', ref: 'Referanslar', dob: 'Doğum tarihi', nat: 'Uyruk', pob: 'Doğum yeri', native: 'Ana dil', vessel: 'Gemi', type: 'Tip', flag: 'Bayrak', rank: 'Rütbe', from: 'Katılış', to: 'Ayrılış', dur: 'Süre', company: 'Şirket', issued: 'Veriliş', expiry: 'Bitiş', unlimited: 'Süresiz', present: 'Devam ediyor', period: 'Dönem', total: 'Toplam deniz hizmeti', no: 'No', passport: 'Pasaport', book: 'Gemiadamı cüzdanı', visa: 'Vize', med: 'Sağlık raporu', vac: 'Aşı', phone: 'Telefon', email: 'E-posta', web: 'Web', addr: 'Adres', r: 'Okuma', w: 'Yazma', l: 'Dinleme', s: 'Konuşma', hidden: 'İstenirse paylaşılır' }
   };
   function cvMask(v, st, L) { if (!v) return ''; if (Number(st) === 3) return L.hidden; return maskText(v, Number(st) || 3); }
   function inc(sk) { return sorted(sk).filter(r => r.isIncludedInCv !== false); }
@@ -568,7 +569,6 @@
         ${sec(L.health, cvDocTable(['', L.no, L.issued, L.expiry], medRows))}
         ${sec(L.edu, cvDocTable(['', '', L.from, L.to], inc('education').map(x => [x.school, [x.department, x.degree].filter(Boolean).join(', '), fmt(x.startDate), fmt(x.endDate)])))}
         ${sec(L.lang, cvTable(['', L.r, L.w, L.l, L.s], inc('language').map(x => [x.language, x.reading, x.writing, x.listening, x.speaking])))}
-        ${sec(L.insp, cvTable([L.vessel, '', ''], inc('inspection').map(x => [x.vesselName, x.inspection, fmt(x.inspectionDate)])))}
         ${sec(L.ref, cvTable(['', L.company, L.contact], inc('reference').map(x => [
           [x.name, x.surname].filter(Boolean).join(' '),
           { html: `${esc(x.company || '')}${x.rank ? `<small>${esc(x.rank)}</small>` : ''}` },
@@ -911,8 +911,6 @@
       seamansBook: r => r.seamanBook === 'IST-123456',
       health: r => r.docNumber === 'SR-2024-001',
       contract: r => has(r.vesselName, 'Örnek') || has(r.owner, 'Örnek'),
-      inspection: r => has(r.vesselName, 'Örnek'),
-      drill: r => has(r.vesselName, 'Örnek'),
       reference: r => r.email === 'referans@example.com',
       note: r => has(r.vesselName, 'Örnek')
     };

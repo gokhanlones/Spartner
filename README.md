@@ -6,7 +6,7 @@ Denizcilerin belgelerini, sözleşmelerini ve deniz hizmetini tek yerde tutup bu
 
 - **Genel:** kişisel bilgiler, iletişim, eğitim, diller
 - **Belgeler:** sertifikalar, yeterlikler, gemiadamı cüzdanı, pasaport, vize, sağlık raporu, aşı (bitiş tarihi ve hatırlatma ile)
-- **Sözleşmeler:** deniz hizmeti kayıtları, referanslar, denetimler, tatbikatlar, notlar
+- **Sözleşmeler:** deniz hizmeti kayıtları, referanslar, notlar
 - **Analiz:** toplam deniz hizmeti; gemi tipi, rütbe, bayrak ve şirkete göre dağılım
 - **CV:** İngilizce/Türkçe önizleme, tarayıcının yazdır ekranından PDF olarak kaydetme, numara maskeleme, “CV’ye dahil et” seçimi
 - **Ön yazı:** profil ve sözleşme bilgilerinden İngilizce şablon taslak, kaydetme ve kopyalama
@@ -14,7 +14,7 @@ Denizcilerin belgelerini, sözleşmelerini ve deniz hizmetini tek yerde tutup bu
 - **Giriş:** e-posta ve şifreyle giriş/kayıt, Google ve Microsoft ile giriş (Firebase Authentication)
 - **Ayarlar:** hesap, telefona kurma, varsayılan hatırlatma süresi, JSON yedek indirme/geri yükleme, tüm veriyi silme
 
-Açılır listeler (bayrak, gemi tipi, rütbe, STCW yeterlik ve sertifikaları, ülke, dil, vize, survey, tatbikat) Android uygulamasındaki `MaritimeData.kt` dosyasından `data.js`’e aktarıldı.
+Açılır listeler (bayrak, gemi tipi, rütbe, STCW yeterlik ve sertifikaları, ülke, dil, vize) Android uygulamasındaki `MaritimeData.kt` dosyasından `data.js`’e aktarıldı.
 
 ## Yapı
 
@@ -48,4 +48,4 @@ API anahtarı gerektiren hiçbir şey koda konmadı. Bu özellikler, anahtarlar 
 
 `index.html` dosyasını tarayıcıda açmak yeterli. GitHub Pages için depo ayarlarında **Pages → Branch: main / root** seçilebilir.
 
-Tasarım ya da kod değiştiğinde `index.html` içindeki `?v=17` sürüm etiketini bir artırmak, telefondaki tarayıcının eski dosyaları önbellekten göstermesini önler.
+Tasarım ya da kod değiştiğinde `index.html` içindeki `?v=18` sürüm etiketini bir artırmak, telefondaki tarayıcının eski dosyaları önbellekten göstermesini önler.

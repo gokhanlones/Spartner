@@ -68,7 +68,7 @@
     // Bölümler (schema.js)
     'Genel': 'General', 'Kişisel bilgiler, iletişim, eğitim ve diller': 'Personal details, contact, education and languages',
     'Sertifika, yeterlik, cüzdan, pasaport, vize, sağlık ve aşı': 'Certificates, competencies, seaman’s book, passport, visa, medical and vaccines',
-    'Sözleşmeler': 'Contracts', 'Deniz hizmeti, referanslar, denetim, tatbikat ve notlar': 'Sea service, references, inspections, drills and notes',
+    'Sözleşmeler': 'Contracts', 'Deniz hizmeti, referanslar ve notlar': 'Sea service, references and notes',
     'Göster': 'Show', 'Kısmen göster': 'Show partly', 'Gizle': 'Hide', "CV'ye dahil et": 'Include in CV', 'Hatırlatma (gün önce)': 'Reminder (days before)',
     "CV'de numara": 'Number in CV', "CV'de vize no": 'Visa no. in CV', "CV'de pasaport no": 'Passport no. in CV',
     'Kişisel bilgiler': 'Personal details', 'Ad': 'First name', 'Soyad': 'Last name', 'Cinsiyet': 'Sex', 'Doğum tarihi': 'Date of birth', 'Uyruk': 'Nationality',
@@ -88,8 +88,8 @@
     'Armatör / şirket': 'Owner / company', 'Bayrak': 'Flag', 'Gemi tipi': 'Vessel type', 'Rütbe': 'Rank', 'Kullanılan yeterlik': 'Competency used',
     'Katılış tarihi': 'Sign-on date', 'Ayrılış tarihi': 'Sign-off date', 'Makine gücü (kW)': 'Engine power (kW)', 'Ana makine': 'Main engine',
     'İnşa yılı': 'Year built', 'İnşa yeri': 'Place built', 'Net tonaj': 'Net tonnage', 'Yük operasyonu / tahliye sistemi': 'Cargo operation / discharge system',
-    'Referanslar': 'References', 'Rütbe / unvan': 'Rank / title', 'Ülke kodu': 'Country code', 'Denetimler (survey)': 'Inspections (surveys)', 'Gemi': 'Vessel',
-    'Denetim': 'Inspection', 'Tarih': 'Date', 'Tatbikatlar': 'Drills', 'Tatbikat': 'Drill', 'Notlar': 'Notes', 'Başlık': 'Title', 'Not': 'Note',
+    'Referanslar': 'References', 'Rütbe / unvan': 'Rank / title', 'Ülke kodu': 'Country code', 'Gemi': 'Vessel',
+    'Tarih': 'Date', 'Notlar': 'Notes', 'Başlık': 'Title', 'Not': 'Note',
     // Giriş hataları (auth.js)
     'Bu giriş yöntemi Firebase’de henüz açılmamış.': 'This sign-in method isn’t turned on yet.',
     'Bu alan adı Firebase’de yetkili alanlar listesinde değil.': 'This domain isn’t authorized for sign-in yet.',

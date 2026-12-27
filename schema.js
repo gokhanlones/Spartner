@@ -13,7 +13,7 @@
   window.GROUPS = {
     genel: { title: 'Genel', icon: 'user', desc: 'Kişisel bilgiler, iletişim, eğitim ve diller', sections: ['personal', 'contact', 'education', 'language'] },
     belgeler: { title: 'Belgeler', icon: 'doc', desc: 'Sertifika, yeterlik, cüzdan, pasaport, vize, sağlık ve aşı', sections: ['certificate', 'sufficiency', 'seamansBook', 'passport', 'visa', 'health', 'vaccine'] },
-    sozlesme: { title: 'Sözleşmeler', icon: 'ship', desc: 'Deniz hizmeti, referanslar, denetim, tatbikat ve notlar', sections: ['contract', 'reference', 'inspection', 'drill', 'note'] }
+    sozlesme: { title: 'Sözleşmeler', icon: 'ship', desc: 'Deniz hizmeti, referanslar ve notlar', sections: ['contract', 'reference', 'note'] }
   };
 
   window.SECTIONS = {
@@ -198,25 +198,6 @@
         { k: 'phone', label: 'Telefon', type: 'tel' },
         { k: 'email', label: 'E-posta', type: 'email' },
         cv
-      ]
-    },
-    inspection: {
-      title: 'Denetimler (survey)',
-      summary: r => r.inspection, sub: r => r.vesselName, sortBy: 'inspectionDate', sortDesc: true, dateKey: 'inspectionDate',
-      fields: [
-        { k: 'vesselName', label: 'Gemi', type: 'vessel', req: true },
-        { k: 'inspection', label: 'Denetim', type: 'select', opts: 'inspection', allowCustom: true, req: true },
-        { k: 'inspectionDate', label: 'Tarih', type: 'date' },
-        cv
-      ]
-    },
-    drill: {
-      title: 'Tatbikatlar',
-      summary: r => r.drill, sub: r => r.vesselName, sortBy: 'drillDate', sortDesc: true, dateKey: 'drillDate',
-      fields: [
-        { k: 'vesselName', label: 'Gemi', type: 'vessel', req: true },
-        { k: 'drill', label: 'Tatbikat', type: 'select', opts: 'drills', allowCustom: true, req: true },
-        { k: 'drillDate', label: 'Tarih', type: 'date' }
       ]
     },
     note: {
