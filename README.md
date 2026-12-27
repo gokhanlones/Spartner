@@ -11,13 +11,14 @@ Denizcilerin belgelerini, sözleşmelerini ve deniz hizmetini tek yerde tutup bu
 - **CV:** İngilizce/Türkçe önizleme, tarayıcının yazdır ekranından PDF olarak kaydetme, numara maskeleme, “CV’ye dahil et” seçimi
 - **Ön yazı:** profil ve sözleşme bilgilerinden İngilizce şablon taslak, kaydetme ve kopyalama
 - **Hatırlatmalar:** süresi geçen ya da yaklaşan belgeler (gün cinsinden)
-- **Ayarlar:** varsayılan hatırlatma süresi, JSON yedek indirme/geri yükleme, örnek veri, tüm veriyi silme
+- **Giriş:** e-posta ve şifreyle giriş/kayıt, Google ve Microsoft ile giriş (Firebase Authentication)
+- **Ayarlar:** hesap, telefona kurma, varsayılan hatırlatma süresi, JSON yedek indirme/geri yükleme, tüm veriyi silme
 
 Açılır listeler (bayrak, gemi tipi, rütbe, STCW yeterlik ve sertifikaları, ülke, dil, vize, survey, tatbikat) Android uygulamasındaki `MaritimeData.kt` dosyasından `data.js`’e aktarıldı.
 
 ## Yapı
 
-Derleme adımı olmayan düz HTML + CSS + vanilla JavaScript; GitHub Pages’te doğrudan çalışır.
+Telefona uygulama gibi kurulabilir (manifest + servis çalışanı). Derleme adımı olmayan düz HTML + CSS + vanilla JavaScript; GitHub Pages’te doğrudan çalışır.
 
 Görünüm: “Lacivert ve altın” tema. Fontlar Google Fonts’tan (Inter, Space Grotesk), ikonlar satır içi SVG; ücretli bir kaynak kullanılmıyor.
 
@@ -33,7 +34,7 @@ Veriler yalnızca tarayıcıda (`localStorage`) tutulur; sunucuya hiçbir şey g
 
 ## Bu prototipte bilerek kapalı olanlar
 
-- Giriş/hesap ve bulut eşitleme (Firebase) yok
+- Bulut eşitleme yok; veriler tarayıcıda
 - IMO ile gemi bilgisi getirme (VesselAPI) kapalı
 - Fotoğraftan sözleşme okuma (OCR + Gemini) yok
 - Yapay zekâ ile ön yazı (Gemini) kapalı, yerine şablon var
@@ -45,4 +46,4 @@ API anahtarı gerektiren hiçbir şey koda konmadı. Bu özellikler, anahtarlar 
 
 `index.html` dosyasını tarayıcıda açmak yeterli. GitHub Pages için depo ayarlarında **Pages → Branch: main / root** seçilebilir.
 
-Tasarım ya da kod değiştiğinde `index.html` içindeki `?v=4` sürüm etiketini bir artırmak, telefondaki tarayıcının eski dosyaları önbellekten göstermesini önler.
+Tasarım ya da kod değiştiğinde `index.html` içindeki `?v=5` sürüm etiketini bir artırmak, telefondaki tarayıcının eski dosyaları önbellekten göstermesini önler.

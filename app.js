@@ -22,6 +22,7 @@
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     anchor: '<circle cx="12" cy="5" r="2.5"/><path d="M12 7.5V21M5 13a7 7 0 0 0 14 0M8 11h8"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'
   };
   const icon = (n, extra) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"${extra || ''}>${ICON_PATHS[n] || ''}</svg>`;
@@ -123,12 +124,10 @@
   const auth = () => window.MCAuth || { ready: false, configured: false, user: null };
   let authTimedOut = false;
   setTimeout(() => { authTimedOut = true; if (!auth().ready) render(); }, 5000);
-  window.addEventListener('mc-auth', () => {
-    if (auth().user) localStorage.removeItem(GUEST_KEY);
-    render();
-  });
+  localStorage.removeItem(GUEST_KEY); // misafir modu kaldırıldı
+  window.addEventListener('mc-auth', () => render());
   const authReady = () => auth().ready || authTimedOut;
-  const hasSession = () => !!auth().user || localStorage.getItem(GUEST_KEY) === '1';
+  const hasSession = () => !!auth().user;
   function splash() {
     setHeader('Maritime Career', false);
     document.body.classList.add('is-auth');
@@ -203,7 +202,7 @@
         </div>
         <span class="eyebrow">Toplam deniz hizmeti</span>
         <h1 class="sea">${seaDays ? esc(big) + (rest ? ` <span>${esc(rest)}</span>` : '') : '0 gün'}</h1>
-        <p class="hero-sub">${contracts.length ? `${contracts.length} sözleşme · ${vessels} gemi${last && last.rank ? ' · ' + esc(last.rank) : ''}` : 'İlk sözleşmeni eklediğinde deniz hizmetin burada hesaplanır.'}</p>
+        <p class="hero-sub">${contracts.length ? `${contracts.length} sözleşme · ${vessels} gemi${last && last.rank ? ' · ' + esc(last.rank) : ''}` : 'Henüz sözleşme yok'}</p>
       </section>
       <section class="float-card">
         <div class="fc-head"><h2>${a.length ? 'Dikkat isteyen belgeler' : 'Belge durumu'}</h2>${a.length ? '<a href="#/bildirimler">Tümü</a>' : ''}</div>
@@ -212,7 +211,7 @@
             <span class="flag ${x.st.cls}"></span>
             <span class="ar-t"><b>${esc(x.sec.summary(x.rec))}</b><small>${fmt(x.rec[x.sec.expiry])}${x.st.cls === 'bad' ? ' · süresi doldu' : ''}</small></span>
             <span class="pill ${x.st.cls}">${x.st.cls === 'bad' ? Math.abs(x.st.left) + ' gün geçti' : x.st.left + ' gün'}</span>
-          </a>`).join('') : `<p class="muted small" style="margin:0">${docCount ? 'Tüm belgelerin geçerli görünüyor.' : 'Belgelerini eklediğinde bitiş tarihlerini burada takip edebilirsin.'}</p>`}
+          </a>`).join('') : `<p class="muted small" style="margin:0">${docCount ? 'Tüm belgelerin geçerli.' : 'Henüz belge yok.'}</p>`}
       </section>
       <div class="tiles">
         ${tile('#/g/genel', 'user', 'Profil', genelCount ? 'Kişisel, eğitim, dil' : 'Henüz eklenmedi')}
@@ -221,14 +220,11 @@
         ${tile('#/analiz', 'chart', 'Analiz', 'Gemi tipi, rütbe')}
       </div>
       <div class="cv-band">
-        <span class="cvb-t"><b>${contracts.length || genelCount ? 'CV’n hazır' : 'CV oluştur'}</b><small>İngilizce ya da Türkçe · PDF olarak kaydet</small></span>
+        <span class="cvb-t"><b>${contracts.length || genelCount ? 'CV’n hazır' : 'CV oluştur'}</b><small>PDF olarak kaydet</small></span>
         <a class="btn gold" href="#/cv">Aç</a>
       </div>
       <a class="link-row" href="#/onyazi">${icon('mail')}<span>Ön yazı hazırla</span><span class="chev">›</span></a>
-      ${isEmpty() ? `<div class="empty-tip"><p>Denemek için örnek bir denizci profili yükleyebilirsin.</p><button class="btn" id="demo">Örnek veriyi yükle</button></div>` : ''}
     `;
-    const demo = document.getElementById('demo');
-    if (demo) demo.onclick = () => { loadDemo(); render(); toast('Örnek veri yüklendi'); };
   }
   function tile(href, ic, title, meta) {
     return `<a class="tile" href="${href}">${icon(ic)}<span><b>${esc(title)}</b><small>${esc(meta)}</small></span></a>`;
@@ -292,7 +288,7 @@
       const isObj = opts.length && typeof opts[0] === 'object';
       if (!isObj && (f.allowCustom || f.type === 'vessel')) {
         const listId = 'dl_' + f.k;
-        return `<div class="field">${label}<input id="${id}" name="${f.k}" list="${listId}" value="${esc(val)}" autocomplete="off"${req} placeholder="Seçebilir ya da yazabilirsin"><datalist id="${listId}">${opts.map(o => `<option value="${esc(o)}">`).join('')}</datalist>${hint}</div>`;
+        return `<div class="field">${label}<input id="${id}" name="${f.k}" list="${listId}" value="${esc(val)}" autocomplete="off"${req}><datalist id="${listId}">${opts.map(o => `<option value="${esc(o)}">`).join('')}</datalist>${hint}</div>`;
       }
       const o = isObj ? opts.map(x => `<option value="${x.v}" ${String(x.v) === String(val) ? 'selected' : ''}>${esc(x.t)}</option>`)
         : ['<option value="">Seçiniz</option>'].concat(opts.map(x => `<option ${x === val ? 'selected' : ''}>${esc(x)}</option>`));
@@ -300,7 +296,7 @@
       return `<div class="field">${label}<select id="${id}" name="${f.k}"${req}>${o.join('')}</select>${hint}</div>`;
     }
     const type = { date: 'date', number: 'number', email: 'email', tel: 'tel', url: 'url' }[f.type] || 'text';
-    const imoBtn = f.imo ? `<button type="button" class="btn small ghost" id="imo-btn" title="Bu prototipte kapalı">IMO ile doldur</button><small class="hint">Gemi bilgisini IMO ile otomatik getirme bu prototipte kapalı; API anahtarı sunucuya taşındığında açılabilir.</small>` : '';
+    const imoBtn = '';
     return `<div class="field">${label}<input type="${type}" id="${id}" name="${f.k}" value="${esc(val)}"${type === 'number' ? ' min="0"' : ''}${req}>${imoBtn}${hint}</div>`;
   }
 
@@ -334,8 +330,6 @@
         </div>
       </form>`;
     const frm = document.getElementById('frm');
-    const imo = document.getElementById('imo-btn');
-    if (imo) imo.onclick = () => toast('IMO ile otomatik doldurma bu prototipte kapalı. Bilgileri elle girebilirsin.');
     frm.onsubmit = e => {
       e.preventDefault();
       const missing = sec.fields.filter(f => f.req && !String(frm.elements[f.k].value || '').trim());
@@ -416,8 +410,7 @@
   function alertsPage() {
     setHeader('Hatırlatmalar', true);
     const a = alerts();
-    $app.innerHTML = a.length ? `<div class="list">${a.map(x => `<a class="row" href="#/s/${x.key}/${x.rec.id}"><span><b>${esc(x.sec.summary(x.rec))}</b><small>${esc(x.sec.title)} · ${esc(x.sec.expiryLabel || 'Bitiş')}: ${fmt(x.rec[x.sec.expiry])}</small></span><span class="pill ${x.st.cls}">${esc(x.st.text)}</span><span class="chev">›</span></a>`).join('')}</div>
-      <p class="muted small">Hatırlatmalar uygulama açıldığında hesaplanır. Telefona bildirim gönderme bu prototipte yok.</p>`
+    $app.innerHTML = a.length ? `<div class="list">${a.map(x => `<a class="row" href="#/s/${x.key}/${x.rec.id}"><span><b>${esc(x.sec.summary(x.rec))}</b><small>${esc(x.sec.title)} · ${esc(x.sec.expiryLabel || 'Bitiş')}: ${fmt(x.rec[x.sec.expiry])}</small></span><span class="pill ${x.st.cls}">${esc(x.st.text)}</span><span class="chev">›</span></a>`).join('')}</div>`
       : `<p class="empty">Yaklaşan ya da süresi geçmiş belge yok.</p>`;
   }
 
@@ -448,9 +441,8 @@
     $app.innerHTML = `
       <div class="toolbar no-print">
         <label>CV dili <select id="cvlang"><option value="en" ${lang === 'en' ? 'selected' : ''}>İngilizce</option><option value="tr" ${lang === 'tr' ? 'selected' : ''}>Türkçe</option></select></label>
-        <button class="btn" id="print">PDF olarak kaydet / yazdır</button>
+        <button class="btn" id="print">PDF olarak kaydet</button>
       </div>
-      <p class="muted small no-print">Yazdırma ekranında hedef olarak “PDF olarak kaydet”i seçebilirsin. CV’de yalnızca “CV’ye dahil et” işaretli kayıtlar görünür; numaralar belge ayarındaki maskelemeye göre gösterilir.</p>
       <article class="cv" id="cv">
         <header>
           <h1>${esc(p ? p.name + ' ' + p.surname : 'Ad Soyad')}</h1>
@@ -500,13 +492,12 @@
     setHeader('Ön yazı', true);
     $app.innerHTML = `
       <div class="panel">
-        <p class="muted small">Android uygulamasında ön yazıyı yapay zekâ (Gemini) yazıyordu. Bu prototipte API anahtarı kullanılmadığı için onun yerine profil ve sözleşme bilgilerinden hazır bir İngilizce şablon üretiliyor; metni istediğin gibi düzenleyebilirsin.</p>
         <form id="cf" class="form">
           <div class="field"><label for="c_company">Şirket</label><input id="c_company" name="company" placeholder="Örn. ABC Shipmanagement"></div>
           <div class="field"><label for="c_position">Başvurulan pozisyon</label><input id="c_position" name="position" list="dl_rank" placeholder="Örn. Electro-Technical Officer (ETO)"><datalist id="dl_rank">${MD.ranks.map(r => `<option value="${esc(r)}">`).join('')}</datalist></div>
           <div class="field"><label for="c_contact">Hitap</label><input id="c_contact" name="contact" placeholder="Crewing Manager"></div>
-          <div class="field"><label for="c_note">Eklemek istediğin cümle (isteğe bağlı)</label><textarea id="c_note" name="note" rows="2"></textarea></div>
-          <div class="actions"><button class="btn" type="submit">Taslak oluştur</button><button class="btn ghost" type="button" disabled title="Bu prototipte kapalı">Yapay zekâ ile yaz (kapalı)</button></div>
+          <div class="field"><label for="c_note">Ek not</label><textarea id="c_note" name="note" rows="2"></textarea></div>
+          <div class="actions"><button class="btn" type="submit">Taslak oluştur</button></div>
         </form>
       </div>
       <div class="panel" id="draft" hidden>
@@ -540,79 +531,119 @@
   // ---------- Giriş ----------
   const GOOGLE_LOGO = '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.3 5.7c4.3-3.9 7-9.8 7-17.1z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.3-5.7c-2 1.4-4.7 2.3-8.6 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>';
   const MS_LOGO = '<svg viewBox="0 0 21 21" width="18" height="18" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#F25022"/><rect x="11" y="1" width="9" height="9" fill="#7FBA00"/><rect x="1" y="11" width="9" height="9" fill="#00A4EF"/><rect x="11" y="11" width="9" height="9" fill="#FFB900"/></svg>';
+  let loginMode = 'in';
   function loginPage() {
     setHeader('Giriş', false);
     const A = auth();
     const off = !A.configured;
+    const up = loginMode === 'up';
     $app.innerHTML = `
       <section class="login">
         <div class="login-brand">
-          <span class="mark big">${icon('anchor')}</span>
-          <h1>Maritime Career</h1>
-          <p>Belgelerin, deniz hizmetin ve CV’n tek yerde.</p>
+          <span class="mark sm">${icon('anchor')}</span>
+          <span>Maritime Career</span>
         </div>
-        <div class="login-box">
-          <h2>Giriş yap ya da kayıt ol</h2>
-          <button class="sso" id="g-btn" ${off ? 'disabled' : ''}>${GOOGLE_LOGO}<span>Google ile devam et</span></button>
-          <button class="sso" id="m-btn" ${off ? 'disabled' : ''}>${MS_LOGO}<span>Microsoft ile devam et</span></button>
-          <p class="sso-note">Gmail hesabın için Google’ı, Hotmail, Outlook ya da Live hesabın için Microsoft’u seçebilirsin. İlk girişte hesabın otomatik oluşturulur.</p>
-          ${off ? `<p class="login-warn">${A.loadFailed ? 'Giriş servisine şu an ulaşılamıyor.' : 'Google ve Microsoft ile giriş için Firebase ayarı henüz yapılmadı.'} Bu sırada misafir olarak devam edebilirsin.</p>` : ''}
-          <p class="login-err" id="login-err" role="alert">${A.error ? esc(A.error) : ''}</p>
-          <div class="or"><span>ya da</span></div>
-          <button class="btn ghost wide" id="guest-btn">Misafir olarak devam et</button>
-          <p class="sso-note">Verilerin şimdilik yalnızca bu cihazda, tarayıcıda saklanır. Giriş yapman bunu değiştirmez.</p>
+        <h1 class="login-title">${up ? 'Hesap oluştur' : 'Tekrar hoş geldin'}</h1>
+        <div class="seg" role="tablist" aria-label="Giriş ya da kayıt">
+          <button role="tab" aria-selected="${!up}" class="${up ? '' : 'on'}" id="tab-in">Giriş yap</button>
+          <button role="tab" aria-selected="${up}" class="${up ? 'on' : ''}" id="tab-up">Kayıt ol</button>
+        </div>
+        <form id="lf" class="login-form" novalidate>
+          ${up ? `<div class="lfield"><label for="l_name">Ad soyad</label><input id="l_name" name="name" autocomplete="name" placeholder="Adın ve soyadın"></div>` : ''}
+          <div class="lfield"><label for="l_email">E-posta</label><input id="l_email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="ornek@gmail.com" required></div>
+          <div class="lfield"><label for="l_pass">Şifre</label>
+            <div class="pass"><input id="l_pass" name="pass" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" placeholder="${up ? 'En az 6 karakter' : 'Şifren'}" required><button type="button" class="eye" id="eye" aria-label="Şifreyi göster">${icon('eye')}</button></div>
+          </div>
+          ${up ? '' : '<button type="button" class="text-link" id="forgot">Şifremi unuttum</button>'}
+          <p class="login-err" id="login-err" role="alert">${A.error ? esc(A.error) : (off ? (A.loadFailed ? 'Giriş servisine şu an ulaşılamıyor. Biraz sonra tekrar deneyebilirsin.' : 'Giriş için Firebase ayarı bulunamadı.') : '')}</p>
+          <p class="login-ok" id="login-ok" role="status"></p>
+          <button class="btn wide" type="submit" id="l_submit" ${off ? 'disabled' : ''}>${up ? 'Kayıt ol' : 'Giriş yap'}</button>
+        </form>
+        <div class="or"><span>ya da şununla devam et</span></div>
+        <div class="sso-row">
+          <button class="sso-icon" id="g-btn" aria-label="Google ile devam et" title="Google" ${off ? 'disabled' : ''}>${GOOGLE_LOGO}</button>
+          <button class="sso-icon" id="m-btn" aria-label="Microsoft (Hotmail, Outlook) ile devam et" title="Microsoft" ${off ? 'disabled' : ''}>${MS_LOGO}</button>
         </div>
       </section>`;
-    const err = document.getElementById('login-err');
-    const go2 = kind => async () => {
-      err.textContent = '';
-      const b = document.getElementById(kind === 'google' ? 'g-btn' : 'm-btn');
-      b.disabled = true;
-      try { await auth().signIn(kind); }
-      catch (e) { err.textContent = auth().message(e); }
+    const err = document.getElementById('login-err'), ok = document.getElementById('login-ok');
+    const lf = document.getElementById('lf');
+    const say = (e, m) => { err.textContent = e || ''; ok.textContent = m || ''; };
+    document.getElementById('tab-in').onclick = () => { loginMode = 'in'; loginPage(); };
+    document.getElementById('tab-up').onclick = () => { loginMode = 'up'; loginPage(); };
+    document.getElementById('eye').onclick = () => {
+      const p = lf.elements.pass; const show = p.type === 'password';
+      p.type = show ? 'text' : 'password';
+      document.getElementById('eye').setAttribute('aria-label', show ? 'Şifreyi gizle' : 'Şifreyi göster');
+    };
+    lf.onsubmit = async e => {
+      e.preventDefault(); say();
+      if (off) return;
+      const email = lf.elements.email.value.trim(), pass = lf.elements.pass.value;
+      if (!email || !pass) { say('E-posta ve şifreyi yazman gerekiyor.'); return; }
+      const b = document.getElementById('l_submit'); b.disabled = true;
+      try {
+        if (up) await auth().emailSignUp(email, pass, (lf.elements.name.value || '').trim());
+        else await auth().emailSignIn(email, pass);
+      } catch (x) { say(auth().message(x)); }
       finally { b.disabled = false; }
     };
-    if (!off) { document.getElementById('g-btn').onclick = go2('google'); document.getElementById('m-btn').onclick = go2('microsoft'); }
-    document.getElementById('guest-btn').onclick = () => { localStorage.setItem(GUEST_KEY, '1'); go(''); };
+    const fg = document.getElementById('forgot');
+    if (fg) fg.onclick = async () => {
+      say();
+      const email = lf.elements.email.value.trim();
+      if (!email) { say('Şifre sıfırlama bağlantısı için önce e-posta adresini yazabilirsin.'); lf.elements.email.focus(); return; }
+      try { await auth().resetPassword(email); say('', 'Şifre sıfırlama bağlantısı e-posta adresine gönderildi.'); }
+      catch (x) { say(auth().message(x)); }
+    };
+    const sso = kind => async () => {
+      say();
+      const b = document.getElementById(kind === 'google' ? 'g-btn' : 'm-btn'); b.disabled = true;
+      try { await auth().signIn(kind); } catch (x) { say(auth().message(x)); } finally { b.disabled = false; }
+    };
+    if (!off) { document.getElementById('g-btn').onclick = sso('google'); document.getElementById('m-btn').onclick = sso('microsoft'); }
   }
 
   // ---------- Ayarlar ----------
   function accountPanel() {
     const u = auth().user;
     if (u) {
-      const prov = u.provider === 'google.com' ? 'Google' : u.provider === 'microsoft.com' ? 'Microsoft' : 'Hesap';
+      const prov = u.provider === 'google.com' ? 'Google' : u.provider === 'microsoft.com' ? 'Microsoft' : 'E-posta';
       return `<div class="panel"><h3>Hesap</h3>
         <div class="acct">${u.photo ? `<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="mark">${icon('user')}</span>`}<span><b>${esc(u.name || u.email)}</b><small>${esc(u.email)} · ${prov} ile giriş</small></span></div>
         <div class="actions"><button class="btn ghost" id="signout">Çıkış yap</button></div></div>`;
     }
-    return `<div class="panel"><h3>Hesap</h3><p class="muted small">Misafir olarak kullanıyorsun. Google ya da Microsoft hesabınla giriş yapabilirsin.</p>
+    return `<div class="panel"><h3>Hesap</h3><p class="muted small">Giriş yapılmamış.</p>
       <div class="actions"><button class="btn" id="signin">Giriş yap</button></div></div>`;
   }
   function settingsPage() {
     setHeader('Ayarlar', true);
+    const installPanel = isStandalone() ? '' : `<div class="panel"><h3>Telefona kur</h3>
+        ${installEvt ? '<div class="actions"><button class="btn" id="install">Ana ekrana ekle</button></div>' : '<p class="muted small">Tarayıcı menüsünden <b>Ana ekrana ekle</b>.</p>'}
+      </div>`;
     $app.innerHTML = `
       ${accountPanel()}
+      ${installPanel}
       <div class="panel">
         <h3>Hatırlatma</h3>
         <form id="sf" class="form">
-          <div class="field"><label for="s_rd">Yeni kayıtlarda varsayılan hatırlatma (gün)</label><input type="number" min="1" id="s_rd" value="${db.settings.remindDays}"><small class="hint">Her belgede ayrıca değiştirilebilir. Android sürümündeki “30 ay” hatasını önlemek için süre burada gün olarak tutuluyor.</small></div>
+          <div class="field"><label for="s_rd">Varsayılan hatırlatma (gün)</label><input type="number" min="1" id="s_rd" value="${db.settings.remindDays}"></div>
           <div class="actions"><button class="btn" type="submit">Kaydet</button></div>
         </form>
       </div>
       <div class="panel">
         <h3>Yedek</h3>
-        <p class="muted small">Veriler yalnızca bu tarayıcıda saklanıyor. Tarayıcı verisi silinirse kaybolur; ara sıra yedek almak iyi olur. Yedek dosyası şifresizdir, paylaşırken dikkatli olmak gerekir.</p>
         <div class="actions"><button class="btn" id="exp">Yedeği indir (JSON)</button><label class="btn ghost file">Yedekten geri yükle<input type="file" id="imp" accept="application/json,.json" hidden></label></div>
       </div>
       <div class="panel">
         <h3>Veri</h3>
-        <div class="actions"><button class="btn ghost" id="demo">Örnek veriyi yükle</button><button class="btn danger ghost" id="wipe">Tüm verileri sil</button></div>
-      </div>
-      <p class="muted small">Maritime Career web prototipi · sürüm 0.1 · bulut eşitleme, IMO sorgusu, fotoğraftan sözleşme okuma ve yapay zekâ ile ön yazı bu sürümde yok.</p>`;
+        <div class="actions"><button class="btn danger ghost" id="wipe">Tüm verileri sil</button></div>
+      </div>`;
     const so = document.getElementById('signout');
-    if (so) so.onclick = async () => { await auth().signOut(); localStorage.removeItem(GUEST_KEY); toast('Çıkış yapıldı'); go('giris'); };
+    if (so) so.onclick = async () => { await auth().signOut(); toast('Çıkış yapıldı'); go('giris'); };
+    const ib = document.getElementById('install');
+    if (ib) ib.onclick = async () => { const ev = installEvt; installEvt = null; ev.prompt(); await ev.userChoice; settingsPage(); };
     const si = document.getElementById('signin');
-    if (si) si.onclick = () => { localStorage.removeItem(GUEST_KEY); go('giris'); };
+    if (si) si.onclick = () => go('giris');
     document.getElementById('sf').onsubmit = e => { e.preventDefault(); const v = Number(document.getElementById('s_rd').value); if (v > 0) { db.settings.remindDays = v; save(); toast('Kaydedildi'); } };
     document.getElementById('exp').onclick = () => {
       const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
@@ -632,34 +663,40 @@
       };
       rd.readAsText(f);
     };
-    document.getElementById('demo').onclick = () => { if (isEmpty() || confirm('Örnek veri mevcut kayıtlarına eklenecek. Devam edilsin mi?')) { loadDemo(); toast('Örnek veri yüklendi'); go(''); } };
     document.getElementById('wipe').onclick = () => { if (confirm('Tüm kayıtlar bu tarayıcıdan silinecek. Emin misin?')) { db = emptyDb(); save(); toast('Tüm veriler silindi'); go(''); } };
   }
 
-  // ---------- Örnek veri ----------
-  function loadDemo() {
-    const t = today();
-    const add = (days) => { const d = new Date(t); d.setDate(d.getDate() + days); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-    const put = (k, r) => db.sections[k].push(Object.assign({ id: uid(), isIncludedInCv: true, remindDays: db.settings.remindDays }, r));
-    if (!db.sections.personal.length) put('personal', { name: 'Deniz', surname: 'Yılmaz', sex: 'Male', dateBirth: '1988-04-12', nationality: 'Turkish', countryOfBirth: 'Turkey', placeOfBirth: 'İzmir', nativeLanguage: 'Turkish' });
-    if (!db.sections.contact.length) put('contact', { countryRes: 'Turkey', cityRes: 'İstanbul', country: 'Turkey +90', phoneNumber: '555 000 00 00', email: 'ornek@example.com' });
-    put('education', { school: 'Örnek Denizcilik Fakültesi', department: 'Gemi Elektrik ve Elektronik', degree: 'Lisans', startDate: '2006-09-15', endDate: '2010-06-20' });
-    put('language', { language: 'English', reading: 'B2-Upper Intermediate', writing: 'B2-Upper Intermediate', listening: 'B2-Upper Intermediate', speaking: 'B1-Intermediate' });
-    put('sufficiency', { sufficiencyName: MD.sufficiencies.find(s => /Electro/i.test(s)) || MD.sufficiencies[0], startDate: '2021-03-01', endDate: add(45) });
-    put('certificate', { certificate: MD.certificates[0], startDate: '2022-01-10', endDate: add(400) });
-    put('certificate', { certificate: MD.certificates[1] || MD.certificates[0], startDate: '2015-05-10', endDate: '', isNonExpiring: true });
-    put('passport', { passportType: 'Ordinary', passport: 'U12345678', placeOfIssue: 'İstanbul', startDate: '2020-02-01', endDate: add(-10), maskStatus: 2 });
-    put('seamansBook', { seamanBook: 'IST-123456', portOfRegistry: 'İstanbul', placeOfIssue: 'İstanbul', startDate: '2019-06-01', endDate: add(900), maskStatus: 2 });
-    put('health', { docNumber: 'SR-2024-001', institution: 'Örnek Hastanesi', startDate: '2024-11-01', endDate: add(20), maskStatus: 3 });
-    put('contract', { vesselName: 'MV Örnek Yıldız', imoNumber: '9000001', owner: 'Örnek Denizcilik A.Ş.', flag: 'Malta', vesselType: 'Bulk Carrier', rank: 'Electro-Technical Officer (ETO)', startDate: '2023-02-10', endDate: '2023-08-25', dwt: '82000', kw: '9800' });
-    put('contract', { vesselName: 'MT Örnek Mavi', imoNumber: '9000002', owner: 'Örnek Tanker Ltd.', flag: 'Marshall Islands', vesselType: 'Chemical Tanker', rank: 'Electro-Technical Officer (ETO)', startDate: '2024-01-05', endDate: '2024-06-30', dwt: '19900', kw: '6100' });
-    put('contract', { vesselName: 'MV Örnek Rüzgâr', imoNumber: '9000003', owner: 'Örnek Denizcilik A.Ş.', flag: 'Panama', vesselType: 'Container', rank: 'Electrician', startDate: '2021-05-01', endDate: '2021-11-15', dwt: '45000', kw: '21000' });
-    put('inspection', { vesselName: 'MT Örnek Mavi', inspection: MD.inspection[0], inspectionDate: '2024-03-14' });
-    put('drill', { vesselName: 'MT Örnek Mavi', drill: MD.drills[0], drillDate: '2024-02-01' });
-    put('reference', { name: 'Ali', surname: 'Kaptan', company: 'Örnek Tanker Ltd.', rank: 'Master', countryCode: 'Turkey +90', phone: '555 111 11 11', email: 'referans@example.com' });
-    put('note', { vesselName: 'MT Örnek Mavi', title: 'Jeneratör bakım notu', content: 'Örnek not metni.' });
-    save();
+  // ---------- Eski örnek verinin temizlenmesi (bir kerelik) ----------
+  // Önceki sürümdeki "Örnek veriyi yükle" ile eklenen kayıtlar tanınıp silinir; kullanıcının kendi kayıtları kalır.
+  function removeDemoData() {
+    if (localStorage.getItem('mc.demoRemoved') === '1') return;
+    const has = (v, t) => String(v || '').includes(t);
+    const isDemo = {
+      personal: r => r.name === 'Deniz' && r.surname === 'Yılmaz',
+      contact: r => r.email === 'ornek@example.com',
+      education: r => has(r.school, 'Örnek Denizcilik'),
+      language: r => r.language === 'English' && r.reading === 'B2-Upper Intermediate' && r.speaking === 'B1-Intermediate' && !r.updatedAt,
+      sufficiency: r => r.startDate === '2021-03-01' && !r.updatedAt,
+      certificate: r => (r.startDate === '2022-01-10' || r.startDate === '2015-05-10') && !r.updatedAt,
+      passport: r => r.passport === 'U12345678',
+      seamansBook: r => r.seamanBook === 'IST-123456',
+      health: r => r.docNumber === 'SR-2024-001',
+      contract: r => has(r.vesselName, 'Örnek') || has(r.owner, 'Örnek'),
+      inspection: r => has(r.vesselName, 'Örnek'),
+      drill: r => has(r.vesselName, 'Örnek'),
+      reference: r => r.email === 'referans@example.com',
+      note: r => has(r.vesselName, 'Örnek')
+    };
+    let n = 0;
+    Object.entries(isDemo).forEach(([k, test]) => {
+      const before = db.sections[k].length;
+      db.sections[k] = db.sections[k].filter(r => !test(r));
+      n += before - db.sections[k].length;
+    });
+    localStorage.setItem('mc.demoRemoved', '1');
+    if (n) save();
   }
+  removeDemoData();
 
   // ---------- Toast ----------
   let tt;
@@ -668,6 +705,13 @@
     el.textContent = msg; el.classList.add('show');
     clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 2600);
   }
+
+  // ---------- Telefona kurulum (ana ekrana ekleme) ----------
+  let installEvt = null;
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (location.hash === '#/ayarlar') settingsPage(); });
+  window.addEventListener('appinstalled', () => { installEvt = null; toast('Maritime Career ana ekrana eklendi'); });
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
   updateBadge();
   render();

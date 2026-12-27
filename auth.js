@@ -12,7 +12,15 @@ const ERRORS = {
   'auth/popup-closed-by-user': 'Giriş penceresi kapatıldı.',
   'auth/cancelled-popup-request': 'Giriş penceresi kapatıldı.',
   'auth/network-request-failed': 'İnternet bağlantısı kurulamadı.',
-  'auth/invalid-credential': 'Giriş bilgileri doğrulanamadı. Sağlayıcı ayarlarını kontrol etmek gerekebilir.'
+  'auth/invalid-credential': 'E-posta ya da şifre hatalı.',
+  'auth/wrong-password': 'E-posta ya da şifre hatalı.',
+  'auth/user-not-found': 'Bu e-postayla kayıtlı bir hesap bulunamadı.',
+  'auth/invalid-email': 'E-posta adresi geçerli görünmüyor.',
+  'auth/missing-password': 'Şifreni yazman gerekiyor.',
+  'auth/weak-password': 'Şifre en az 6 karakter olmalı.',
+  'auth/email-already-in-use': 'Bu e-postayla zaten bir hesap var. Giriş yapmayı deneyebilirsin.',
+  'auth/too-many-requests': 'Çok fazla deneme yapıldı. Biraz sonra tekrar deneyebilirsin.',
+  'auth/missing-email': 'E-posta adresini yazman gerekiyor.'
 };
 MCAuth.message = e => (e && ERRORS[e.code]) || 'Giriş yapılamadı. Biraz sonra tekrar deneyebilirsin.';
 
@@ -45,6 +53,17 @@ async function init() {
       }
     };
     MCAuth.signOut = () => A.signOut(auth);
+    MCAuth.emailSignIn = (email, pass) => A.signInWithEmailAndPassword(auth, email, pass);
+    MCAuth.emailSignUp = async (email, pass, name) => {
+      const cred = await A.createUserWithEmailAndPassword(auth, email, pass);
+      if (name) {
+        await A.updateProfile(cred.user, { displayName: name });
+        MCAuth.user = Object.assign({}, MCAuth.user || {}, { name });
+        emit();
+      }
+      return cred;
+    };
+    MCAuth.resetPassword = email => A.sendPasswordResetEmail(auth, email);
 
     A.getRedirectResult(auth).catch(e => { MCAuth.error = MCAuth.message(e); emit(); });
     A.onAuthStateChanged(auth, u => {
