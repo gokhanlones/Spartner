@@ -543,8 +543,8 @@
       const row = (k, ms) => q
         ? `<a class="move" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">${k}</small><b>${place}${tag}</b><small>${dt(ms, c.lng)}</small>${icon('pin')}</a>`
         : `<div class="move"><small class="ev-k">${k}</small><b>${place}${tag}</b><small>${dt(ms, c.lng)}</small></div>`;
-      if (c.a >= m.from) ev.push({ t: c.a, html: row(t('Varış'), c.a) });
-      if (c.d !== null && c.d <= m.to) ev.push({ t: c.d, html: row(t('Kalkış'), c.d) });
+      if (c.a >= m.from) ev.push({ t: c.a, lng: c.lng, html: row(t('Varış'), c.a) });
+      if (c.d !== null && c.d <= m.to) ev.push({ t: c.d, lng: c.lng, html: row(t('Kalkış'), c.d) });
     });
     // Aynı olay iki kez gelirse bir kez göster
     const seen = new Set();
@@ -553,12 +553,33 @@
     ev.sort((x, y) => y.t - x.t);
     if (m.next) {
       const n = m.next, q = mapQuery(n.place, n.cc), place = esc(n.place);
-      ev.unshift({ t: n.t, html: `<a class="move move-eta" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">ETA</small><b>${place}</b><small>${dt(n.t, n.lng)}</small>${icon('pin')}</a>` });
+      ev.unshift({ t: n.t, lng: n.lng, html: `<a class="move move-eta" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">ETA</small><b>${place}</b><small>${dt(n.t, n.lng)}</small>${icon('pin')}</a>` });
+    }
+    // İki olay arası: süre etiketi; saatlik hava durumu varsa etikete dokununca açılır
+    const DIRS = LANG === 'en' ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] : ['K', 'KD', 'D', 'GD', 'G', 'GB', 'B', 'KB'];
+    const num = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
+    function gapHtml(newer, older) {
+      const label = hoursText(newer.t - older.t), wx = m.wx || {}, rows = [];
+      const off = newer.lng == null ? null : Math.round(newer.lng / 15);
+      for (let h = Math.floor((newer.t - 1) / 3600000) * 3600000; h > older.t; h -= 3600000) {
+        const w = wx[new Date(h).toISOString().slice(0, 13) + ':00Z'];
+        if (!w) continue;
+        const d = new Date(off == null ? h : h + off * 3600000), g = off == null ? '' : 'UTC';
+        const when = p2(d[`get${g}Date`]()) + '.' + p2(d[`get${g}Month`]() + 1) + ' ' + p2(d[`get${g}Hours`]()) + ':00';
+        const parts = [];
+        if (w.wh != null) parts.push(num(w.wh) + ' m');
+        if (w.ws != null) parts.push(Math.round(w.ws) + ' kn' + (w.wdir != null ? ' ' + DIRS[Math.round(w.wdir / 45) % 8] : ''));
+        if (w.t != null) parts.push(Math.round(w.t) + '°C');
+        rows.push(`<div class="wx"><b>${when}</b><span>${parts.join(' · ')}</span></div>`);
+      }
+      return rows.length
+        ? `<div class="move-gap"><button type="button" data-wx aria-expanded="false">${label}</button></div><div class="move-wx">${rows.join('')}</div>`
+        : `<div class="move-gap"><span>${label}</span></div>`;
     }
     return `<section class="moves">
       <h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>
       <h3>${t('Analiz')}${m.cut ? ` <small>${t('Son 7 gün')}</small>` : ''}</h3><div class="moves-sum">${tiles}</div>
-      <h3>${t('Detay')}</h3><div class="moves-list">${ev.map((e, i) => (i ? `<div class="move-gap"><span>${hoursText(ev[i - 1].t - e.t)}</span></div>` : '') + e.html).join('')}</div>
+      <h3>${t('Detay')}</h3><div class="moves-list">${ev.map((e, i) => (i ? gapHtml(ev[i - 1], e) : '') + e.html).join('')}</div>
       <div class="moves-acts">${m.cut ? `<button type="button" class="moves-btn" data-premium><span>${t('Daha fazla gör')}</span></button>`
         : isPremium() ? `<button type="button" class="moves-btn" data-share="${esc(rec.id)}">${icon('share')}<span>${t('Paylaş')}</span></button>` : ''}</div></section>`;
   }
@@ -574,6 +595,8 @@
         if (!r.ok) return '';
         const data = await r.json();
         const m = movesFor(c, data, isPremium());
+        // Saatlik hava durumu (varsa); yoksa liste eskisi gibi
+        if (m) m.wx = await fetch('moves/' + String(c.imoNumber).replace(/\D/g, '') + '.weather.json', { cache: 'no-cache' }).then(x => x.ok ? x.json() : null).then(j => j && j.hours).catch(() => null);
         // Paylaşım yalnızca premium'da; kart eldeki tüm kontrat verisini özetler
         if (m && isPremium()) shareData[c.id] = { rec: c, m };
         return m ? movesHtml(c, m) : '';
@@ -583,6 +606,10 @@
     box.innerHTML = out.join('') || `<p class="empty">${t('Henüz hareket verisi yok.')}</p>`;
     box.querySelectorAll('[data-premium]').forEach(b => b.onclick = () => premiumSheet(() => renderMoves(box)));
     box.querySelectorAll('[data-share]').forEach(b => b.onclick = () => shareCard(shareData[b.dataset.share]));
+    box.querySelectorAll('[data-wx]').forEach(b => b.onclick = () => {
+      const open = b.closest('.move-gap').nextElementSibling.classList.toggle('open');
+      b.setAttribute('aria-expanded', open);
+    });
   }
   const shareData = {};
   // Yıllık önerilen ve varsayılan seçenek
