@@ -487,7 +487,8 @@
     const calls = (data.calls || []).map(c => ({ port: c.port, near: c.near, kind: c.kind, a: Date.parse(c.arr) || from, d: c.dep ? Date.parse(c.dep) : null }))
       .filter(c => c.a < to && (c.d === null || c.d > from))
       .map(c => Object.assign(c, { s: Math.max(c.a, from), e: Math.min(c.d === null ? to : c.d, to) }))
-      .sort((x, y) => x.a - y.a);
+      .sort((x, y) => x.a - y.a)
+      .filter((c, i, arr) => i === arr.findIndex(o => o.port === c.port && o.near === c.near && o.a === c.a && o.d === c.d));
     if (!calls.length) return null;
     let port = 0, anch = 0, unk = 0;
     calls.forEach(c => { if (isAnchor(c)) anch += c.e - c.s; else port += c.e - c.s; });
@@ -509,14 +510,20 @@
       if (c.a >= m.from) ev.push({ t: c.a, html: `<div class="move"><small class="ev-k">${t('Varış')}</small><b>${place}${tag}</b><small>${dt(c.a)}</small></div>` });
       if (c.d !== null && c.d <= m.to) ev.push({ t: c.d, html: `<div class="move"><small class="ev-k">${t('Kalkış')}</small><b>${place}${tag}</b><small>${dt(c.d)}</small></div>` });
     });
+    // Aynı olay iki kez gelirse bir kez göster
+    const seen = new Set();
+    const uniq = ev.filter(e => !isNaN(e.t) && !seen.has(e.html) && seen.add(e.html));
+    ev.length = 0; ev.push(...uniq);
     ev.sort((x, y) => y.t - x.t);
     return `<section class="moves">
       <h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>
       <h3>${t('Analiz')}</h3><div class="moves-sum">${tiles}</div>
       <h3>${t('Detay')}</h3><div class="moves-list">${ev.map(e => e.html).join('')}</div></section>`;
   }
+  let movesRun = 0;
   async function renderMoves(box) {
     if (!box) return;
+    const run = ++movesRun;
     const cs = db.sections.contract.filter(c => String(c.imoNumber || '').replace(/\D/g, '').length === 7)
       .sort((x, y) => String(y.startDate || '').localeCompare(String(x.startDate || '')));
     const out = await Promise.all(cs.map(async c => {
@@ -527,7 +534,7 @@
         return m ? movesHtml(c, m) : '';
       } catch (e) { return ''; }
     }));
-    if (!box.isConnected) return;
+    if (!box.isConnected || run !== movesRun) return;
     box.innerHTML = out.join('') || `<p class="empty">${t('Henüz hareket verisi yok.')}</p>`;
   }
   function movesPage() {
