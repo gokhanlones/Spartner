@@ -533,8 +533,7 @@
       <h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>
       <h3>${t('Analiz')}${m.cut ? ` <small>${t('Son 7 gün')}</small>` : ''}</h3><div class="moves-sum">${tiles}</div>
       <h3>${t('Detay')}</h3><div class="moves-list">${ev.map(e => e.html).join('')}</div>
-      ${m.cut ? `<button type="button" class="moves-btn" data-premium><span>${t('Daha fazla gör')}</span></button>`
-        : isPremium() ? `<button type="button" class="moves-btn" data-share="${esc(rec.id)}">${icon('share')}<span>${t('Paylaş')}</span></button>` : ''}</section>`;
+      <div class="moves-acts">${m.cut ? `<button type="button" class="moves-btn" data-premium><span>${t('Daha fazla gör')}</span></button>` : ''}<button type="button" class="moves-btn" data-share="${esc(rec.id)}">${icon('share')}<span>${t('Paylaş')}</span></button></div></section>`;
   }
   let movesRun = 0;
   async function renderMoves(box) {
@@ -548,7 +547,9 @@
         if (!r.ok) return '';
         const data = await r.json();
         const m = movesFor(c, data, isPremium());
-        if (m && isPremium()) shareData[c.id] = { rec: c, m };
+        // Paylaşım kartı herkese açık ve her zaman eldeki tüm kontrat verisini özetler
+        const full = movesFor(c, data, true);
+        if (full) shareData[c.id] = { rec: c, m: full };
         return m ? movesHtml(c, m) : '';
       } catch (e) { return ''; }
     }));
@@ -560,8 +561,9 @@
   const shareData = {};
   // Premium tanıtımı: yalnızca prototipte gerçekten olanlar; ödeme yok, test anahtarını açar
   function premiumSheet(after) {
-    const items = [['anchor', t('Kontratın tamamı boyunca hareketler')], ['chart', t('Tüm kontratın analizi')], ['share', t('Instagram için paylaşım kartı')]];
+    const items = [['anchor', t('Kontratın tamamı boyunca hareketler')], ['chart', t('Tüm kontratın analizi')], ['x', t('Reklamsız')]];
     showSheet(t('Premium'), `<ul class="prem-list">${items.map(([i, l]) => `<li>${icon(i)}<span>${l}</span></li>`).join('')}</ul>
+      <p class="prem-price">${t('Yıllık {p}', { p: LANG === 'en' ? '€14.99' : '€14,99' })}</p>
       <div class="actions"><button type="button" class="btn prem-go" id="premGo">${t('Premium ol')}</button></div>`, sheet => {
       sheet.querySelector('#premGo').onclick = () => { db.settings.premium = true; save(); hideSheet(after); };
     }, true);

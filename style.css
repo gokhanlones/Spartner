@@ -327,3 +327,6 @@ body.peek-open { overflow: hidden; }
 .prem-list li { display: flex; align-items: center; gap: 12px; font-size: 16px; }
 .prem-list svg { width: 22px; height: 22px; flex: none; color: var(--gold-ink); }
 .prem-go { width: 100%; }
+.moves-acts { display: flex; gap: 8px; margin-top: 12px; }
+.moves-acts .moves-btn { flex: 1; margin-top: 0; }
+.prem-price { margin: 0 0 12px; font-size: 20px; font-weight: 700; color: var(--navy); text-align: center; }
