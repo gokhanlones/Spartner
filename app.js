@@ -28,6 +28,7 @@
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     share: '<path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
+    ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
     alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'
   };
   const icon = (n, extra) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"${extra || ''}>${ICON_PATHS[n] || ''}</svg>`;
@@ -561,7 +562,7 @@
   const shareData = {};
   // Premium tanıtımı: yalnızca prototipte gerçekten olanlar; ödeme yok, test anahtarını açar
   function premiumSheet(after) {
-    const items = [['anchor', t('Kontratın tamamı boyunca hareketler')], ['chart', t('Tüm kontratın analizi')], ['x', t('Reklamsız')]];
+    const items = [['anchor', t('Kontratın tamamı boyunca hareketler')], ['chart', t('Tüm kontratın analizi')], ['ban', t('Reklamsız')]];
     showSheet(t('Premium'), `<ul class="prem-list">${items.map(([i, l]) => `<li>${icon(i)}<span>${l}</span></li>`).join('')}</ul>
       <p class="prem-price">${t('Yıllık {p}', { p: LANG === 'en' ? '€14.99' : '€14,99' })}</p>
       <div class="actions"><button type="button" class="btn prem-go" id="premGo">${t('Premium ol')}</button></div>`, sheet => {
