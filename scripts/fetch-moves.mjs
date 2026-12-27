@@ -35,10 +35,13 @@ const BUDGET = Math.min(Number(process.env.MAX_CREDITS || 1200), startCoins == n
 const vessel = await get(`/vessel?imo=${imo}&response=extended`);
 const v = Array.isArray(vessel) ? vessel[0] : vessel;
 if (!v || !v.mmsi) { console.error('Gemi bulunamadı.'); process.exit(1); }
-const to = Date.now(), from = to - days * 86400000;
+const FROMD = ms(process.env.FROMDATE || ''), TOD = ms(process.env.TODATE || '');
+const to = TOD || Date.now(), from = FROMD || to - days * 86400000;
+const range = FROMD ? `fromdate=${iso(from)}&todate=${iso(to)}` : `days=${days}`;
+const ONLY_CALLS = process.env.ONLY_CALLS === 'true';
 
 // 2) Liman olayları (varış / ayrılış)
-const events = (await get(`/port/calls?mmsi=${v.mmsi}&days=${days}`, true)) || [];
+const events = (await get(`/port/calls?mmsi=${v.mmsi}&${range}`, true)) || [];
 const calls = [];
 events
   .map(e => ({ ev: String(e.event || '').toUpperCase(), t: ms(e.time_utc), port: e.port_name, unloco: e.unloco }))
@@ -70,7 +73,7 @@ async function trackWindow(s, e) {
   if (d.length >= 100 && e - s > 10 * 60000) { const m = s + Math.floor((e - s) / 2); await trackWindow(s, m); await trackWindow(m, e); return; }
   d.forEach(p => { const t = ms(p.time); if (t) pts.push({ t, sp: Number(p.speed), lat: p.lat, lng: p.lng }); });
 }
-for (let s = from; s < to; s += 86400000) await trackWindow(s, Math.min(s + 86400000, to));
+if (!ONLY_CALLS) for (let s = from; s < to; s += 86400000) await trackWindow(s, Math.min(s + 86400000, to));
 pts.sort((a, b) => a.t - b.t);
 for (let i = pts.length - 1; i > 0; i--) if (pts[i].t === pts[i - 1].t) pts.splice(i, 1);
 // Şu anki liman: varış saati yoksa son hareketten sonrası sayılır
@@ -121,5 +124,6 @@ mkdirSync('moves', { recursive: true });
 const out = { imo, mmsi: String(v.mmsi), vessel: v.vessel_name, source: 'MyShipTracking', from: iso(from), to: iso(to), points: pts.length, complete: !capped, gaps, calls: all };
 writeFileSync(`moves/${imo}.json`, JSON.stringify(out, null, 2) + '\n');
 writeFileSync(`moves/${imo}.track.json`, JSON.stringify({ imo, from: iso(from), to: iso(to), fields: ['time', 'speed', 'lat', 'lng'], points: pts.map(p => [iso(p.t), p.sp, p.lat ?? null, p.lng ?? null]) }) + '\n');
+console.log('Liman olayı:', events.length, events.length ? `${events[0].time_utc} … ${events[events.length - 1].time_utc}` : '');
 console.log(`${calls.length} liman, ${anchors.length} demir, ${pts.length} konum kaydı; harcanan kredi ${credits}${capped ? ' (kredi sınırında durdu)' : ''}`);
 console.log('Durum:', JSON.stringify({ speed: v.speed, nav_status: v.nav_status, current_port: v.current_port || null, last_port: v.last_port || null, last_port_dep_utc: v.last_port_dep_utc || null, next_port: v.next_port || null }));

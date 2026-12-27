@@ -11,6 +11,18 @@ on:
         description: "Kaç gün geriye (deneme anahtarında en fazla 20)"
         required: true
         default: "20"
+      fromdate:
+        description: "Başlangıç (isteğe bağlı, ör. 2026-07-01)"
+        required: false
+        default: ""
+      todate:
+        description: "Bitiş (isteğe bağlı)"
+        required: false
+        default: ""
+      only_calls:
+        description: "Yalnızca liman uğrakları"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -28,6 +40,9 @@ jobs:
           MST_API_KEY: ${{ secrets.MST_API_KEY }}
           IMO: ${{ inputs.imo }}
           DAYS: ${{ inputs.days }}
+          FROMDATE: ${{ inputs.fromdate }}
+          TODATE: ${{ inputs.todate }}
+          ONLY_CALLS: ${{ inputs.only_calls }}
         run: node scripts/fetch-moves.mjs
       - name: Dosyayı ayrı bir dala gönder
         env:
