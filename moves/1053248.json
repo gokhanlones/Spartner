@@ -4,12 +4,12 @@
   "vessel": "ELIF BAYRAK",
   "source": "MyShipTracking",
   "from": "2026-12-07T19:04:37Z",
-  "to": "2026-12-27T19:04:37Z",
-  "points": 561,
+  "to": "2026-12-27T21:14:30Z",
+  "points": 611,
   "complete": true,
   "gaps": [
     {
-      "from": "2026-12-07T19:04:37Z",
+      "from": "2026-12-07T21:14:30Z",
       "to": "2026-12-08T11:01:27Z"
     },
     {
@@ -55,8 +55,8 @@
       "arr": "2026-12-18T18:49:20Z",
       "dep": "2026-12-23T16:18:03Z",
       "kind": "anchor",
-      "lat": 17.482,
-      "lng": -63.003,
+      "lat": 17.481,
+      "lng": -63.002,
       "near": "ST EUSTATIUS",
       "cc": "BQ"
     },
@@ -65,7 +65,7 @@
       "arr": "2026-12-23T22:56:34Z",
       "dep": "2026-12-27T10:04:08Z",
       "kind": "anchor",
-      "lat": 17.484,
+      "lat": 17.485,
       "lng": -63.013,
       "near": "ST EUSTATIUS",
       "cc": "BQ"
