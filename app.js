@@ -30,6 +30,10 @@
     share: '<path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
     pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
+    ripple: '<path d="M3 7c3-2 6-2 9 0s6 2 9 0"/><path d="M3 12c3-2 6-2 9 0s6 2 9 0"/><path d="M3 17c3-2 6-2 9 0s6 2 9 0"/>',
+    wind: '<path d="M5 8h8.5a2.5 2.5 0 1 0-2.34-3.24"/><path d="M3 12h15.5a2.5 2.5 0 1 1-2.34 3.24"/><path d="M4 16h5.5a2.5 2.5 0 1 1-2.34 3.24"/>',
+    temp: '<path d="M10 13.5a4 4 0 1 0 4 0V5a2 2 0 0 0-4 0v8.5"/><path d="M10 9h4"/>',
     alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'
   };
   const icon = (n, extra) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"${extra || ''}>${ICON_PATHS[n] || ''}</svg>`;
@@ -566,14 +570,13 @@
         if (!w) continue;
         const d = new Date(off == null ? h : h + off * 3600000), g = off == null ? '' : 'UTC';
         const when = p2(d[`get${g}Date`]()) + '.' + p2(d[`get${g}Month`]() + 1) + ' ' + p2(d[`get${g}Hours`]()) + ':00';
-        const parts = [];
-        if (w.wh != null) parts.push(num(w.wh) + ' m');
-        if (w.ws != null) parts.push(Math.round(w.ws) + ' kn' + (w.wdir != null ? ' ' + DIRS[Math.round(w.wdir / 45) % 8] : ''));
-        if (w.t != null) parts.push(Math.round(w.t) + '°C');
-        rows.push(`<div class="wx"><b>${when}</b><span>${parts.join(' · ')}</span></div>`);
+        const wave = w.wh != null ? num(w.wh) + ' m' : '–';
+        const wind = w.ws != null ? Math.round(w.ws) + ' kn' + (w.wdir != null ? ' ' + DIRS[Math.round(w.wdir / 45) % 8] : '') : '–';
+        const temp = w.t != null ? Math.round(w.t) + '°C' : '–';
+        rows.push(`<div class="wx"><span>${when}</span><span>${wave}</span><span>${wind}</span><span>${temp}</span></div>`);
       }
       return rows.length
-        ? `<div class="move-gap"><button type="button" data-wx aria-expanded="false">${label}</button></div><div class="move-wx">${rows.join('')}</div>`
+        ? `<div class="move-gap"><button type="button" data-wx aria-expanded="false">${label}</button></div><div class="move-wx"><div class="wx wx-head">${icon('clock')}${icon('ripple')}${icon('wind')}${icon('temp')}</div>${rows.join('')}</div>`
         : `<div class="move-gap"><span>${label}</span></div>`;
     }
     return `<section class="moves">

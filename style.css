@@ -344,8 +344,12 @@ body.peek-open { overflow: hidden; }
 .move-wx { display: none; padding: 12px 0 8px; }
 .move-wx.open { display: block; border-bottom: 1px solid #e3e5e8; }
 .move-wx + .move { border-top: 0; }
-.wx { display: flex; gap: 10px; font-size: 11px; line-height: 19px; color: var(--muted); }
-.wx b { min-width: 66px; font-weight: 500; color: var(--ink); }
+/* Saatlik hava tablosu: ikonlar başlık, altında yalnızca değerler */
+.wx { display: grid; grid-template-columns: 74px 1fr 1fr 44px; align-items: center; padding: 5px 0; border-top: 1px solid #e3e5e8; font-size: 11px; line-height: 16px; color: var(--ink); }
+.wx > :nth-child(2), .wx > :nth-child(3) { justify-self: center; }
+.wx > :last-child { justify-self: end; }
+.wx-head { border-top: 0; padding-top: 0; color: var(--soft); }
+.wx-head svg { width: 16px; height: 16px; stroke-width: 1.8; }
 /* Ödüllü reklam yer tutucusu */
 .ad-layer { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: #111; color: #fff; }
 .ad-top { display: flex; align-items: center; justify-content: space-between; padding: max(12px, env(safe-area-inset-top)) 14px 12px; }
