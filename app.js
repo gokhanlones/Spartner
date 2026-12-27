@@ -627,11 +627,11 @@
   const PDF_MARGIN = [18, 10, 14, 10];
   const MM = 96 / 25.4;
   const PAGE_H = Math.floor((297 - PDF_MARGIN[0] - PDF_MARGIN[2]) * MM);
-  function paginate() {
+  const PAGE_GAP = 14; // önizlemede iki sayfa arasındaki gri şerit
+  function paginate(forPdf) {
     const cv = document.getElementById('cv'), paper = document.getElementById('paper');
     if (!cv || !paper) return;
-    cv.querySelectorAll('.pg-sp').forEach(n => n.remove());
-    paper.querySelectorAll('.pg-line').forEach(n => n.remove());
+    cv.querySelectorAll('.pg-sp, .pg-gap').forEach(n => n.remove());
     const topOf = el => { let y = 0; for (let n = el; n && n !== paper; n = n.offsetParent) y += n.offsetTop; return y - cv.offsetTop; };
     const items = [...cv.querySelectorAll('section.pg-break, header, h3, dl, p, .cv-ships, table:not(.cv-ships) tr')];
     for (const el of items) {
@@ -659,10 +659,23 @@
     }
     const pages = Math.max(1, Math.ceil(cv.offsetHeight / PAGE_H));
     paper.style.minHeight = Math.ceil(pages * PAGE_H + (PDF_MARGIN[0] + PDF_MARGIN[2]) * MM) + 'px';
+    if (forPdf) return;
+    // Önizlemede sayfalar arası: önceki sayfanın alt boşluğu + ayırıcı + yeni sayfanın üst boşluğu (PDF'e girmez).
+    const marginPx = Math.round((PDF_MARGIN[0] + PDF_MARGIN[2]) * MM);
+    const targets = [];
     for (let i = 1; i < pages; i++) {
-      const l = document.createElement('div'); l.className = 'pg-line no-print'; l.style.top = (cv.offsetTop + i * PAGE_H) + 'px';
-      l.textContent = String(i + 1); paper.appendChild(l);
+      const b = i * PAGE_H;
+      const el = items.find(x => x.isConnected && !(x.closest('.cv-ships') && x !== x.closest('.cv-ships')) && topOf(x) >= b - 1);
+      if (el) targets.push([el, i + 1]);
     }
+    targets.forEach(([el, n]) => {
+      let g;
+      if (el.tagName === 'TR') { g = document.createElement('tr'); g.innerHTML = `<td colspan="${el.children.length}"><span>${n}</span></td>`; }
+      else { g = document.createElement('div'); g.innerHTML = `<span>${n}</span>`; }
+      g.className = 'pg-gap no-print';
+      el.parentNode.insertBefore(g, el);
+    });
+    paper.style.minHeight = Math.ceil(pages * PAGE_H + marginPx + (pages - 1) * (PAGE_GAP + marginPx)) + 'px';
   }
   window.addEventListener('resize', () => { if (document.getElementById('paper')) fitPaper(); });
   const CV_LANGS = { en: 'English', tr: 'Türkçe' };
@@ -687,7 +700,7 @@
     try {
       const h2p = await loadPdfLib();
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
-      fitPaper(); // yazı tipleri geç yüklendiyse sayfa sonları yeniden hesaplanır
+      paginate(true); // sayfa sonları yeniden hesaplanır; önizlemedeki sayfa arası boşluklar PDF'e girmez
       var scrollBack = window.scrollY; window.scrollTo(0, 0); // kaydırılmış sayfada çıktı kaymasın
       const worker = h2p().set({
         margin: PDF_MARGIN, filename: fileName,
@@ -713,6 +726,7 @@
       window.print();
     } finally {
       pdfBusy = false;
+      fitPaper();
       if (scrollBack) window.scrollTo(0, scrollBack);
     }
   }
