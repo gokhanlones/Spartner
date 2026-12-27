@@ -303,7 +303,7 @@
     const req = f.req ? ' required' : '';
     const label = `<label for="${id}">${esc(f.label)}${f.req ? ' *' : ''}</label>`;
     const hint = f.hint ? `<small class="hint">${esc(f.hint)}</small>` : '';
-    if (f.type === 'check') return `<label class="field toggle" for="${id}"><span>${esc(f.label)}</span><input type="checkbox" role="switch" id="${id}" name="${f.k}" ${val ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
+    if (f.type === 'check') return `<label class="field toggle" for="${id}"><span>${esc(f.label)}</span><input type="checkbox" role="switch" id="${id}" name="${f.k}" ${(f.mask ? Number(val) === 1 : val) ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
     if (f.type === 'textarea') return `<div class="field">${label}<textarea id="${id}" name="${f.k}" rows="5"${req}>${esc(val)}</textarea>${hint}</div>`;
     if (f.type === 'select' || f.type === 'vessel') {
       let opts = f.type === 'vessel' ? vesselNames() : optsOf(f);
@@ -366,7 +366,7 @@
       const out = rec ? Object.assign({}, rec) : { id: uid(), createdAt: Date.now() };
       sec.fields.forEach(f => {
         const el = frm.elements[f.k];
-        if (f.type === 'check') out[f.k] = el.checked;
+        if (f.type === 'check') out[f.k] = f.mask ? (el.checked ? 1 : 3) : el.checked;
         else if (f.type === 'number' || (f.type === 'select' && f.opts === MASK_OPTS)) out[f.k] = el.value === '' ? null : Number(el.value);
         else out[f.k] = el.value.trim();
       });
@@ -457,10 +457,16 @@
     const e = parseDate(c.endDate) || today();
     return Math.max(0, daysBetween(s, e) + 1);
   }
-  function totalSeaDays() { return db.sections.contract.reduce((t, c) => t + contractDays(c), 0); }
+  // Toplam deniz hizmeti: devam eden sözleşmede yalnızca bugüne kadar geçen günler sayılır, ileriki günler sayılmaz.
+  function servedDays(c) {
+    const s = parseDate(c.startDate), now = today(); if (!s || s > now) return 0;
+    const e = parseDate(c.endDate); const end = !e || e > now ? now : e;
+    return Math.max(0, daysBetween(s, end) + 1);
+  }
+  function totalSeaDays() { return db.sections.contract.reduce((t, c) => t + servedDays(c), 0); }
   function groupDays(key) {
     const m = {};
-    db.sections.contract.forEach(c => { const k = c[key] || t('Belirtilmemiş'); m[k] = (m[k] || 0) + contractDays(c); });
+    db.sections.contract.forEach(c => { const k = c[key] || t('Belirtilmemiş'); m[k] = (m[k] || 0) + servedDays(c); });
     return Object.entries(m).sort((a, b) => b[1] - a[1]);
   }
   const COLORS = ['#0b1f3a', '#c9a24a', '#3e6ea8', '#8fb0d8', '#8a6a1f', '#5b6676', '#1b7c83', '#d9a21b', '#2a4a78', '#b9c4d2'];
@@ -513,7 +519,7 @@
     en: { summary: 'Summary', byRank: 'By rank', byType: 'By vessel type', byCompany: 'By company', contracts: 'Contracts', personal: 'Personal Details', contact: 'Contact', sea: 'Sea Service', certs: 'Certificates', suff: 'Certificates of Competency', docs: 'Travel Documents', health: 'Medical', edu: 'Education', lang: 'Languages', ref: 'References', dob: 'Date of birth', nat: 'Nationality', pob: 'Place of birth', native: 'Native language', vessel: 'Vessel', type: 'Type', flag: 'Flag', rank: 'Rank', from: 'From', to: 'To', dur: 'Duration', company: 'Company', issued: 'Issued', expiry: 'Expiry', unlimited: 'Unlimited', present: 'Present', period: 'Period', total: 'Total sea service', no: 'No', passport: 'Passport', book: "Seaman's Book", visa: 'Visa', med: 'Medical certificate', vac: 'Vaccination', phone: 'Phone', email: 'E-mail', web: 'Web', addr: 'Address', r: 'Reading', w: 'Writing', l: 'Listening', s: 'Speaking', hidden: 'Available on request' },
     tr: { summary: 'Özet', byRank: 'Rütbeye göre', byType: 'Gemi tipine göre', byCompany: 'Şirkete göre', contracts: 'Sözleşme', personal: 'Kişisel Bilgiler', contact: 'İletişim', sea: 'Deniz Hizmeti', certs: 'Sertifikalar', suff: 'Yeterlikler', docs: 'Seyahat Belgeleri', health: 'Sağlık', edu: 'Eğitim', lang: 'Diller', ref: 'Referanslar', dob: 'Doğum tarihi', nat: 'Uyruk', pob: 'Doğum yeri', native: 'Ana dil', vessel: 'Gemi', type: 'Tip', flag: 'Bayrak', rank: 'Rütbe', from: 'Katılış', to: 'Ayrılış', dur: 'Süre', company: 'Şirket', issued: 'Veriliş', expiry: 'Bitiş', unlimited: 'Süresiz', present: 'Devam ediyor', period: 'Dönem', total: 'Toplam deniz hizmeti', no: 'No', passport: 'Pasaport', book: 'Gemiadamı cüzdanı', visa: 'Vize', med: 'Sağlık raporu', vac: 'Aşı', phone: 'Telefon', email: 'E-posta', web: 'Web', addr: 'Adres', r: 'Okuma', w: 'Yazma', l: 'Dinleme', s: 'Konuşma', hidden: 'İstenirse paylaşılır' }
   };
-  function cvMask(v, st, L) { if (!v) return ''; if (Number(st) === 3) return L.hidden; return maskText(v, Number(st) || 3); }
+  function cvMask(v, st, L) { if (!v) return ''; return Number(st) === 1 ? v : L.hidden; }
   function inc(sk) { return sorted(sk).filter(r => r.isIncludedInCv !== false); }
   // Deniz hizmeti: başlıklar solda tek sütun, her gemi karşısında bir sütun; sığmayan gemiler alt blokta devam eder.
   function shipBlocks(contracts, L, lang, per) {
@@ -542,7 +548,7 @@
     if (!contracts.length) return '';
     const group = get => {
       const m = new Map();
-      contracts.forEach(x => { const k = (get(x) || '').trim(); if (!k) return; const g = m.get(k) || { n: 0, d: 0 }; g.n++; g.d += contractDays(x); m.set(k, g); });
+      contracts.forEach(x => { const k = (get(x) || '').trim(); if (!k) return; const g = m.get(k) || { n: 0, d: 0 }; g.n++; g.d += servedDays(x); m.set(k, g); });
       return [...m.entries()].sort((a, b) => b[1].d - a[1].d);
     };
     const cols = [[L.byRank, group(x => x.rank)], [L.byType, group(x => x.vesselType)], [L.byCompany, group(x => x.owner)]].filter(c => c[1].length);
@@ -557,7 +563,7 @@
     const L = CVL[lang];
     const p = inc('personal')[0], c = inc('contact')[0];
     const contracts = inc('contract');
-    const durDays = contracts.reduce((t, x) => t + contractDays(x), 0);
+    const durDays = contracts.reduce((t, x) => t + servedDays(x), 0);
     const sec = (t, body) => body ? `<section><h3>${esc(t)}</h3>${body}</section>` : '';
     const docsRows = [];
     inc('passport').forEach(x => docsRows.push([L.passport + (x.passportType ? ' (' + x.passportType + ')' : ''), cvMask(x.passport, x.maskStatus, L), fmt(x.startDate), fmt(x.endDate)]));

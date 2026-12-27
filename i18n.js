@@ -70,7 +70,7 @@
     'Sertifika, yeterlik, cüzdan, pasaport, vize, sağlık ve aşı': 'Certificates, competencies, seaman’s book, passport, visa, medical and vaccines',
     'Sözleşmeler': 'Contracts', 'Deniz hizmeti, referanslar ve notlar': 'Sea service, references and notes',
     'Göster': 'Show', 'Kısmen göster': 'Show partly', 'Gizle': 'Hide', "CV'ye dahil et": 'Include in CV', 'Hatırlatma (gün önce)': 'Reminder (days before)',
-    "CV'de numara": 'Number in CV', "CV'de vize no": 'Visa no. in CV', "CV'de pasaport no": 'Passport no. in CV',
+    "CV'de numarayı göster": 'Show number in CV', "CV'de vize numarasını göster": 'Show visa number in CV', "CV'de pasaport numarasını göster": 'Show passport number in CV',
     'Kişisel bilgiler': 'Personal details', 'Ad': 'First name', 'Soyad': 'Last name', 'Cinsiyet': 'Sex', 'Doğum tarihi': 'Date of birth', 'Uyruk': 'Nationality',
     'Doğum ülkesi': 'Country of birth', 'Doğum yeri': 'Place of birth', 'Ana dil': 'Native language',
     'İletişim': 'Contact', 'Yaşadığın ülke': 'Country of residence', 'Şehir': 'City', 'Adres': 'Address', 'Posta kodu': 'Postal code',

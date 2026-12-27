@@ -1,14 +1,14 @@
 // Bölüm tanımları: Android uygulamasındaki Room tablolarının (MaritimeEntities.kt) web karşılığı.
 // Alan tipleri: text, date, select, number, textarea, check, email, tel, url
 (function () {
+  // CV'de belge numarası: açık = göster (1), kapalı = gizle (3). Eski "kısmen göster" (2) kayıtları gizli sayılır.
   const MASK = [
     { v: 1, t: 'Göster' },
-    { v: 2, t: 'Kısmen göster' },
     { v: 3, t: 'Gizle' }
   ];
   const cv = { k: 'isIncludedInCv', label: "CV'ye dahil et", type: 'check', def: true };
   const remind = { k: 'remindDays', label: 'Hatırlatma (gün önce)', type: 'number', defFromSettings: true };
-  const mask = (k, label) => ({ k: k || 'maskStatus', label: label || "CV'de numara", type: 'select', opts: MASK, def: 3 });
+  const mask = (k, label) => ({ k: k || 'maskStatus', label: label || "CV'de numarayı göster", type: 'check', mask: true, def: 3 });
 
   window.GROUPS = {
     genel: { title: 'Genel', icon: 'user', desc: 'Kişisel bilgiler, iletişim, eğitim ve diller', sections: ['personal', 'contact', 'education', 'language'] },
@@ -136,7 +136,7 @@
         { k: 'validUntil', label: 'Geçerlilik bitişi', type: 'date' },
         { k: 'durationOfStay', label: 'Kalış süresi', type: 'text' },
         { k: 'numberOfEntries', label: 'Giriş sayısı', type: 'select', opts: 'numberEntries' },
-        mask('maskStatus', "CV'de vize no"), mask('passportMaskStatus', "CV'de pasaport no"), cv, remind
+        mask('maskStatus', "CV'de vize numarasını göster"), mask('passportMaskStatus', "CV'de pasaport numarasını göster"), cv, remind
       ]
     },
     health: {
