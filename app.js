@@ -152,12 +152,12 @@
     if (path === 'giris' && auth().user) return go('');
     for (const [re, fn] of routes) {
       const m = path.match(re);
-      if (m) { window.scrollTo(0, 0); fn(...m.slice(1)); return; }
+      if (m) { window.scrollTo(0, 0); document.body.classList.remove('sheet-open', 'sheet-up'); fn(...m.slice(1)); return; }
     }
     go('');
   }
   window.addEventListener('hashchange', render);
-  $back.addEventListener('click', () => history.length > 1 ? history.back() : go(''));
+  $back.addEventListener('click', () => document.getElementById('sheet') ? closeSheet() : (history.length > 1 ? history.back() : go('')));
   const TABS = [
     { href: '', icon: 'home', label: 'Ana sayfa', match: p => p === '' },
     { href: 'g/belgeler', icon: 'doc', label: 'Belgeler', match: p => /^g\/belgeler|^s\/(certificate|sufficiency|seamansBook|passport|visa|health|vaccine)$/.test(p) },
@@ -171,9 +171,9 @@
     document.title = (path === '' ? '' : title + ' · ') + 'Maritime Career';
     document.body.classList.toggle('is-home', path === '');
     document.body.classList.toggle('is-auth', path === 'giris');
-    const isForm = /^s\/\w+\/[\w-]+$/.test(path);
-    $tabbar.hidden = isForm || path === 'giris';
-    $tabbar.innerHTML = TABS.map(t => { const on = t.match(path); return `<a href="#/${t.href}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''} >${icon(t.icon)}<span>${t.label}</span></a>`; }).join('');
+    const tabPath = path.replace(/^(s\/\w+)\/[\w-]+$/, '$1'); // ekleme/düzenleme sayfası, bağlı olduğu listenin sekmesini gösterir
+    $tabbar.hidden = path === 'giris';
+    $tabbar.innerHTML = TABS.map(t => { const on = t.match(tabPath); return `<a href="#/${t.href}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''} >${icon(t.icon)}<span>${t.label}</span></a>`; }).join('');
   }
 
   // ---------- Ekranlar ----------
@@ -298,7 +298,7 @@
     const req = f.req ? ' required' : '';
     const label = `<label for="${id}">${esc(f.label)}${f.req ? ' *' : ''}</label>`;
     const hint = f.hint ? `<small class="hint">${esc(f.hint)}</small>` : '';
-    if (f.type === 'check') return `<div class="field check"><input type="checkbox" id="${id}" name="${f.k}" ${val ? 'checked' : ''}><label for="${id}">${esc(f.label)}</label></div>`;
+    if (f.type === 'check') return `<label class="field toggle" for="${id}"><span>${esc(f.label)}</span><input type="checkbox" role="switch" id="${id}" name="${f.k}" ${val ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
     if (f.type === 'textarea') return `<div class="field">${label}<textarea id="${id}" name="${f.k}" rows="5"${req}>${esc(val)}</textarea>${hint}</div>`;
     if (f.type === 'select' || f.type === 'vessel') {
       let opts = f.type === 'vessel' ? vesselNames() : optsOf(f);
@@ -322,6 +322,9 @@
     const isNew = id === 'new';
     const rec = isNew ? null : db.sections[sk].find(r => r.id === id);
     if (!isNew && !rec) return go('s/' + sk);
+    // Arkada bağlı olduğu sayfa durur; form alttaki menünün arkasından üst çubuğun alt çizgisine kadar kayarak açılır.
+    const gk = Object.keys(GROUPS).find(g => GROUPS[g].sections.includes(sk));
+    if (sec.single && gk) groupPage(gk); else sectionPage(sk);
     setHeader((isNew ? 'Yeni: ' : '') + sec.title, true);
     const u = auth().user;
     const nameParts = u && u.name ? u.name.trim().split(/\s+/) : [];
@@ -336,7 +339,7 @@
       return f.def !== undefined ? f.def : '';
     };
     const st = rec ? expiryState(sec, rec) : null;
-    $app.innerHTML = `
+    $app.insertAdjacentHTML('beforeend', `<div class="sheet-bg"></div><section class="sheet" id="sheet" role="dialog" aria-label="${esc(sec.title)}"><div class="sheet-in">
       ${st ? `<p class="pill big ${st.cls}">${esc(st.text)}</p>` : ''}
       ${sk === 'contract' && rec ? `<p class="muted">Hizmet süresi: <b>${durationText(contractDays(rec))}</b></p>` : ''}
       <form id="frm" class="form" novalidate>
@@ -345,7 +348,8 @@
           <button class="btn" type="submit">Kaydet</button>
           ${rec ? '<button class="btn danger ghost" type="button" id="del">Sil</button>' : ''}
         </div>
-      </form>`;
+      </form></div></section>`);
+    openSheet();
     const frm = document.getElementById('frm');
     frm.onsubmit = e => {
       e.preventDefault();
@@ -364,14 +368,29 @@
       out.updatedAt = Date.now();
       if (rec) db.sections[sk][db.sections[sk].indexOf(rec)] = out; else db.sections[sk].push(out);
       save(); toast('Kaydedildi');
-      history.back();
+      closeSheet();
     };
     const del = document.getElementById('del');
     if (del) del.onclick = () => {
       if (!confirm('Bu kaydı silmek istediğine emin misin?')) return;
       db.sections[sk] = db.sections[sk].filter(r => r !== rec);
-      save(); toast('Silindi'); history.back();
+      save(); toast('Silindi'); closeSheet();
     };
+  }
+  function openSheet() {
+    const sheet = document.getElementById('sheet'); if (!sheet) return;
+    const top = document.querySelector('.topbar');
+    const r = top ? top.getBoundingClientRect() : null;
+    sheet.style.top = (r && r.height ? r.bottom : 0) + 'px';
+    sheet.style.bottom = ($tabbar.hidden ? 0 : $tabbar.offsetHeight) + 'px';
+    document.body.classList.add('sheet-open');
+    requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('sheet-up')));
+  }
+  function closeSheet() {
+    const sheet = document.getElementById('sheet');
+    if (!sheet || !document.body.classList.contains('sheet-up')) return history.length > 1 ? history.back() : go('');
+    document.body.classList.remove('sheet-up');
+    setTimeout(() => history.length > 1 ? history.back() : go(''), 260);
   }
 
   // ---------- Analiz ----------
