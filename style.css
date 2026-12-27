@@ -159,8 +159,15 @@ body.sheet-up .sheet-bg { opacity: 1; }
 .pick-contact svg { width: 18px; height: 18px; }
 .cv-actions { display: flex; flex-direction: column; gap: 10px; margin: 16px 0 8px; }
 .cv-actions .btn { width: 100%; }
-.cv.cv-pdf { width: 794px; max-width: none; overflow: visible; box-shadow: none; border-radius: 0; padding: 0; }
-.cv.cv-pdf table { font-size: 12px; }
+/* PDF: CV, A4'ün yazı alanına (190 mm) sığar; geniş tablolarda yazı alt satıra geçer */
+.cv.cv-pdf { width: auto; max-width: 100%; overflow: visible; box-shadow: none; border-radius: 0; padding: 0; font-size: 11px; }
+.cv.cv-pdf h1 { font-size: 22px; }
+.cv.cv-pdf .cv-contact { overflow-wrap: anywhere; }
+.cv.cv-pdf table { width: 100%; font-size: 9.5px; }
+.cv.cv-pdf th { font-size: 9px; }
+.cv.cv-pdf th, .cv.cv-pdf td { padding: 3px 4px; overflow-wrap: anywhere; }
+.cv.cv-pdf dd { overflow-wrap: anywhere; }
+.cv.cv-pdf section { break-inside: auto; }
 .cv { background: #fff; border-radius: 8px; padding: 28px; font-size: 13px; color: #111; box-shadow: 0 2px 10px rgba(11,31,58,.06); }
 .cv header { border-bottom: 2px solid var(--navy); padding-bottom: 10px; margin-bottom: 10px; }
 .cv h1 { margin: 0; font-size: 26px; color: var(--navy); }
@@ -171,6 +178,9 @@ body.sheet-up .sheet-bg { opacity: 1; }
 .cv table { width: 100%; border-collapse: collapse; }
 .cv th, .cv td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #eee; vertical-align: top; }
 .cv th { font-size: 11px; color: #555; font-weight: 600; }
+.cv td.nw { white-space: nowrap; }
+.cv td small { display: block; margin-top: 1px; color: #555; font-size: .9em; }
+.cv td b { font-weight: 600; }
 .cv dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 0; }
 .cv dt { color: #555; }
 .cv dd { margin: 0; }
