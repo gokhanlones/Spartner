@@ -1,6 +1,6 @@
 // Basit servis çalışanı: önce ağdan dener, ağ yoksa son kaydedilen kopyayı gösterir.
 // Böylece yeni sürüm her zaman önce gelir, internet yokken uygulama yine açılır.
-const CACHE = 'mc-v43';
+const CACHE = 'mc-v44';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
