@@ -155,6 +155,8 @@ body.sheet-up .sheet-bg { opacity: 1; }
 .choice-row:first-child { border-top: 0; }
 .choice-row.on { font-weight: 600; color: var(--navy); }
 .choice-row svg { width: 20px; height: 20px; color: var(--gold-ink); stroke-width: 2.4; }
+.pick-contact { width: 100%; margin-bottom: 16px; }
+.pick-contact svg { width: 18px; height: 18px; }
 .cv-actions { display: flex; flex-direction: column; gap: 10px; margin: 16px 0 8px; }
 .cv-actions .btn { width: 100%; }
 .cv.cv-pdf { width: 794px; max-width: none; overflow: visible; box-shadow: none; border-radius: 0; padding: 0; }
