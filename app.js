@@ -466,12 +466,12 @@
     const rows = [];
     let cur = m.from;
     m.calls.forEach(c => {
-      if (c.s - cur > 3600000) rows.push(`<div class="move sea"><b>${t('Seyir')}</b><small>${dt(cur)} – ${dt(c.s)} · ${hoursText(c.s - cur)}</small></div>`);
+      if (c.s - cur > 3600000) rows.push(`<div class="move move-sea"><b>${t('Seyir')}</b><small>${dt(cur)} – ${dt(c.s)} · ${hoursText(c.s - cur)}</small></div>`);
       const name = c.port ? esc(c.port) + (isAnchor(c) ? ` <small>${t('demir')}</small>` : '') : t('Demir yeri');
       rows.push(`<div class="move"><b>${name}</b><small>${dt(c.a)} – ${c.d === null ? (isAnchor(c) ? t('demirde') : t('limanda')) : dt(c.d)} · ${hoursText(c.e - c.s)}</small></div>`);
       cur = Math.max(cur, c.e);
     });
-    if (m.to - cur > 3600000) rows.push(`<div class="move sea"><b>${t('Seyir')}</b><small>${dt(cur)} – ${t('devam ediyor')} · ${hoursText(m.to - cur)}</small></div>`);
+    if (m.to - cur > 3600000) rows.push(`<div class="move move-sea"><b>${t('Seyir')}</b><small>${dt(cur)} – ${t('devam ediyor')} · ${hoursText(m.to - cur)}</small></div>`);
     return `<section class="moves">
       <h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>
       <h3>${t('Analiz')}</h3><div class="moves-sum">${tiles}</div>
