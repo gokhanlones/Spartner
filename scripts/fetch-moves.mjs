@@ -91,6 +91,18 @@ pts.forEach(p => {
 });
 flush();
 for (let i = anchors.length - 1; i > 0; i--) if (anchors[i].a - anchors[i - 1].d <= 6 * H) { anchors[i - 1].d = anchors[i].d; anchors.splice(i, 1); }
+// Durduktan sonra kayıt kesilip gemi hareket hâlinde yeniden görünürse: kalkış, yeniden görüldüğü yere olan mesafe ve hızdan tahmin edilir
+const nm = (a, b) => { const R = 3440.065, r = x => x * Math.PI / 180, dl = r(b.lat - a.lat), dn = r(b.lng - a.lng); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+anchors.forEach(a => {
+  const after = pts.filter(p => p.t > a.d);
+  const i = after.findIndex(p => p.sp >= 3);
+  if (i < 0) return;
+  const slow = after.slice(0, i), mv = after[i], lastSlow = slow.length ? slow[slow.length - 1] : pts.filter(p => p.t <= a.d).pop();
+  if (!lastSlow || mv.t - lastSlow.t <= 6 * H || calls.some(c => c.a > a.d && c.a < mv.t)) return;
+  let dep = mv.t;
+  if (typeof lastSlow.lat === 'number' && typeof mv.lat === 'number' && mv.sp > 0) dep = mv.t - nm(lastSlow, mv) / mv.sp * H;
+  a.d = Math.round(Math.max(lastSlow.t, dep));
+});
 // Demir yerinin ortalama konumu (konum kaydı varsa)
 anchors.forEach(a => { const q = pts.filter(p => p.t >= a.a && p.t <= a.d && typeof p.lat === 'number'); if (q.length) { a.lat = +(q.reduce((x, p) => x + p.lat, 0) / q.length).toFixed(3); a.lng = +(q.reduce((x, p) => x + p.lng, 0) / q.length).toFixed(3); } });
 // Kayıt olmayan aralıklar (6 saatten uzun, liman ve demir dışında): bilinmiyor olarak ayrı yazılır

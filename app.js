@@ -484,7 +484,7 @@
     const from = Math.max(cs.getTime(), Date.parse(data.from) || 0);
     const to = Math.min(ce ? ce.getTime() + day : now, Date.parse(data.to) || now, now);
     if (to <= from) return null;
-    const calls = (data.calls || []).map(c => ({ port: c.port, near: c.near, kind: c.kind, a: Date.parse(c.arr) || from, d: c.dep ? Date.parse(c.dep) : null }))
+    const calls = (data.calls || []).map(c => ({ port: c.port, near: c.near, kind: c.kind, lng: typeof c.lng === 'number' ? c.lng : null, a: Date.parse(c.arr) || from, d: c.dep ? Date.parse(c.dep) : null }))
       .filter(c => c.a < to && (c.d === null || c.d > from))
       .map(c => Object.assign(c, { s: Math.max(c.a, from), e: Math.min(c.d === null ? to : c.d, to) }))
       .sort((x, y) => x.a - y.a)
@@ -497,7 +497,14 @@
   }
   function movesHtml(rec, m) {
     const p2 = n => String(n).padStart(2, '0');
-    const dt = ms => { const d = new Date(ms); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+    // Saat, yerin denizcilik saat dilimine göre (boylam / 15); konum yoksa telefonun saati
+    const dt = (ms, lng) => {
+      const off = lng == null ? null : Math.round(lng / 15);
+      const d = new Date(off == null ? ms : ms + off * 3600000);
+      const g = off == null ? ['getDate', 'getMonth', 'getFullYear', 'getHours', 'getMinutes'] : ['getUTCDate', 'getUTCMonth', 'getUTCFullYear', 'getUTCHours', 'getUTCMinutes'];
+      const txt = p2(d[g[0]]()) + '.' + p2(d[g[1]]() + 1) + '.' + d[g[2]]() + ' ' + p2(d[g[3]]()) + ':' + p2(d[g[4]]());
+      return off == null ? txt : `${txt} <span class="tz">UTC${off < 0 ? '−' : '+'}${Math.abs(off)}</span>`;
+    };
     const tiles = [[t('Limanda'), m.port], [t('Demirde'), m.anch], [t('Denizde'), m.sea]]
       .map(([l, v]) => `<span><small>${l}</small><b>${hoursText(v)}</b></span>`).join('');
     // Varış ve kalkış olayları, en yenisi üstte
@@ -507,8 +514,8 @@
       const name = esc(c.port || c.near || '');
       const place = name || t('Demir yeri');
       const tag = anc && name ? ` <small>${t('demir')}</small>` : '';
-      if (c.a >= m.from) ev.push({ t: c.a, html: `<div class="move"><small class="ev-k">${t('Varış')}</small><b>${place}${tag}</b><small>${dt(c.a)}</small></div>` });
-      if (c.d !== null && c.d <= m.to) ev.push({ t: c.d, html: `<div class="move"><small class="ev-k">${t('Kalkış')}</small><b>${place}${tag}</b><small>${dt(c.d)}</small></div>` });
+      if (c.a >= m.from) ev.push({ t: c.a, html: `<div class="move"><small class="ev-k">${t('Varış')}</small><b>${place}${tag}</b><small>${dt(c.a, c.lng)}</small></div>` });
+      if (c.d !== null && c.d <= m.to) ev.push({ t: c.d, html: `<div class="move"><small class="ev-k">${t('Kalkış')}</small><b>${place}${tag}</b><small>${dt(c.d, c.lng)}</small></div>` });
     });
     // Aynı olay iki kez gelirse bir kez göster
     const seen = new Set();
