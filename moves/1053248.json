@@ -3,8 +3,10 @@
   "mmsi": "249961000",
   "vessel": "ELIF BAYRAK",
   "source": "MyShipTracking",
-  "from": "2026-12-07T17:38:40Z",
-  "to": "2026-12-27T17:38:40Z",
+  "from": "2026-12-07T17:43:48Z",
+  "to": "2026-12-27T17:43:48Z",
+  "points": 570,
+  "complete": true,
   "calls": [
     {
       "port": "DEGRAD DES CANNES",
@@ -14,13 +16,13 @@
     },
     {
       "port": "",
-      "arr": "2026-12-18T18:59:21Z",
+      "arr": "2026-12-18T18:49:20Z",
       "dep": "2026-12-19T22:22:00Z",
       "kind": "anchor"
     },
     {
       "port": "",
-      "arr": "2026-12-21T13:52:12Z",
+      "arr": "2026-12-21T13:13:12Z",
       "dep": "2026-12-22T22:16:40Z",
       "kind": "anchor"
     },
