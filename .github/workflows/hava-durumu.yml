@@ -1,0 +1,45 @@
+name: Hava durumunu doldur
+
+# Gemi hareketleri çekildikten sonra ya da elle çalışır. MyShipTracking kredisi harcamaz.
+on:
+  workflow_run:
+    workflows: ["Gemi hareketlerini çek"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      imo:
+        description: "IMO numarası"
+        required: true
+        default: "1053248"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gemi-hareketleri
+  cancel-in-progress: false
+
+jobs:
+  hava:
+    runs-on: ubuntu-latest
+    env:
+      IMO: ${{ inputs.imo || '1053248' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Open-Meteo'dan saatlik hava durumu
+        run: node scripts/weather.mjs "moves/$IMO.json" "moves/$IMO.raw.json" "moves/$IMO.weather.json"
+      - name: Ana dala işle
+        run: |
+          git add -N "moves/$IMO.weather.json" 2>/dev/null || true
+          if git diff --quiet -- "moves/$IMO.weather.json"; then echo "Değişiklik yok."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "moves/$IMO.weather.json"
+          git commit -m "Hava durumu güncellendi: IMO $IMO"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push origin HEAD:main && exit 0; sleep 5; done
+          exit 1
