@@ -509,12 +509,13 @@
 
   // ---------- CV ----------
   const CVL = {
-    en: { personal: 'Personal Details', contact: 'Contact', sea: 'Sea Service', certs: 'Certificates', suff: 'Certificates of Competency', docs: 'Travel Documents', health: 'Medical', edu: 'Education', lang: 'Languages', ref: 'References', insp: 'Inspections Attended', dob: 'Date of birth', nat: 'Nationality', pob: 'Place of birth', native: 'Native language', vessel: 'Vessel', type: 'Type', flag: 'Flag', rank: 'Rank', from: 'From', to: 'To', dur: 'Duration', company: 'Company', issued: 'Issued', expiry: 'Expiry', unlimited: 'Unlimited', present: 'Present', total: 'Total sea service', no: 'No', passport: 'Passport', book: "Seaman's Book", visa: 'Visa', med: 'Medical certificate', vac: 'Vaccination', phone: 'Phone', email: 'E-mail', web: 'Web', addr: 'Address', r: 'Reading', w: 'Writing', l: 'Listening', s: 'Speaking', hidden: 'Available on request' },
-    tr: { personal: 'Kişisel Bilgiler', contact: 'İletişim', sea: 'Deniz Hizmeti', certs: 'Sertifikalar', suff: 'Yeterlikler', docs: 'Seyahat Belgeleri', health: 'Sağlık', edu: 'Eğitim', lang: 'Diller', ref: 'Referanslar', insp: 'Katıldığı Denetimler', dob: 'Doğum tarihi', nat: 'Uyruk', pob: 'Doğum yeri', native: 'Ana dil', vessel: 'Gemi', type: 'Tip', flag: 'Bayrak', rank: 'Rütbe', from: 'Katılış', to: 'Ayrılış', dur: 'Süre', company: 'Şirket', issued: 'Veriliş', expiry: 'Bitiş', unlimited: 'Süresiz', present: 'Devam ediyor', total: 'Toplam deniz hizmeti', no: 'No', passport: 'Pasaport', book: 'Gemiadamı cüzdanı', visa: 'Vize', med: 'Sağlık raporu', vac: 'Aşı', phone: 'Telefon', email: 'E-posta', web: 'Web', addr: 'Adres', r: 'Okuma', w: 'Yazma', l: 'Dinleme', s: 'Konuşma', hidden: 'İstenirse paylaşılır' }
+    en: { personal: 'Personal Details', contact: 'Contact', sea: 'Sea Service', certs: 'Certificates', suff: 'Certificates of Competency', docs: 'Travel Documents', health: 'Medical', edu: 'Education', lang: 'Languages', ref: 'References', insp: 'Inspections Attended', dob: 'Date of birth', nat: 'Nationality', pob: 'Place of birth', native: 'Native language', vessel: 'Vessel', type: 'Type', flag: 'Flag', rank: 'Rank', from: 'From', to: 'To', dur: 'Duration', company: 'Company', issued: 'Issued', expiry: 'Expiry', unlimited: 'Unlimited', present: 'Present', period: 'Period', total: 'Total sea service', no: 'No', passport: 'Passport', book: "Seaman's Book", visa: 'Visa', med: 'Medical certificate', vac: 'Vaccination', phone: 'Phone', email: 'E-mail', web: 'Web', addr: 'Address', r: 'Reading', w: 'Writing', l: 'Listening', s: 'Speaking', hidden: 'Available on request' },
+    tr: { personal: 'Kişisel Bilgiler', contact: 'İletişim', sea: 'Deniz Hizmeti', certs: 'Sertifikalar', suff: 'Yeterlikler', docs: 'Seyahat Belgeleri', health: 'Sağlık', edu: 'Eğitim', lang: 'Diller', ref: 'Referanslar', insp: 'Katıldığı Denetimler', dob: 'Doğum tarihi', nat: 'Uyruk', pob: 'Doğum yeri', native: 'Ana dil', vessel: 'Gemi', type: 'Tip', flag: 'Bayrak', rank: 'Rütbe', from: 'Katılış', to: 'Ayrılış', dur: 'Süre', company: 'Şirket', issued: 'Veriliş', expiry: 'Bitiş', unlimited: 'Süresiz', present: 'Devam ediyor', period: 'Dönem', total: 'Toplam deniz hizmeti', no: 'No', passport: 'Pasaport', book: 'Gemiadamı cüzdanı', visa: 'Vize', med: 'Sağlık raporu', vac: 'Aşı', phone: 'Telefon', email: 'E-posta', web: 'Web', addr: 'Adres', r: 'Okuma', w: 'Yazma', l: 'Dinleme', s: 'Konuşma', hidden: 'İstenirse paylaşılır' }
   };
   function cvMask(v, st, L) { if (!v) return ''; if (Number(st) === 3) return L.hidden; return maskText(v, Number(st) || 3); }
   function inc(sk) { return sorted(sk).filter(r => r.isIncludedInCv !== false); }
-  function cvTable(head, rows) { return rows.length ? `<table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''; }
+  const vesselMeta = x => [x.vesselType, x.flag, x.imoNumber ? 'IMO ' + x.imoNumber : '', x.dwt ? x.dwt + ' DWT' : '', x.kw ? x.kw + ' kW' : ''].filter(Boolean).join(' · ');
+  function cvTable(head, rows) { return rows.length ? `<table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => c && typeof c === 'object' ? `<td${c.cls ? ` class="${c.cls}"` : ''}>${c.html}</td>` : `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''; }
   function cvPage() {
     setHeader('CV', true);
     const lang = localStorage.getItem('mc.cvLang') || 'en';
@@ -533,14 +534,18 @@
     const exp = (x, k) => x.isNonExpiring ? L.unlimited : fmt(x[k]);
     $app.innerHTML = `
       <button type="button" class="lang-btn no-print" id="cvlang" aria-haspopup="dialog"><span>${t('CV dili')}</span><b>${CV_LANGS[lang]}</b>${icon('back')}</button>
-      <article class="cv" id="cv">
+      <article class="cv" id="cv" lang="${lang}">
         <header>
           <h1>${esc(p ? p.name + ' ' + p.surname : t('Ad Soyad'))}</h1>
           <p>${esc(contracts[0] ? contracts[0].rank : '')}</p>
           <p class="cv-contact">${[c && c.phoneNumber ? (c.country ? c.country.split(' ').pop() + ' ' : '') + c.phoneNumber : '', c && c.email, c && c.website, c && [c.cityRes, c.countryRes].filter(Boolean).join(', ')].filter(Boolean).map(esc).join(' · ')}</p>
         </header>
         ${p ? sec(L.personal, `<dl>${[[L.dob, fmt(p.dateBirth)], [L.nat, p.nationality], [L.pob, [p.placeOfBirth, p.countryOfBirth].filter(Boolean).join(', ')], [L.native, p.nativeLanguage]].filter(x => x[1]).map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`) : ''}
-        ${sec(L.sea, contracts.length ? `<p><b>${L.total}:</b> ${durationText(durDays, lang)}</p>` + cvTable([L.vessel, L.type, L.flag, 'DWT', 'kW', L.rank, L.company, L.from, L.to, L.dur], contracts.map(x => [x.vesselName + (x.imoNumber ? ' (IMO ' + x.imoNumber + ')' : ''), x.vesselType, x.flag, x.dwt, x.kw, x.rank, x.owner, fmt(x.startDate), x.endDate ? fmt(x.endDate) : L.present, durationText(contractDays(x), lang)])) : '')}
+        ${sec(L.sea, contracts.length ? `<p><b>${L.total}:</b> ${durationText(durDays, lang)}</p>` + cvTable([L.vessel, L.rank, L.company, L.period, L.dur], contracts.map(x => [
+          { html: `<b>${esc(x.vesselName)}</b>${vesselMeta(x) ? `<small>${esc(vesselMeta(x))}</small>` : ''}` },
+          x.rank, x.owner,
+          { html: `${esc(fmt(x.startDate))}<br>${esc(x.endDate ? fmt(x.endDate) : L.present)}`, cls: 'nw' },
+          { html: esc(durationText(contractDays(x), lang)), cls: 'nw' }])) : '')}
         ${sec(L.suff, cvTable(['', L.issued, L.expiry], inc('sufficiency').map(x => [x.sufficiencyName, fmt(x.startDate), exp(x, 'endDate')])))}
         ${sec(L.certs, cvTable(['', L.issued, L.expiry], inc('certificate').map(x => [x.certificate, fmt(x.startDate), exp(x, 'endDate')])))}
         ${sec(L.docs, cvTable(['', L.no, L.issued, L.expiry], docsRows))}
@@ -548,7 +553,10 @@
         ${sec(L.edu, cvTable(['', '', L.from, L.to], inc('education').map(x => [x.school, [x.department, x.degree].filter(Boolean).join(', '), fmt(x.startDate), fmt(x.endDate)])))}
         ${sec(L.lang, cvTable(['', L.r, L.w, L.l, L.s], inc('language').map(x => [x.language, x.reading, x.writing, x.listening, x.speaking])))}
         ${sec(L.insp, cvTable([L.vessel, '', ''], inc('inspection').map(x => [x.vesselName, x.inspection, fmt(x.inspectionDate)])))}
-        ${sec(L.ref, cvTable(['', L.company, L.rank, L.phone, L.email], inc('reference').map(x => [[x.name, x.surname].join(' '), x.company, x.rank, [x.countryCode ? x.countryCode.split(' ').pop() : '', x.phone].join(' ').trim(), x.email])))}
+        ${sec(L.ref, cvTable(['', L.company, L.contact], inc('reference').map(x => [
+          [x.name, x.surname].filter(Boolean).join(' '),
+          { html: `${esc(x.company || '')}${x.rank ? `<small>${esc(x.rank)}</small>` : ''}` },
+          { html: [[x.countryCode ? x.countryCode.split(' ').pop() : '', x.phone].join(' ').trim(), x.email].filter(Boolean).map(esc).join('<br>') }])))}
       </article>
       <div class="cv-actions no-print">
         <button type="button" class="btn" id="cvshare">${t('PDF olarak paylaş')}</button>
@@ -586,11 +594,12 @@
     toast(t('PDF hazırlanıyor…'));
     try {
       const h2p = await loadPdfLib();
+      var scrollBack = window.scrollY; window.scrollTo(0, 0); // kaydırılmış sayfada çıktı kaymasın
       el.classList.add('cv-pdf');
       const worker = h2p().set({
         margin: [10, 10, 12, 10], filename: fileName,
         image: { type: 'jpeg', quality: 0.95 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 900 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 718, scrollX: 0, scrollY: 0, ignoreElements: n => n.classList && (n.classList.contains('topbar') || n.classList.contains('tabbar') || n.id === 'toast') },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
         pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'h3', 'dl'] }
       }).from(el);
@@ -611,6 +620,7 @@
       window.print();
     } finally {
       el.classList.remove('cv-pdf'); pdfBusy = false;
+      if (scrollBack) window.scrollTo(0, scrollBack);
     }
   }
 
