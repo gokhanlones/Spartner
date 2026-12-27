@@ -177,7 +177,17 @@
   }
 
   // ---------- Ekranlar ----------
-  function greeting() { const h = new Date().getHours(); return h < 6 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar'; }
+  // Ana sayfada adın altında gösterilen en son yeterlik (veriliş tarihi en yeni olan; tarih yoksa en son eklenen).
+  function latestSufficiency() {
+    const list = (db.sections.sufficiency || []).filter(r => r.sufficiencyName);
+    if (!list.length) return '';
+    let best = null, bestI = -1;
+    list.forEach((r, i) => {
+      const d = r.startDate || '';
+      if (!best || d > (best.startDate || '') || (d === (best.startDate || '') && i > bestI)) { best = r; bestI = i; }
+    });
+    return best.sufficiencyName;
+  }
   function durationParts(days) {
     const t = durationText(days).split(' ');
     if (t.length <= 2) return [t.join(' '), ''];
@@ -199,12 +209,13 @@
     const docWarn = a.filter(x => GROUPS.belgeler.sections.includes(x.key)).length;
     const genelCount = GROUPS.genel.sections.reduce((t, k) => t + db.sections[k].length, 0);
     const last = contracts[0];
+    const suff = latestSufficiency();
     $app.innerHTML = `
       <section class="hero">
         <div class="hero-top">
           <a href="#/g/genel" class="who" aria-label="Profil">
             ${u && u.photo ? `<img class="mark photo" src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="mark">${initials ? esc(initials) : icon('anchor')}</span>`}
-            <span class="who-t"><small>${greeting()}</small><b>${displayName ? esc(displayName) : 'Maritime Career'}</b></span>
+            <span class="who-t"><b>${displayName ? esc(displayName) : 'Maritime Career'}</b>${suff ? `<small>${esc(suff)}</small>` : ''}</span>
           </a>
           <a href="#/bildirimler" class="icon-btn dark" aria-label="${a.length ? 'Hatırlatmalar, ' + a.length + ' uyarı' : 'Hatırlatmalar'}">${icon('bell')}${a.length ? `<span class="count">${a.length}</span>` : ''}</a>
         </div>

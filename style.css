@@ -31,7 +31,7 @@ body.is-home .container { padding-top: 0; }
 .mark { width: 40px; height: 40px; border-radius: 12px; background: var(--gold); color: var(--navy); font-weight: 700; display: grid; place-items: center; flex: none; }
 .mark.photo { object-fit: cover; border-radius: 20px; background: var(--navy-2); }
 .who-t { display: flex; flex-direction: column; min-width: 0; }
-.who-t small { font-size: 12px; color: var(--soft); }
+.who-t small { margin-top: 2px; font-size: 12px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .who-t b { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sea { margin: 28px 0 0; font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .sea span { color: var(--soft); font-weight: 600; }
