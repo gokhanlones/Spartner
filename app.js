@@ -120,6 +120,7 @@
     [/^s\/(\w+)$/, sectionPage],
     [/^s\/(\w+)\/(new|[\w-]+)$/, formPage],
     [/^analiz$/, analysisPage],
+    [/^hareketler$/, movesPage],
     [/^cv$/, cvPage],
     [/^onyazi$/, coverPage],
     [/^bildirimler$/, alertsPage],
@@ -170,7 +171,7 @@
     { href: '', icon: 'home', label: t('Ana sayfa'), match: p => p === '' },
     { href: 'g/belgeler', icon: 'doc', label: t('Belgeler'), match: p => /^g\/belgeler|^s\/(certificate|sufficiency|seamansBook|passport|visa|health|vaccine)$/.test(p) },
     { href: 'g/sozlesme', icon: 'ship', label: t('Hizmet'), match: p => /^g\/sozlesme|^s\/(contract|reference|note)$/.test(p) },
-    { href: 'cv', icon: 'cv', label: 'CV', match: p => p === 'cv' || p === 'onyazi' },
+    { href: 'hareketler', icon: 'anchor', label: t('Hareketler'), match: p => p === 'hareketler' },
     { href: 'ayarlar', icon: 'gear', label: t('Ayarlar'), match: p => p === 'ayarlar' }
   ];
   function setHeader(title, showBack) {
@@ -394,7 +395,6 @@
     $app.insertAdjacentHTML('beforeend', `<div class="sheet-bg"></div><section class="sheet" id="sheet" role="dialog" aria-label="${esc(sec.title)}"><div class="sheet-in">
       ${st ? `<p class="pill big ${st.cls}">${esc(st.text)}</p>` : ''}
       ${sk === 'contract' && rec ? `<p class="muted">${t('Hizmet süresi:')} <b>${durationText(contractDays(rec))}</b></p>` : ''}
-      ${sk === 'contract' && rec ? '<div id="moves"></div>' : ''}
       ${sk === 'reference' && canPickContact() ? `<button type="button" class="btn ghost pick-contact" id="pickc">${icon('user')}${t('Rehberden seç')}</button>` : ''}
       <form id="frm" class="form" novalidate>
         ${sec.fields.map(f => fieldHtml(f, val(f))).join('')}
@@ -404,7 +404,6 @@
         </div>
       </form></div></section>`);
     openSheet();
-    if (sk === 'contract' && rec) loadMoves(rec);
     const frm = document.getElementById('frm');
     const pickc = document.getElementById('pickc');
     if (pickc) pickc.onclick = () => pickContact(frm);
@@ -457,26 +456,44 @@
     let port = 0, anch = 0, unk = 0;
     calls.forEach(c => { if (isAnchor(c)) anch += c.e - c.s; else port += c.e - c.s; });
     (data.gaps || []).forEach(g => { const a = Math.max(Date.parse(g.from) || 0, from), b = Math.min(Date.parse(g.to) || 0, to); if (b > a) unk += b - a; });
-    return { calls, from, to, port, anch, unk, sea: Math.max(0, to - from - port - anch - unk) };
+    return { calls, from, to, port, anch, sea: Math.max(0, to - from - port - anch) };
   }
-  function movesHtml(m) {
+  function movesHtml(rec, m) {
     const dt = ms => { const d = new Date(ms); return fmt(d.toISOString().slice(0, 10)) + ' ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
-    const sum = [[t('Limanda'), m.port], [t('Demirde'), m.anch], [t('Denizde'), m.sea], [t('Kayıt yok'), m.unk]].filter(([, v]) => v > 0)
+    const tiles = [[t('Limanda'), m.port], [t('Demirde'), m.anch], [t('Denizde'), m.sea]]
       .map(([l, v]) => `<span><small>${l}</small><b>${hoursText(v)}</b></span>`).join('');
-    return `<h3>${t('Geminin hareketleri')}</h3><div class="moves-sum">${sum}</div>
-      <div class="moves-list">${m.calls.map(c => `<div class="move"><b>${c.port ? esc(c.port) + (isAnchor(c) ? ` <small>${t('demir')}</small>` : '') : t('Demir yeri')}</b>
-        <small>${dt(c.a)} – ${c.d === null ? t('limanda') : dt(c.d)} · ${hoursText(c.e - c.s)}</small></div>`).join('')}</div>`;
+    // Duraklar ve aralarındaki seyirler, sırayla
+    const rows = [];
+    let cur = m.from;
+    m.calls.forEach(c => {
+      if (c.s - cur > 3600000) rows.push(`<div class="move move-sea"><b>${t('Seyir')}</b><small>${dt(cur)} – ${dt(c.s)} · ${hoursText(c.s - cur)}</small></div>`);
+      const name = c.port ? esc(c.port) + (isAnchor(c) ? ` <small>${t('demir')}</small>` : '') : t('Demir yeri');
+      rows.push(`<div class="move"><b>${name}</b><small>${dt(c.a)} – ${c.d === null ? (isAnchor(c) ? t('demirde') : t('limanda')) : dt(c.d)} · ${hoursText(c.e - c.s)}</small></div>`);
+      cur = Math.max(cur, c.e);
+    });
+    if (m.to - cur > 3600000) rows.push(`<div class="move move-sea"><b>${t('Seyir')}</b><small>${dt(cur)} – ${t('devam ediyor')} · ${hoursText(m.to - cur)}</small></div>`);
+    return `<section class="moves">
+      <h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>
+      <h3>${t('Analiz')}</h3><div class="moves-sum">${tiles}</div>
+      <h3>${t('Detay')}</h3><div class="moves-list">${rows.reverse().join('')}</div></section>`;
   }
-  async function loadMoves(rec) {
-    const imo = String(rec.imoNumber || '').replace(/\D/g, '');
-    if (imo.length !== 7) return;
-    try {
-      const r = await fetch('moves/' + imo + '.json', { cache: 'no-cache' });
-      if (!r.ok) return;
-      const m = movesFor(rec, await r.json());
-      const box = document.getElementById('moves');
-      if (m && box) { box.className = 'moves'; box.innerHTML = movesHtml(m); }
-    } catch (e) { /* veri yoksa bölüm görünmez */ }
+  async function movesPage() {
+    setHeader(t('Hareketler'));
+    const cs = db.sections.contract.filter(c => String(c.imoNumber || '').replace(/\D/g, '').length === 7)
+      .sort((x, y) => String(y.startDate || '').localeCompare(String(x.startDate || '')));
+    $app.innerHTML = '<div id="mv"></div>';
+    const out = await Promise.all(cs.map(async c => {
+      try {
+        const r = await fetch('moves/' + String(c.imoNumber).replace(/\D/g, '') + '.json', { cache: 'no-cache' });
+        if (!r.ok) return '';
+        const m = movesFor(c, await r.json());
+        return m ? movesHtml(c, m) : '';
+      } catch (e) { return ''; }
+    }));
+    const box = document.getElementById('mv');
+    if (!box) return;
+    const html = out.join('');
+    box.innerHTML = html || `<p class="empty">${t('Henüz hareket verisi yok.')}</p>`;
   }
   // Telefon rehberinden kişi seçme (Android'de Chrome; desteklemeyen tarayıcıda düğme görünmez)
   const canPickContact = () => !!(navigator.contacts && navigator.contacts.select && window.ContactsManager);
