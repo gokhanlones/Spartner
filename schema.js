@@ -7,7 +7,7 @@
     { v: 3, t: 'Gizle' }
   ];
   const cv = { k: 'isIncludedInCv', label: "CV'ye dahil et", type: 'check', def: true };
-  const remind = { k: 'remindDays', label: 'Kaç gün önce hatırlatılsın', type: 'number', defFromSettings: true, hint: 'Bitiş tarihinden bu kadar gün önce uyarı gösterilir.' };
+  const remind = { k: 'remindDays', label: 'Hatırlatma (gün önce)', type: 'number', defFromSettings: true };
   const mask = (k, label) => ({ k: k || 'maskStatus', label: label || "CV'de numara", type: 'select', opts: MASK, def: 3 });
 
   window.GROUPS = {
@@ -174,7 +174,7 @@
         { k: 'rank', label: 'Rütbe', type: 'select', opts: 'ranks', req: true },
         { k: 'sufficiency', label: 'Kullanılan yeterlik', type: 'select', opts: 'sufficiencies', allowCustom: true },
         { k: 'startDate', label: 'Katılış tarihi', type: 'date', req: true },
-        { k: 'endDate', label: 'Ayrılış tarihi', type: 'date', hint: 'Hâlâ gemideysen boş bırakabilirsin.' },
+        { k: 'endDate', label: 'Ayrılış tarihi', type: 'date' },
         { k: 'dwt', label: 'DWT', type: 'text' },
         { k: 'kw', label: 'Makine gücü (kW)', type: 'text' },
         { k: 'mainEngine', label: 'Ana makine', type: 'text' },
@@ -183,7 +183,7 @@
         { k: 'netTonnage', label: 'Net tonaj', type: 'text' },
         { k: 'cargoOperation', label: 'Yük operasyonu / tahliye sistemi', type: 'select', opts: 'shipDischargeSystems', allowCustom: true },
         cv,
-        { k: 'remindDays', label: 'Sözleşme bitişinden kaç gün önce hatırlatılsın', type: 'number', defFromSettings: true }
+        { k: 'remindDays', label: 'Hatırlatma (gün önce)', type: 'number', defFromSettings: true }
       ]
     },
     reference: {
