@@ -454,16 +454,17 @@
       .map(c => Object.assign(c, { s: Math.max(c.a, from), e: Math.min(c.d === null ? to : c.d, to) }))
       .sort((x, y) => x.a - y.a);
     if (!calls.length) return null;
-    let port = 0, anch = 0;
+    let port = 0, anch = 0, unk = 0;
     calls.forEach(c => { if (isAnchor(c)) anch += c.e - c.s; else port += c.e - c.s; });
-    return { calls, from, to, port, anch, sea: Math.max(0, to - from - port - anch) };
+    (data.gaps || []).forEach(g => { const a = Math.max(Date.parse(g.from) || 0, from), b = Math.min(Date.parse(g.to) || 0, to); if (b > a) unk += b - a; });
+    return { calls, from, to, port, anch, unk, sea: Math.max(0, to - from - port - anch - unk) };
   }
   function movesHtml(m) {
     const dt = ms => { const d = new Date(ms); return fmt(d.toISOString().slice(0, 10)) + ' ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
-    const sum = [[t('Limanda'), m.port], [t('Demirde'), m.anch], [t('Denizde'), m.sea]].filter(([, v]) => v > 0)
+    const sum = [[t('Limanda'), m.port], [t('Demirde'), m.anch], [t('Denizde'), m.sea], [t('Kayıt yok'), m.unk]].filter(([, v]) => v > 0)
       .map(([l, v]) => `<span><small>${l}</small><b>${hoursText(v)}</b></span>`).join('');
     return `<h3>${t('Geminin hareketleri')}</h3><div class="moves-sum">${sum}</div>
-      <div class="moves-list">${m.calls.map(c => `<div class="move"><b>${esc(c.port || '')}${isAnchor(c) ? ` <small>${t('demir')}</small>` : ''}</b>
+      <div class="moves-list">${m.calls.map(c => `<div class="move"><b>${c.port ? esc(c.port) + (isAnchor(c) ? ` <small>${t('demir')}</small>` : '') : t('Demir yeri')}</b>
         <small>${dt(c.a)} – ${c.d === null ? t('limanda') : dt(c.d)} · ${hoursText(c.e - c.s)}</small></div>`).join('')}</div>`;
   }
   async function loadMoves(rec) {

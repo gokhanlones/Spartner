@@ -36,6 +36,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "hareket-verisi-$IMO"
-          git add "moves/$IMO.json"
+          git add "moves/$IMO.json" "moves/$IMO.track.json"
           git commit -m "Gemi hareketleri: IMO $IMO"
           git push -f origin "hareket-verisi-$IMO"
