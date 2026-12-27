@@ -28,6 +28,9 @@
   };
   const icon = (n, extra) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"${extra || ''}>${ICON_PATHS[n] || ''}</svg>`;
   document.getElementById('back-btn').innerHTML = icon('back');
+  document.getElementById('back-btn').setAttribute('aria-label', t('Geri'));
+  document.getElementById('bell').setAttribute('aria-label', t('Hatırlatmalar'));
+  document.getElementById('tabbar').setAttribute('aria-label', t('Ana menü'));
   document.getElementById('bell').insertAdjacentHTML('afterbegin', icon('bell'));
 
   // ---------- Veri katmanı ----------
@@ -65,7 +68,7 @@
   function durationText(days, lang) {
     if (days < 0) days = 0;
     const y = Math.floor(days / 365), m = Math.floor((days % 365) / 30), d = days % 365 % 30;
-    const en = lang === 'en';
+    const en = (lang || LANG) === 'en';
     const u = (n, tr, one, many) => n + ' ' + (en ? (n === 1 ? one : many) : tr);
     const parts = [];
     if (y) parts.push(u(y, 'yıl', 'year', 'years'));
@@ -78,16 +81,16 @@
   // Bitiş durumu: süresi geçti / yaklaşıyor / geçerli
   function expiryState(sec, rec) {
     if (!sec.expiry) return null;
-    if (sec.nonExpiring && rec[sec.nonExpiring]) return { cls: 'ok', text: 'Süresiz' };
+    if (sec.nonExpiring && rec[sec.nonExpiring]) return { cls: 'ok', text: t('Süresiz') };
     const end = parseDate(rec[sec.expiry]);
     if (!end) return null;
     const left = daysBetween(today(), end);
     // Biten sözleşme bir uyarı değil, tamamlanmış hizmettir
-    if (sec.futureOnly && left < 0) return { cls: 'ok', text: 'Tamamlandı', left };
+    if (sec.futureOnly && left < 0) return { cls: 'ok', text: t('Tamamlandı'), left };
     const remind = Number(rec.remindDays || db.settings.remindDays || 60);
-    if (left < 0) return { cls: 'bad', text: Math.abs(left) + ' gün önce bitti', left };
-    if (left <= remind) return { cls: 'warn', text: left === 0 ? 'Bugün bitiyor' : left + ' gün kaldı', left };
-    return { cls: 'ok', text: fmt(rec[sec.expiry]) + ' tarihine kadar', left };
+    if (left < 0) return { cls: 'bad', text: t('{n} gün önce bitti', { n: Math.abs(left) }), left };
+    if (left <= remind) return { cls: 'warn', text: left === 0 ? t('Bugün bitiyor') : t('{n} gün kaldı', { n: left }), left };
+    return { cls: 'ok', text: t('{d} tarihine kadar', { d: fmt(rec[sec.expiry]) }), left };
   }
   function alerts() {
     const out = [];
@@ -104,7 +107,7 @@
   function updateBadge() {
     const n = alerts().length;
     $badge.hidden = n === 0;
-    document.getElementById('bell').setAttribute('aria-label', n ? `Hatırlatmalar, ${n} uyarı` : 'Hatırlatmalar');
+    document.getElementById('bell').setAttribute('aria-label', n ? t('Hatırlatmalar, {n} uyarı', { n }) : t('Hatırlatmalar'));
   }
 
   // ---------- Yönlendirme ----------
@@ -160,11 +163,11 @@
   window.addEventListener('hashchange', render);
   $back.addEventListener('click', () => document.getElementById('sheet') ? closeSheet() : (history.length > 1 ? history.back() : go('')));
   const TABS = [
-    { href: '', icon: 'home', label: 'Ana sayfa', match: p => p === '' },
-    { href: 'g/belgeler', icon: 'doc', label: 'Belgeler', match: p => /^g\/belgeler|^s\/(certificate|sufficiency|seamansBook|passport|visa|health|vaccine)$/.test(p) },
-    { href: 'g/sozlesme', icon: 'ship', label: 'Hizmet', match: p => /^g\/sozlesme|^s\/(contract|reference|inspection|drill|note)$/.test(p) },
+    { href: '', icon: 'home', label: t('Ana sayfa'), match: p => p === '' },
+    { href: 'g/belgeler', icon: 'doc', label: t('Belgeler'), match: p => /^g\/belgeler|^s\/(certificate|sufficiency|seamansBook|passport|visa|health|vaccine)$/.test(p) },
+    { href: 'g/sozlesme', icon: 'ship', label: t('Hizmet'), match: p => /^g\/sozlesme|^s\/(contract|reference|inspection|drill|note)$/.test(p) },
     { href: 'cv', icon: 'cv', label: 'CV', match: p => p === 'cv' || p === 'onyazi' },
-    { href: 'ayarlar', icon: 'gear', label: 'Ayarlar', match: p => p === 'ayarlar' }
+    { href: 'ayarlar', icon: 'gear', label: t('Ayarlar'), match: p => p === 'ayarlar' }
   ];
   function setHeader(title, showBack) {
     const path = location.hash.replace(/^#\/?/, '');
@@ -214,35 +217,35 @@
     $app.innerHTML = `
       <section class="hero">
         <div class="hero-top">
-          <a href="#/g/genel" class="who" aria-label="Profil">
+          <a href="#/g/genel" class="who" aria-label="${t('Profil')}">
             ${u && u.photo ? `<img class="mark photo" src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="mark">${initials ? esc(initials) : icon('anchor')}</span>`}
             <span class="who-t"><b>${displayName ? esc(displayName) : 'Maritime Career'}</b>${suff ? `<small>${esc(suff)}</small>` : ''}</span>
           </a>
-          <a href="#/bildirimler" class="icon-btn dark" aria-label="${a.length ? 'Hatırlatmalar, ' + a.length + ' uyarı' : 'Hatırlatmalar'}">${icon('bell')}${a.length ? `<span class="count">${a.length}</span>` : ''}</a>
+          <a href="#/bildirimler" class="icon-btn dark" aria-label="${a.length ? t('Hatırlatmalar, {n} uyarı', { n: a.length }) : t('Hatırlatmalar')}">${icon('bell')}${a.length ? `<span class="count">${a.length}</span>` : ''}</a>
         </div>
         ${contracts.length ? `<p class="sea">${esc(big)}${rest ? ` <span>${esc(rest)}</span>` : ''}</p>
-        <p class="hero-sub">${contracts.length} sözleşme · ${vessels} gemi${last && last.rank ? ' · ' + esc(last.rank) : ''}</p>` : ''}
+        <p class="hero-sub">${t('{c} sözleşme · {v} gemi', { c: contracts.length, v: vessels })}${last && last.rank ? ' · ' + esc(last.rank) : ''}</p>` : ''}
       </section>
       <section class="float-card">
-        <div class="fc-head"><h2>${a.length ? 'Dikkat isteyen belgeler' : 'Belge durumu'}</h2>${a.length ? '<a href="#/bildirimler">Tümü</a>' : ''}</div>
+        <div class="fc-head"><h2>${a.length ? t('Dikkat isteyen belgeler') : t('Belge durumu')}</h2>${a.length ? `<a href="#/bildirimler">${t('Tümü')}</a>` : ''}</div>
         ${a.length ? a.slice(0, 3).map(x => `
           <a class="alert-row" href="#/s/${x.key}/${x.rec.id}">
             <span class="flag ${x.st.cls}"></span>
-            <span class="ar-t"><b>${esc(x.sec.summary(x.rec))}</b><small>${fmt(x.rec[x.sec.expiry])}${x.st.cls === 'bad' ? ' · süresi doldu' : ''}</small></span>
-            <span class="pill ${x.st.cls}">${x.st.cls === 'bad' ? Math.abs(x.st.left) + ' gün geçti' : x.st.left + ' gün'}</span>
-          </a>`).join('') : `<p class="muted small" style="margin:0">${docCount ? 'Tüm belgelerin geçerli.' : 'Henüz belge yok.'}</p>`}
+            <span class="ar-t"><b>${esc(x.sec.summary(x.rec))}</b><small>${fmt(x.rec[x.sec.expiry])}${x.st.cls === 'bad' ? t(' · süresi doldu') : ''}</small></span>
+            <span class="pill ${x.st.cls}">${x.st.cls === 'bad' ? t('{n} gün geçti', { n: Math.abs(x.st.left) }) : t('{n} gün', { n: x.st.left })}</span>
+          </a>`).join('') : `<p class="muted small" style="margin:0">${docCount ? t('Tüm belgelerin geçerli.') : t('Henüz belge yok.')}</p>`}
       </section>
       <div class="tiles">
-        ${tile('#/g/genel', 'user', 'Profil', genelCount ? 'Kişisel, eğitim, dil' : 'Henüz eklenmedi')}
-        ${tile('#/g/belgeler', 'doc', 'Belgeler', docCount ? docCount + ' belge' + (docWarn ? ' · ' + docWarn + ' uyarı' : '') : 'Henüz belge yok')}
-        ${tile('#/g/sozlesme', 'ship', 'Deniz hizmeti', last ? 'Son: ' + last.vesselName : 'Henüz sözleşme yok')}
-        ${tile('#/analiz', 'chart', 'Analiz', 'Gemi tipi, rütbe')}
+        ${tile('#/g/genel', 'user', t('Profil'), genelCount ? t('Kişisel, eğitim, dil') : t('Henüz eklenmedi'))}
+        ${tile('#/g/belgeler', 'doc', t('Belgeler'), docCount ? t('{n} belge', { n: docCount }) + (docWarn ? t(' · {n} uyarı', { n: docWarn }) : '') : t('Henüz belge yok'))}
+        ${tile('#/g/sozlesme', 'ship', t('Deniz hizmeti'), last ? t('Son: {v}', { v: last.vesselName }) : t('Henüz sözleşme yok'))}
+        ${tile('#/analiz', 'chart', t('Analiz'), t('Gemi tipi, rütbe'))}
       </div>
       <div class="cv-band">
-        <span class="cvb-t"><b>${contracts.length || genelCount ? 'CV’n hazır' : 'CV oluştur'}</b><small>PDF olarak kaydet</small></span>
-        <a class="btn gold" href="#/cv">Aç</a>
+        <span class="cvb-t"><b>${contracts.length || genelCount ? t('CV’n hazır') : t('CV oluştur')}</b><small>${t('PDF olarak kaydet')}</small></span>
+        <a class="btn gold" href="#/cv">${t('Aç')}</a>
       </div>
-      <a class="link-row" href="#/onyazi">${icon('mail')}<span>Ön yazı hazırla</span><span class="chev">›</span></a>
+      <a class="link-row" href="#/onyazi">${icon('mail')}<span>${t('Ön yazı hazırla')}</span><span class="chev">›</span></a>
     `;
   }
   function tile(href, ic, title, meta) {
@@ -251,7 +254,7 @@
   function card(href, ic, title, desc, meta) {
     return `<a class="card" href="${href}"><span class="card-icon">${icon(ic)}</span><span class="card-body"><b>${esc(title)}</b><small>${esc(desc)}</small>${meta ? `<em>${esc(meta)}</em>` : ''}</span></a>`;
   }
-  function countGroup(k) { const n = GROUPS[k].sections.reduce((s, x) => s + db.sections[x].length, 0); return n ? n + ' kayıt' : 'Henüz kayıt yok'; }
+  function countGroup(k) { const n = GROUPS[k].sections.reduce((s, x) => s + db.sections[x].length, 0); return n ? t('{n} kayıt', { n }) : t('Henüz kayıt yok'); }
   function isEmpty() { return Object.values(db.sections).every(a => a.length === 0); }
 
   function groupPage(gk) {
@@ -261,8 +264,8 @@
       const sec = SECTIONS[sk], items = db.sections[sk];
       const warn = sec.expiry ? items.filter(r => { const s = expiryState(sec, r); return s && s.cls !== 'ok'; }).length : 0;
       const href = sec.single ? (items[0] ? `#/s/${sk}/${items[0].id}` : `#/s/${sk}/new`) : `#/s/${sk}`;
-      const meta = sec.single ? (items[0] ? esc(sec.summary(items[0])) || 'Kayıtlı' : 'Eklenmedi') : (items.length ? items.length + ' kayıt' : 'Henüz kayıt yok');
-      return `<a class="row" href="${href}"><span><b>${esc(sec.title)}</b><small>${meta}</small></span>${warn ? `<span class="pill warn">${warn} uyarı</span>` : ''}<span class="chev">›</span></a>`;
+      const meta = sec.single ? (items[0] ? esc(sec.summary(items[0])) || t('Kayıtlı') : t('Eklenmedi')) : (items.length ? t('{n} kayıt', { n: items.length }) : t('Henüz kayıt yok'));
+      return `<a class="row" href="${href}"><span><b>${esc(sec.title)}</b><small>${meta}</small></span>${warn ? `<span class="pill warn">${t('{n} uyarı', { n: warn })}</span>` : ''}<span class="chev">›</span></a>`;
     }).join('')}</div>`;
   }
 
@@ -284,10 +287,10 @@
           const st = expiryState(sec, r);
           const dateInfo = sk === 'contract' ? `${fmt(r.startDate)} – ${r.endDate ? fmt(r.endDate) : 'devam ediyor'} · ${durationText(contractDays(r))}` : (sec.dateKey ? fmt(r[sec.dateKey]) : '');
           const sub = [sec.sub ? sec.sub(r) : '', dateInfo].filter(Boolean).join(' · ');
-          return `<a class="row" href="#/s/${sk}/${r.id}"><span><b>${esc(sec.summary(r) || '(adsız)')}</b><small>${esc(sub)}</small></span>${st && sk !== 'contract' ? `<span class="pill ${st.cls}">${esc(st.text)}</span>` : ''}${r.isIncludedInCv === false ? '<span class="pill">CV dışı</span>' : ''}<span class="chev">›</span></a>`;
-        }).join('') : `<p class="empty">Henüz kayıt yok.</p>`}
+          return `<a class="row" href="#/s/${sk}/${r.id}"><span><b>${esc(sec.summary(r) || t('(adsız)'))}</b><small>${esc(sub)}</small></span>${st && sk !== 'contract' ? `<span class="pill ${st.cls}">${esc(st.text)}</span>` : ''}${r.isIncludedInCv === false ? `<span class="pill">${t('CV dışı')}</span>` : ''}<span class="chev">›</span></a>`;
+        }).join('') : `<p class="empty">${t('Henüz kayıt yok.')}</p>`}
       </div>
-      <a class="fab" href="#/s/${sk}/new" aria-label="Yeni kayıt">${icon('plus')}</a>`;
+      <a class="fab" href="#/s/${sk}/new" aria-label="${t('Yeni kayıt')}">${icon('plus')}</a>`;
   }
 
   function vesselNames() {
@@ -309,7 +312,7 @@
         return `<div class="field">${label}<input id="${id}" name="${f.k}" list="${listId}" value="${esc(val)}" autocomplete="off"${req}><datalist id="${listId}">${opts.map(o => `<option value="${esc(o)}">`).join('')}</datalist>${hint}</div>`;
       }
       const o = isObj ? opts.map(x => `<option value="${x.v}" ${String(x.v) === String(val) ? 'selected' : ''}>${esc(x.t)}</option>`)
-        : ['<option value="">Seçiniz</option>'].concat(opts.map(x => `<option ${x === val ? 'selected' : ''}>${esc(x)}</option>`));
+        : [`<option value="">${t('Seçiniz')}</option>`].concat(opts.map(x => `<option ${x === val ? 'selected' : ''}>${esc(x)}</option>`));
       if (!isObj && val && !opts.includes(val)) o.push(`<option selected>${esc(val)}</option>`);
       return `<div class="field">${label}<select id="${id}" name="${f.k}"${req}>${o.join('')}</select>${hint}</div>`;
     }
@@ -326,7 +329,7 @@
     // Arkada bağlı olduğu sayfa durur; form alttaki menünün arkasından üst çubuğun alt çizgisine kadar kayarak açılır.
     const gk = Object.keys(GROUPS).find(g => GROUPS[g].sections.includes(sk));
     if (sec.single && gk) groupPage(gk); else sectionPage(sk);
-    setHeader((isNew ? 'Yeni: ' : '') + sec.title, true);
+    setHeader(isNew ? t('Yeni: {t}', { t: sec.title }) : sec.title, true);
     const u = auth().user;
     const nameParts = u && u.name ? u.name.trim().split(/\s+/) : [];
     const fromAccount = isNew && u ? ({
@@ -342,13 +345,13 @@
     const st = rec ? expiryState(sec, rec) : null;
     $app.insertAdjacentHTML('beforeend', `<div class="sheet-bg"></div><section class="sheet" id="sheet" role="dialog" aria-label="${esc(sec.title)}"><div class="sheet-in">
       ${st ? `<p class="pill big ${st.cls}">${esc(st.text)}</p>` : ''}
-      ${sk === 'contract' && rec ? `<p class="muted">Hizmet süresi: <b>${durationText(contractDays(rec))}</b></p>` : ''}
-      ${sk === 'reference' && canPickContact() ? `<button type="button" class="btn ghost pick-contact" id="pickc">${icon('user')}Rehberden seç</button>` : ''}
+      ${sk === 'contract' && rec ? `<p class="muted">${t('Hizmet süresi:')} <b>${durationText(contractDays(rec))}</b></p>` : ''}
+      ${sk === 'reference' && canPickContact() ? `<button type="button" class="btn ghost pick-contact" id="pickc">${icon('user')}${t('Rehberden seç')}</button>` : ''}
       <form id="frm" class="form" novalidate>
         ${sec.fields.map(f => fieldHtml(f, val(f))).join('')}
         <div class="actions">
-          <button class="btn" type="submit">Kaydet</button>
-          ${rec ? '<button class="btn danger ghost" type="button" id="del">Sil</button>' : ''}
+          <button class="btn" type="submit">${t('Kaydet')}</button>
+          ${rec ? `<button class="btn danger ghost" type="button" id="del">${t('Sil')}</button>` : ''}
         </div>
       </form></div></section>`);
     openSheet();
@@ -358,7 +361,7 @@
     frm.onsubmit = e => {
       e.preventDefault();
       const missing = sec.fields.filter(f => f.req && !String(frm.elements[f.k].value || '').trim());
-      if (missing.length) { toast('Doldurulması gereken alan: ' + missing.map(f => f.label).join(', ')); frm.elements[missing[0].k].focus(); return; }
+      if (missing.length) { toast(t('Doldurulması gereken alan: {f}', { f: missing.map(f => f.label).join(', ') })); frm.elements[missing[0].k].focus(); return; }
       const out = rec ? Object.assign({}, rec) : { id: uid(), createdAt: Date.now() };
       sec.fields.forEach(f => {
         const el = frm.elements[f.k];
@@ -368,17 +371,17 @@
       });
       if (sec.nonExpiring && out[sec.nonExpiring]) out[sec.expiry] = '';
       const s = parseDate(out.startDate || out.validFrom), en = parseDate(out.endDate || out.validUntil);
-      if (s && en && en < s) { toast('Bitiş tarihi başlangıçtan önce olamaz.'); return; }
+      if (s && en && en < s) { toast(t('Bitiş tarihi başlangıçtan önce olamaz.')); return; }
       out.updatedAt = Date.now();
       if (rec) db.sections[sk][db.sections[sk].indexOf(rec)] = out; else db.sections[sk].push(out);
-      save(); toast('Kaydedildi');
+      save(); toast(t('Kaydedildi'));
       closeSheet();
     };
     const del = document.getElementById('del');
     if (del) del.onclick = () => {
-      if (!confirm('Bu kaydı silmek istediğine emin misin?')) return;
+      if (!confirm(t('Bu kaydı silmek istediğine emin misin?'))) return;
       db.sections[sk] = db.sections[sk].filter(r => r !== rec);
-      save(); toast('Silindi'); closeSheet();
+      save(); toast(t('Silindi')); closeSheet();
     };
   }
   // Telefon rehberinden kişi seçme (Android'de Chrome; desteklemeyen tarayıcıda düğme görünmez)
@@ -409,7 +412,7 @@
       set('phone', tel.phone);
       set('email', c.email && c.email[0]);
     } catch (e) {
-      if (e && e.name !== 'AbortError') toast('Rehber açılamadı');
+      if (e && e.name !== 'AbortError') toast(t('Rehber açılamadı'));
     }
   }
 
@@ -456,7 +459,7 @@
   function totalSeaDays() { return db.sections.contract.reduce((t, c) => t + contractDays(c), 0); }
   function groupDays(key) {
     const m = {};
-    db.sections.contract.forEach(c => { const k = c[key] || 'Belirtilmemiş'; m[k] = (m[k] || 0) + contractDays(c); });
+    db.sections.contract.forEach(c => { const k = c[key] || t('Belirtilmemiş'); m[k] = (m[k] || 0) + contractDays(c); });
     return Object.entries(m).sort((a, b) => b[1] - a[1]);
   }
   const COLORS = ['#0b1f3a', '#c9a24a', '#3e6ea8', '#8fb0d8', '#8a6a1f', '#5b6676', '#1b7c83', '#d9a21b', '#2a4a78', '#b9c4d2'];
@@ -476,32 +479,32 @@
     return `<div class="panel"><h3>${esc(title)}</h3><div class="chart">${donut(entries)}<ul class="legend">${entries.map((e, i) => `<li><i style="background:${COLORS[i % COLORS.length]}"></i><span>${esc(e[0])}</span><b>${durationText(e[1])}</b><small>%${Math.round(e[1] / total * 100)}</small></li>`).join('')}</ul></div></div>`;
   }
   function analysisPage() {
-    setHeader('Analiz', true);
+    setHeader(t('Analiz'), true);
     const cs = db.sections.contract;
-    if (!cs.length) { $app.innerHTML = `<p class="empty">Analiz için önce deniz hizmeti (sözleşme) eklemen gerekiyor.</p><a class="btn" href="#/s/contract/new">Sözleşme ekle</a>`; return; }
+    if (!cs.length) { $app.innerHTML = `<p class="empty">${t('Analiz için önce deniz hizmeti (sözleşme) eklemen gerekiyor.')}</p><a class="btn" href="#/s/contract/new">${t('Sözleşme ekle')}</a>`; return; }
     const total = totalSeaDays();
     const vessels = new Set(cs.map(c => c.vesselName)).size;
     const longest = cs.reduce((m, c) => contractDays(c) > contractDays(m) ? c : m, cs[0]);
     $app.innerHTML = `
       <div class="stats">
-        <div><b>${durationText(total)}</b><small>Toplam deniz hizmeti</small></div>
-        <div><b>${cs.length}</b><small>Sözleşme</small></div>
-        <div><b>${vessels}</b><small>Farklı gemi</small></div>
-        <div><b>${durationText(Math.round(total / cs.length))}</b><small>Ortalama sözleşme</small></div>
+        <div><b>${durationText(total)}</b><small>${t('Toplam deniz hizmeti')}</small></div>
+        <div><b>${cs.length}</b><small>${t('Sözleşme')}</small></div>
+        <div><b>${vessels}</b><small>${t('Farklı gemi')}</small></div>
+        <div><b>${durationText(Math.round(total / cs.length))}</b><small>${t('Ortalama sözleşme')}</small></div>
       </div>
-      <p class="muted">En uzun sözleşme: <b>${esc(longest.vesselName)}</b> (${durationText(contractDays(longest))})</p>
-      ${chartBlock('Gemi tipine göre', groupDays('vesselType'))}
-      ${chartBlock('Rütbeye göre', groupDays('rank'))}
-      ${chartBlock('Bayrağa göre', groupDays('flag'))}
-      ${chartBlock('Şirkete göre', groupDays('owner'))}`;
+      <p class="muted">${t('En uzun sözleşme:')} <b>${esc(longest.vesselName)}</b> (${durationText(contractDays(longest))})</p>
+      ${chartBlock(t('Gemi tipine göre'), groupDays('vesselType'))}
+      ${chartBlock(t('Rütbeye göre'), groupDays('rank'))}
+      ${chartBlock(t('Bayrağa göre'), groupDays('flag'))}
+      ${chartBlock(t('Şirkete göre'), groupDays('owner'))}`;
   }
 
   // ---------- Bildirimler ----------
   function alertsPage() {
-    setHeader('Hatırlatmalar', true);
+    setHeader(t('Hatırlatmalar'), true);
     const a = alerts();
-    $app.innerHTML = a.length ? `<div class="list">${a.map(x => `<a class="row" href="#/s/${x.key}/${x.rec.id}"><span><b>${esc(x.sec.summary(x.rec))}</b><small>${esc(x.sec.title)} · ${esc(x.sec.expiryLabel || 'Bitiş')}: ${fmt(x.rec[x.sec.expiry])}</small></span><span class="pill ${x.st.cls}">${esc(x.st.text)}</span><span class="chev">›</span></a>`).join('')}</div>`
-      : `<p class="empty">Yaklaşan ya da süresi geçmiş belge yok.</p>`;
+    $app.innerHTML = a.length ? `<div class="list">${a.map(x => `<a class="row" href="#/s/${x.key}/${x.rec.id}"><span><b>${esc(x.sec.summary(x.rec))}</b><small>${esc(x.sec.title)} · ${esc(x.sec.expiryLabel || t('Bitiş'))}: ${fmt(x.rec[x.sec.expiry])}</small></span><span class="pill ${x.st.cls}">${esc(x.st.text)}</span><span class="chev">›</span></a>`).join('')}</div>`
+      : `<p class="empty">${t('Yaklaşan ya da süresi geçmiş belge yok.')}</p>`;
   }
 
   // ---------- CV ----------
@@ -529,10 +532,10 @@
     inc('vaccine').forEach(x => medRows.push([L.vac, cvMask(x.docNumber, x.maskStatus, L), fmt(x.startDate), fmt(x.endDate)]));
     const exp = (x, k) => x.isNonExpiring ? L.unlimited : fmt(x[k]);
     $app.innerHTML = `
-      <button type="button" class="lang-btn no-print" id="cvlang" aria-haspopup="dialog"><span>CV dili</span><b>${CV_LANGS[lang]}</b>${icon('back')}</button>
+      <button type="button" class="lang-btn no-print" id="cvlang" aria-haspopup="dialog"><span>${t('CV dili')}</span><b>${CV_LANGS[lang]}</b>${icon('back')}</button>
       <article class="cv" id="cv">
         <header>
-          <h1>${esc(p ? p.name + ' ' + p.surname : 'Ad Soyad')}</h1>
+          <h1>${esc(p ? p.name + ' ' + p.surname : t('Ad Soyad'))}</h1>
           <p>${esc(contracts[0] ? contracts[0].rank : '')}</p>
           <p class="cv-contact">${[c && c.phoneNumber ? (c.country ? c.country.split(' ').pop() + ' ' : '') + c.phoneNumber : '', c && c.email, c && c.website, c && [c.cityRes, c.countryRes].filter(Boolean).join(', ')].filter(Boolean).map(esc).join(' · ')}</p>
         </header>
@@ -548,10 +551,10 @@
         ${sec(L.ref, cvTable(['', L.company, L.rank, L.phone, L.email], inc('reference').map(x => [[x.name, x.surname].join(' '), x.company, x.rank, [x.countryCode ? x.countryCode.split(' ').pop() : '', x.phone].join(' ').trim(), x.email])))}
       </article>
       <div class="cv-actions no-print">
-        <button type="button" class="btn" id="cvshare">PDF olarak paylaş</button>
-        <button type="button" class="btn ghost" id="cvsave">PDF olarak kaydet</button>
+        <button type="button" class="btn" id="cvshare">${t('PDF olarak paylaş')}</button>
+        <button type="button" class="btn ghost" id="cvsave">${t('PDF olarak kaydet')}</button>
       </div>`;
-    document.getElementById('cvlang').onclick = () => showSheet('CV dili', `<div class="choice">${Object.entries(CV_LANGS).map(([k, v]) =>
+    document.getElementById('cvlang').onclick = () => showSheet(t('CV dili'), `<div class="choice">${Object.entries(CV_LANGS).map(([k, v]) =>
       `<button type="button" class="choice-row${k === lang ? ' on' : ''}" data-lang="${k}" aria-pressed="${k === lang}"><span>${v}</span>${k === lang ? icon('check') : ''}</button>`).join('')}</div>`, sheet => {
       sheet.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
         localStorage.setItem('mc.cvLang', b.dataset.lang);
@@ -580,7 +583,7 @@
   async function cvPdf(fileName, share) {
     if (pdfBusy) return; pdfBusy = true;
     const el = document.getElementById('cv');
-    toast('PDF hazırlanıyor…');
+    toast(t('PDF hazırlanıyor…'));
     try {
       const h2p = await loadPdfLib();
       el.classList.add('cv-pdf');
@@ -601,10 +604,10 @@
         const a = document.createElement('a'); a.href = url; a.download = fileName;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
-        toast(share ? 'Bu tarayıcı paylaşmayı desteklemiyor, PDF indirildi' : 'PDF indirildi');
+        toast(share ? t('Bu tarayıcı paylaşmayı desteklemiyor, PDF indirildi') : t('PDF indirildi'));
       }
     } catch (e) {
-      toast('PDF oluşturulamadı, yazdırma ekranı açılıyor');
+      toast(t('PDF oluşturulamadı, yazdırma ekranı açılıyor'));
       window.print();
     } finally {
       el.classList.remove('cv-pdf'); pdfBusy = false;
@@ -636,24 +639,24 @@
     return lines.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n').replace(/\n{3,}/g, '\n\n');
   }
   function coverPage() {
-    setHeader('Ön yazı', true);
+    setHeader(t('Ön yazı'), true);
     $app.innerHTML = `
       <div class="panel">
         <form id="cf" class="form">
-          <div class="field"><label for="c_company">Şirket</label><input id="c_company" name="company" placeholder="Örn. ABC Shipmanagement"></div>
-          <div class="field"><label for="c_position">Başvurulan pozisyon</label><input id="c_position" name="position" list="dl_rank" placeholder="Örn. Electro-Technical Officer (ETO)"><datalist id="dl_rank">${MD.ranks.map(r => `<option value="${esc(r)}">`).join('')}</datalist></div>
-          <div class="field"><label for="c_contact">Hitap</label><input id="c_contact" name="contact" placeholder="Crewing Manager"></div>
-          <div class="field"><label for="c_note">Ek not</label><textarea id="c_note" name="note" rows="2"></textarea></div>
-          <div class="actions"><button class="btn" type="submit">Taslak oluştur</button></div>
+          <div class="field"><label for="c_company">${t('Şirket')}</label><input id="c_company" name="company" placeholder="${t('Örn. ABC Shipmanagement')}"></div>
+          <div class="field"><label for="c_position">${t('Başvurulan pozisyon')}</label><input id="c_position" name="position" list="dl_rank" placeholder="${t('Örn. Electro-Technical Officer (ETO)')}"><datalist id="dl_rank">${MD.ranks.map(r => `<option value="${esc(r)}">`).join('')}</datalist></div>
+          <div class="field"><label for="c_contact">${t('Hitap')}</label><input id="c_contact" name="contact" placeholder="Crewing Manager"></div>
+          <div class="field"><label for="c_note">${t('Ek not')}</label><textarea id="c_note" name="note" rows="2"></textarea></div>
+          <div class="actions"><button class="btn" type="submit">${t('Taslak oluştur')}</button></div>
         </form>
       </div>
       <div class="panel" id="draft" hidden>
-        <h3>Taslak</h3>
+        <h3>${t('Taslak')}</h3>
         <textarea id="draft-text" rows="14"></textarea>
-        <div class="actions"><button class="btn" id="save-cl">Kaydet</button><button class="btn ghost" id="copy-cl">Kopyala</button></div>
+        <div class="actions"><button class="btn" id="save-cl">${t('Kaydet')}</button><button class="btn ghost" id="copy-cl">${t('Kopyala')}</button></div>
       </div>
-      <h3 class="section-h">Kayıtlı ön yazılar</h3>
-      <div class="list">${db.coverLetters.length ? db.coverLetters.slice().reverse().map(cl => `<div class="row col"><span><b>${esc(cl.title || 'Ön yazı')}</b><small>${fmt(cl.date)}</small></span><pre>${esc(cl.content)}</pre><div class="actions"><button class="btn small ghost" data-copy="${cl.id}">Kopyala</button><button class="btn small danger ghost" data-del="${cl.id}">Sil</button></div></div>`).join('') : '<p class="empty">Henüz kayıtlı ön yazı yok.</p>'}</div>`;
+      <h3 class="section-h">${t('Kayıtlı ön yazılar')}</h3>
+      <div class="list">${db.coverLetters.length ? db.coverLetters.slice().reverse().map(cl => `<div class="row col"><span><b>${esc(cl.title || t('Ön yazı'))}</b><small>${fmt(cl.date)}</small></span><pre>${esc(cl.content)}</pre><div class="actions"><button class="btn small ghost" data-copy="${cl.id}">${t('Kopyala')}</button><button class="btn small danger ghost" data-del="${cl.id}">${t('Sil')}</button></div></div>`).join('') : `<p class="empty">${t('Henüz kayıtlı ön yazı yok.')}</p>`}</div>`;
     const cf = document.getElementById('cf');
     let meta = {};
     cf.onsubmit = e => {
@@ -667,20 +670,20 @@
       const content = document.getElementById('draft-text').value.trim(); if (!content) return;
       const d = new Date();
       db.coverLetters.push({ id: uid(), title: [meta.company, meta.position].filter(Boolean).join(' – '), content, date: d.toISOString().slice(0, 10) });
-      save(); toast('Ön yazı kaydedildi'); coverPage();
+      save(); toast(t('Ön yazı kaydedildi')); coverPage();
     };
     document.getElementById('copy-cl').onclick = () => copy(document.getElementById('draft-text').value);
     $app.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(db.coverLetters.find(x => x.id === b.dataset.copy).content));
-    $app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Bu ön yazıyı silmek istediğine emin misin?')) { db.coverLetters = db.coverLetters.filter(x => x.id !== b.dataset.del); save(); coverPage(); } });
+    $app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm(t('Bu ön yazıyı silmek istediğine emin misin?'))) { db.coverLetters = db.coverLetters.filter(x => x.id !== b.dataset.del); save(); coverPage(); } });
   }
-  function copy(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Kopyalandı'), () => toast('Kopyalanamadı, metni elle seçebilirsin')); }
+  function copy(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(t('Kopyalandı')), () => toast(t('Kopyalanamadı, metni elle seçebilirsin'))); }
 
   // ---------- Giriş ----------
   const GOOGLE_LOGO = '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.3 5.7c4.3-3.9 7-9.8 7-17.1z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.3-5.7c-2 1.4-4.7 2.3-8.6 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>';
   const MS_LOGO = '<svg viewBox="0 0 21 21" width="18" height="18" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#F25022"/><rect x="11" y="1" width="9" height="9" fill="#7FBA00"/><rect x="1" y="11" width="9" height="9" fill="#00A4EF"/><rect x="11" y="11" width="9" height="9" fill="#FFB900"/></svg>';
   let loginMode = 'in';
   function loginPage() {
-    setHeader('Giriş', false);
+    setHeader(t('Giriş'), false);
     const A = auth();
     const off = !A.configured;
     const up = loginMode === 'up';
@@ -690,26 +693,26 @@
           <span class="mark sm">${icon('anchor')}</span>
           <span>Maritime Career</span>
         </div>
-        <h1 class="login-title">${up ? 'Hesap oluştur' : 'Tekrar hoş geldin'}</h1>
-        <div class="seg" role="tablist" aria-label="Giriş ya da kayıt">
-          <button role="tab" aria-selected="${!up}" class="${up ? '' : 'on'}" id="tab-in">Giriş yap</button>
-          <button role="tab" aria-selected="${up}" class="${up ? 'on' : ''}" id="tab-up">Kayıt ol</button>
+        <h1 class="login-title">${up ? t('Hesap oluştur') : t('Tekrar hoş geldin')}</h1>
+        <div class="seg" role="tablist" aria-label="${t('Giriş ya da kayıt')}">
+          <button role="tab" aria-selected="${!up}" class="${up ? '' : 'on'}" id="tab-in">${t('Giriş yap')}</button>
+          <button role="tab" aria-selected="${up}" class="${up ? 'on' : ''}" id="tab-up">${t('Kayıt ol')}</button>
         </div>
         <form id="lf" class="login-form" novalidate>
-          ${up ? `<div class="lfield"><label for="l_name">Ad soyad</label><input id="l_name" name="name" autocomplete="name" placeholder="Adın ve soyadın"></div>` : ''}
-          <div class="lfield"><label for="l_email">E-posta</label><input id="l_email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="ornek@gmail.com" required></div>
-          <div class="lfield"><label for="l_pass">Şifre</label>
-            <div class="pass"><input id="l_pass" name="pass" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" placeholder="${up ? 'En az 6 karakter' : 'Şifren'}" required><button type="button" class="eye" id="eye" aria-label="Şifreyi göster">${icon('eye')}</button></div>
+          ${up ? `<div class="lfield"><label for="l_name">${t('Ad soyad')}</label><input id="l_name" name="name" autocomplete="name" placeholder="${t('Adın ve soyadın')}"></div>` : ''}
+          <div class="lfield"><label for="l_email">${t('E-posta')}</label><input id="l_email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="ornek@gmail.com" required></div>
+          <div class="lfield"><label for="l_pass">${t('Şifre')}</label>
+            <div class="pass"><input id="l_pass" name="pass" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" placeholder="${up ? t('En az 6 karakter') : t('Şifren')}" required><button type="button" class="eye" id="eye" aria-label="${t('Şifreyi göster')}">${icon('eye')}</button></div>
           </div>
-          ${up ? '' : '<button type="button" class="text-link" id="forgot">Şifremi unuttum</button>'}
-          <p class="login-err" id="login-err" role="alert">${A.error ? esc(A.error) : (off ? (A.loadFailed ? 'Giriş servisine şu an ulaşılamıyor. Biraz sonra tekrar deneyebilirsin.' : 'Giriş için Firebase ayarı bulunamadı.') : '')}</p>
+          ${up ? '' : `<button type="button" class="text-link" id="forgot">${t('Şifremi unuttum')}</button>`}
+          <p class="login-err" id="login-err" role="alert">${A.error ? esc(A.error) : (off ? (A.loadFailed ? t('Giriş servisine şu an ulaşılamıyor. Biraz sonra tekrar deneyebilirsin.') : t('Giriş için Firebase ayarı bulunamadı.')) : '')}</p>
           <p class="login-ok" id="login-ok" role="status"></p>
-          <button class="btn wide" type="submit" id="l_submit" ${off ? 'disabled' : ''}>${up ? 'Kayıt ol' : 'Giriş yap'}</button>
+          <button class="btn wide" type="submit" id="l_submit" ${off ? 'disabled' : ''}>${up ? t('Kayıt ol') : t('Giriş yap')}</button>
         </form>
-        <div class="or"><span>ya da şununla devam et</span></div>
+        <div class="or"><span>${t('ya da şununla devam et')}</span></div>
         <div class="sso-row">
-          <button class="sso-icon" id="g-btn" aria-label="Google ile devam et" title="Google" ${off ? 'disabled' : ''}>${GOOGLE_LOGO}</button>
-          <button class="sso-icon" id="m-btn" aria-label="Microsoft (Hotmail, Outlook) ile devam et" title="Microsoft" ${off ? 'disabled' : ''}>${MS_LOGO}</button>
+          <button class="sso-icon" id="g-btn" aria-label="${t('Google ile devam et')}" title="Google" ${off ? 'disabled' : ''}>${GOOGLE_LOGO}</button>
+          <button class="sso-icon" id="m-btn" aria-label="${t('Microsoft (Hotmail, Outlook) ile devam et')}" title="Microsoft" ${off ? 'disabled' : ''}>${MS_LOGO}</button>
         </div>
       </section>`;
     const err = document.getElementById('login-err'), ok = document.getElementById('login-ok');
@@ -720,13 +723,13 @@
     document.getElementById('eye').onclick = () => {
       const p = lf.elements.pass; const show = p.type === 'password';
       p.type = show ? 'text' : 'password';
-      document.getElementById('eye').setAttribute('aria-label', show ? 'Şifreyi gizle' : 'Şifreyi göster');
+      document.getElementById('eye').setAttribute('aria-label', show ? t('Şifreyi gizle') : t('Şifreyi göster'));
     };
     lf.onsubmit = async e => {
       e.preventDefault(); say();
       if (off) return;
       const email = lf.elements.email.value.trim(), pass = lf.elements.pass.value;
-      if (!email || !pass) { say('E-posta ve şifreyi yazman gerekiyor.'); return; }
+      if (!email || !pass) { say(t('E-posta ve şifreyi yazman gerekiyor.')); return; }
       const b = document.getElementById('l_submit'); b.disabled = true;
       try {
         if (up) await auth().emailSignUp(email, pass, (lf.elements.name.value || '').trim());
@@ -738,8 +741,8 @@
     if (fg) fg.onclick = async () => {
       say();
       const email = lf.elements.email.value.trim();
-      if (!email) { say('Şifre sıfırlama bağlantısı için önce e-posta adresini yazabilirsin.'); lf.elements.email.focus(); return; }
-      try { await auth().resetPassword(email); say('', 'Şifre sıfırlama bağlantısı e-posta adresine gönderildi.'); }
+      if (!email) { say(t('Şifre sıfırlama bağlantısı için önce e-posta adresini yazabilirsin.')); lf.elements.email.focus(); return; }
+      try { await auth().resetPassword(email); say('', t('Şifre sıfırlama bağlantısı e-posta adresine gönderildi.')); }
       catch (x) { say(auth().message(x)); }
     };
     const sso = kind => async () => {
@@ -754,44 +757,52 @@
   function accountPanel() {
     const u = auth().user;
     if (u) {
-      const prov = u.provider === 'google.com' ? 'Google' : u.provider === 'microsoft.com' ? 'Microsoft' : 'E-posta';
-      return `<div class="panel"><h3>Hesap</h3>
-        <div class="acct">${u.photo ? `<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="mark">${icon('user')}</span>`}<span><b>${esc(u.name || u.email)}</b><small>${esc(u.email)} · ${prov} ile giriş</small></span></div>
-        <div class="actions"><button class="btn ghost" id="signout">Çıkış yap</button></div></div>`;
+      const prov = u.provider === 'google.com' ? 'Google' : u.provider === 'microsoft.com' ? 'Microsoft' : t('E-posta');
+      return `<div class="panel"><h3>${t('Hesap')}</h3>
+        <div class="acct">${u.photo ? `<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="mark">${icon('user')}</span>`}<span><b>${esc(u.name || u.email)}</b><small>${esc(u.email)} · ${t('{p} ile giriş', { p: prov })}</small></span></div>
+        <div class="actions"><button class="btn ghost" id="signout">${t('Çıkış yap')}</button></div></div>`;
     }
-    return `<div class="panel"><h3>Hesap</h3><p class="muted small">Giriş yapılmamış.</p>
-      <div class="actions"><button class="btn" id="signin">Giriş yap</button></div></div>`;
+    return `<div class="panel"><h3>${t('Hesap')}</h3><p class="muted small">${t('Giriş yapılmamış.')}</p>
+      <div class="actions"><button class="btn" id="signin">${t('Giriş yap')}</button></div></div>`;
   }
   function settingsPage() {
-    setHeader('Ayarlar', true);
-    const installPanel = isStandalone() ? '' : `<div class="panel"><h3>Telefona kur</h3>
-        ${installEvt ? '<div class="actions"><button class="btn" id="install">Ana ekrana ekle</button></div>' : '<p class="muted small">Tarayıcı menüsünden <b>Ana ekrana ekle</b>.</p>'}
+    setHeader(t('Ayarlar'), true);
+    const installPanel = isStandalone() ? '' : `<div class="panel"><h3>${t('Telefona kur')}</h3>
+        ${installEvt ? `<div class="actions"><button class="btn" id="install">${t('Ana ekrana ekle')}</button></div>` : `<p class="muted small">${t('Tarayıcı menüsünden <b>Ana ekrana ekle</b>.')}</p>`}
       </div>`;
     $app.innerHTML = `
       ${accountPanel()}
+      <button type="button" class="lang-btn" id="applang" aria-haspopup="dialog"><span>${t('Uygulama dili')}</span><b>${CV_LANGS[LANG]}</b>${icon('back')}</button>
       ${installPanel}
       <div class="panel">
-        <h3>Hatırlatma</h3>
+        <h3>${t('Hatırlatma')}</h3>
         <form id="sf" class="form">
-          <div class="field"><label for="s_rd">Varsayılan hatırlatma (gün)</label><input type="number" min="1" id="s_rd" value="${db.settings.remindDays}"></div>
-          <div class="actions"><button class="btn" type="submit">Kaydet</button></div>
+          <div class="field"><label for="s_rd">${t('Varsayılan hatırlatma (gün)')}</label><input type="number" min="1" id="s_rd" value="${db.settings.remindDays}"></div>
+          <div class="actions"><button class="btn" type="submit">${t('Kaydet')}</button></div>
         </form>
       </div>
       <div class="panel">
-        <h3>Yedek</h3>
-        <div class="actions"><button class="btn" id="exp">Yedeği indir (JSON)</button><label class="btn ghost file">Yedekten geri yükle<input type="file" id="imp" accept="application/json,.json" hidden></label></div>
+        <h3>${t('Yedek')}</h3>
+        <div class="actions"><button class="btn" id="exp">${t('Yedeği indir (JSON)')}</button><label class="btn ghost file">${t('Yedekten geri yükle')}<input type="file" id="imp" accept="application/json,.json" hidden></label></div>
       </div>
       <div class="panel">
-        <h3>Veri</h3>
-        <div class="actions"><button class="btn danger ghost" id="wipe">Tüm verileri sil</button></div>
+        <h3>${t('Veri')}</h3>
+        <div class="actions"><button class="btn danger ghost" id="wipe">${t('Tüm verileri sil')}</button></div>
       </div>`;
+    document.getElementById('applang').onclick = () => showSheet(t('Uygulama dili'), `<div class="choice">${Object.entries(CV_LANGS).map(([k, v]) =>
+      `<button type="button" class="choice-row${k === LANG ? ' on' : ''}" data-lang="${k}" aria-pressed="${k === LANG}"><span>${v}</span>${k === LANG ? icon('check') : ''}</button>`).join('')}</div>`, sheet => {
+      sheet.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
+        if (b.dataset.lang === LANG) return hideSheet();
+        hideSheet(() => setLang(b.dataset.lang));
+      });
+    });
     const so = document.getElementById('signout');
-    if (so) so.onclick = async () => { await auth().signOut(); toast('Çıkış yapıldı'); go('giris'); };
+    if (so) so.onclick = async () => { await auth().signOut(); toast(t('Çıkış yapıldı')); go('giris'); };
     const ib = document.getElementById('install');
     if (ib) ib.onclick = async () => { const ev = installEvt; installEvt = null; ev.prompt(); await ev.userChoice; settingsPage(); };
     const si = document.getElementById('signin');
     if (si) si.onclick = () => go('giris');
-    document.getElementById('sf').onsubmit = e => { e.preventDefault(); const v = Number(document.getElementById('s_rd').value); if (v > 0) { db.settings.remindDays = v; save(); toast('Kaydedildi'); } };
+    document.getElementById('sf').onsubmit = e => { e.preventDefault(); const v = Number(document.getElementById('s_rd').value); if (v > 0) { db.settings.remindDays = v; save(); toast(t('Kaydedildi')); } };
     document.getElementById('exp').onclick = () => {
       const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'maritime-career-yedek-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
@@ -804,13 +815,13 @@
         try {
           const d = JSON.parse(rd.result);
           if (!d || typeof d !== 'object' || !d.sections) throw new Error('format');
-          if (!confirm('Mevcut verilerin yerine bu yedek yüklensin mi?')) return;
-          localStorage.setItem(STORE_KEY, JSON.stringify(d)); db = load(); save(); toast('Yedek yüklendi'); go('');
-        } catch (err) { toast('Bu dosya geçerli bir yedek gibi görünmüyor.'); }
+          if (!confirm(t('Mevcut verilerin yerine bu yedek yüklensin mi?'))) return;
+          localStorage.setItem(STORE_KEY, JSON.stringify(d)); db = load(); save(); toast(t('Yedek yüklendi')); go('');
+        } catch (err) { toast(t('Bu dosya geçerli bir yedek gibi görünmüyor.')); }
       };
       rd.readAsText(f);
     };
-    document.getElementById('wipe').onclick = () => { if (confirm('Tüm kayıtlar bu tarayıcıdan silinecek. Emin misin?')) { db = emptyDb(); save(); toast('Tüm veriler silindi'); go(''); } };
+    document.getElementById('wipe').onclick = () => { if (confirm(t('Tüm kayıtlar bu tarayıcıdan silinecek. Emin misin?'))) { db = emptyDb(); save(); toast(t('Tüm veriler silindi')); go(''); } };
   }
 
   // ---------- Eski örnek verinin temizlenmesi (bir kerelik) ----------
@@ -857,7 +868,7 @@
   let installEvt = null;
   const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (location.hash === '#/ayarlar') settingsPage(); });
-  window.addEventListener('appinstalled', () => { installEvt = null; toast('Maritime Career ana ekrana eklendi'); });
+  window.addEventListener('appinstalled', () => { installEvt = null; toast(t('Maritime Career ana ekrana eklendi')); });
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
   updateBadge();
