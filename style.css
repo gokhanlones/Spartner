@@ -92,8 +92,9 @@ body.is-home .container { padding-top: 0; }
 .fab { position: fixed; right: 20px; bottom: calc(96px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 28px; background: var(--gold); color: var(--navy); display: grid; place-items: center; box-shadow: 0 8px 20px rgba(11,31,58,.28); z-index: 9; }
 /* Ekleme/düzenleme sayfası: alttaki menünün arkasından üst çubuğun alt çizgisine kadar kayar */
 .sheet-bg { position: fixed; inset: 0; background: rgba(11,31,58,.28); opacity: 0; transition: opacity .26s ease; z-index: 9; }
-.sheet { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 10; background: var(--sand); border-radius: 18px 18px 0 0; box-shadow: 0 -8px 24px rgba(11,31,58,.16); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; transform: translateY(100%); transition: transform .26s cubic-bezier(.2,.8,.2,1); }
+.sheet { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 10; background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 24px rgba(11,31,58,.16); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; transform: translateY(100%); transition: transform .26s cubic-bezier(.2,.8,.2,1); }
 .sheet-in { max-width: 640px; margin: 0 auto; padding: 18px 16px 28px; }
+.sheet .form { background: none; border-radius: 0; padding: 0; }
 body.sheet-open { overflow: hidden; }
 body.sheet-open .fab { display: none; }
 body.sheet-up .sheet { transform: none; }
