@@ -534,7 +534,8 @@
       <h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>
       <h3>${t('Analiz')}${m.cut ? ` <small>${t('Son 7 gün')}</small>` : ''}</h3><div class="moves-sum">${tiles}</div>
       <h3>${t('Detay')}</h3><div class="moves-list">${ev.map(e => e.html).join('')}</div>
-      <div class="moves-acts">${m.cut ? `<button type="button" class="moves-btn" data-premium><span>${t('Daha fazla gör')}</span></button>` : ''}<button type="button" class="moves-btn" data-share="${esc(rec.id)}">${icon('share')}<span>${t('Paylaş')}</span></button></div></section>`;
+      <div class="moves-acts">${m.cut ? `<button type="button" class="moves-btn" data-premium><span>${t('Daha fazla gör')}</span></button>`
+        : isPremium() ? `<button type="button" class="moves-btn" data-share="${esc(rec.id)}">${icon('share')}<span>${t('Paylaş')}</span></button>` : ''}</div></section>`;
   }
   let movesRun = 0;
   async function renderMoves(box) {
@@ -548,9 +549,8 @@
         if (!r.ok) return '';
         const data = await r.json();
         const m = movesFor(c, data, isPremium());
-        // Paylaşım kartı herkese açık ve her zaman eldeki tüm kontrat verisini özetler
-        const full = movesFor(c, data, true);
-        if (full) shareData[c.id] = { rec: c, m: full };
+        // Paylaşım yalnızca premium'da; kart eldeki tüm kontrat verisini özetler
+        if (m && isPremium()) shareData[c.id] = { rec: c, m };
         return m ? movesHtml(c, m) : '';
       } catch (e) { return ''; }
     }));
