@@ -394,6 +394,7 @@
     $app.insertAdjacentHTML('beforeend', `<div class="sheet-bg"></div><section class="sheet" id="sheet" role="dialog" aria-label="${esc(sec.title)}"><div class="sheet-in">
       ${st ? `<p class="pill big ${st.cls}">${esc(st.text)}</p>` : ''}
       ${sk === 'contract' && rec ? `<p class="muted">${t('Hizmet süresi:')} <b>${durationText(contractDays(rec))}</b></p>` : ''}
+      ${sk === 'contract' && rec ? '<div id="moves"></div>' : ''}
       ${sk === 'reference' && canPickContact() ? `<button type="button" class="btn ghost pick-contact" id="pickc">${icon('user')}${t('Rehberden seç')}</button>` : ''}
       <form id="frm" class="form" novalidate>
         ${sec.fields.map(f => fieldHtml(f, val(f))).join('')}
@@ -403,6 +404,7 @@
         </div>
       </form></div></section>`);
     openSheet();
+    if (sk === 'contract' && rec) loadMoves(rec);
     const frm = document.getElementById('frm');
     const pickc = document.getElementById('pickc');
     if (pickc) pickc.onclick = () => pickContact(frm);
@@ -432,6 +434,48 @@
       db.sections[sk] = db.sections[sk].filter(r => r !== rec);
       save(); toast(t('Silindi')); closeSheet();
     };
+  }
+  // Geminin hareketleri: moves/<IMO>.json dosyasından, kontrat tarihleri içindeki liman uğrakları
+  function hoursText(ms) {
+    const h = Math.max(0, Math.round(ms / 3600000)), d = Math.floor(h / 24), r = h % 24, en = LANG === 'en';
+    const D = n => n + ' ' + (en ? (n === 1 ? 'day' : 'days') : 'gün'), H = n => n + ' ' + (en ? (n === 1 ? 'hour' : 'hours') : 'saat');
+    return d ? (r ? D(d) + ' ' + H(r) : D(d)) : H(r);
+  }
+  const isAnchor = c => c.kind === 'anchor' || /\banch|anchorage/i.test(c.port || '');
+  function movesFor(rec, data) {
+    const day = 86400000, now = Date.now();
+    const cs = parseDate(rec.startDate), ce = rec.endDate ? parseDate(rec.endDate) : null;
+    if (!cs) return null;
+    const from = Math.max(cs.getTime(), Date.parse(data.from) || 0);
+    const to = Math.min(ce ? ce.getTime() + day : now, Date.parse(data.to) || now, now);
+    if (to <= from) return null;
+    const calls = (data.calls || []).map(c => ({ port: c.port, kind: c.kind, a: Date.parse(c.arr) || from, d: c.dep ? Date.parse(c.dep) : null }))
+      .filter(c => c.a < to && (c.d === null || c.d > from))
+      .map(c => Object.assign(c, { s: Math.max(c.a, from), e: Math.min(c.d === null ? to : c.d, to) }))
+      .sort((x, y) => x.a - y.a);
+    if (!calls.length) return null;
+    let port = 0, anch = 0;
+    calls.forEach(c => { if (isAnchor(c)) anch += c.e - c.s; else port += c.e - c.s; });
+    return { calls, from, to, port, anch, sea: Math.max(0, to - from - port - anch) };
+  }
+  function movesHtml(m) {
+    const dt = ms => { const d = new Date(ms); return fmt(d.toISOString().slice(0, 10)) + ' ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+    const sum = [[t('Limanda'), m.port], [t('Demirde'), m.anch], [t('Denizde'), m.sea]].filter(([, v]) => v > 0)
+      .map(([l, v]) => `<span><small>${l}</small><b>${hoursText(v)}</b></span>`).join('');
+    return `<h3>${t('Geminin hareketleri')}</h3><div class="moves-sum">${sum}</div>
+      <div class="moves-list">${m.calls.map(c => `<div class="move"><b>${esc(c.port || '')}${isAnchor(c) ? ` <small>${t('demir')}</small>` : ''}</b>
+        <small>${dt(c.a)} – ${c.d === null ? t('limanda') : dt(c.d)} · ${hoursText(c.e - c.s)}</small></div>`).join('')}</div>`;
+  }
+  async function loadMoves(rec) {
+    const imo = String(rec.imoNumber || '').replace(/\D/g, '');
+    if (imo.length !== 7) return;
+    try {
+      const r = await fetch('moves/' + imo + '.json', { cache: 'no-cache' });
+      if (!r.ok) return;
+      const m = movesFor(rec, await r.json());
+      const box = document.getElementById('moves');
+      if (m && box) { box.className = 'moves'; box.innerHTML = movesHtml(m); }
+    } catch (e) { /* veri yoksa bölüm görünmez */ }
   }
   // Telefon rehberinden kişi seçme (Android'de Chrome; desteklemeyen tarayıcıda düğme görünmez)
   const canPickContact = () => !!(navigator.contacts && navigator.contacts.select && window.ContactsManager);
