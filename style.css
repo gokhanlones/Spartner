@@ -372,9 +372,9 @@ body.peek-open { overflow: hidden; }
 .move-wx.open { display: block; border-bottom: 1px solid #e3e5e8; }
 .move-wx + .move { border-top: 0; }
 /* Saatlik hava tablosu: ikonlar başlık, altında yalnızca değerler */
-.wx { display: grid; grid-template-columns: 74px 1fr 1fr 44px; align-items: center; padding: 5px 0; border-top: 1px solid #e3e5e8; font-size: 11px; line-height: 16px; color: var(--ink); }
-.wx > :nth-child(2), .wx > :nth-child(3) { justify-self: center; }
-.wx > :last-child { justify-self: end; }
+.wx { display: grid; grid-template-columns: 44px 1fr 1fr 1fr; align-items: center; padding: 5px 0; border-top: 1px solid #e3e5e8; font-size: 11px; line-height: 16px; color: var(--ink); }
+.wx > :not(:first-child) { justify-self: center; }
+.wx > :first-child { color: var(--muted); }
 .wx-head { border-top: 0; padding-top: 0; color: var(--soft); }
 .wx-head svg { width: 16px; height: 16px; stroke-width: 1.8; }
 /* Ödüllü reklam yer tutucusu */

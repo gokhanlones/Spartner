@@ -606,24 +606,19 @@
       ev.unshift({ t: n.t, lng: n.lng, html: `<a class="move move-eta" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">ETA</small><b>${place}</b><small>${dt(n.t, n.lng)}</small>${icon('pin')}</a>` });
     }
     // İki olay arası: süre etiketi; saatlik hava durumu varsa etikete dokununca açılır
-    const DIRS = LANG === 'en' ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] : ['K', 'KD', 'D', 'GD', 'G', 'GB', 'B', 'KB'];
     const num = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
+    // İki nokta arası: saatlik liste yerine o aralığın en düşük ve en yüksek dalga, rüzgâr, sıcaklık değerleri
     function gapHtml(newer, older) {
-      const label = hoursText(newer.t - older.t), wx = m.wx || {}, rows = [];
-      const off = newer.lng == null ? null : Math.round(newer.lng / 15);
+      const label = hoursText(newer.t - older.t), wx = m.wx || {}, v = { wh: [], ws: [], t: [] };
       for (let h = Math.floor((newer.t - 1) / 3600000) * 3600000; h > older.t; h -= 3600000) {
         const w = wx[new Date(h).toISOString().slice(0, 13) + ':00Z'];
         if (!w) continue;
-        const d = new Date(off == null ? h : h + off * 3600000), g = off == null ? '' : 'UTC';
-        const when = p2(d[`get${g}Date`]()) + '.' + p2(d[`get${g}Month`]() + 1) + ' ' + p2(d[`get${g}Hours`]()) + ':00';
-        const wave = w.wh != null ? num(w.wh) + ' m' : '–';
-        const wind = w.ws != null ? Math.round(w.ws) + ' kn' + (w.wdir != null ? ' ' + DIRS[Math.round(w.wdir / 45) % 8] : '') : '–';
-        const temp = w.t != null ? Math.round(w.t) + '°C' : '–';
-        rows.push(`<div class="wx"><span>${when}</span><span>${wave}</span><span>${wind}</span><span>${temp}</span></div>`);
+        ['wh', 'ws', 't'].forEach(k => { if (w[k] != null) v[k].push(w[k]); });
       }
-      return rows.length
-        ? `<div class="move-gap"><button type="button" data-wx aria-expanded="false">${label}</button></div><div class="move-wx"><div class="wx wx-head">${icon('clock')}${icon('ripple')}${icon('wind')}${icon('temp')}</div>${rows.join('')}</div>`
-        : `<div class="move-gap"><span>${label}</span></div>`;
+      if (!v.wh.length && !v.ws.length && !v.t.length) return `<div class="move-gap"><span>${label}</span></div>`;
+      const f = { wh: x => num(x) + ' m', ws: x => Math.round(x) + ' kn', t: x => Math.round(x) + '°C' };
+      const row = (name, fn) => `<div class="wx"><span>${name}</span>${['wh', 'ws', 't'].map(k => `<span>${v[k].length ? f[k](fn(...v[k])) : '–'}</span>`).join('')}</div>`;
+      return `<div class="move-gap"><button type="button" data-wx aria-expanded="false">${label}</button></div><div class="move-wx"><div class="wx wx-head"><span></span>${icon('ripple')}${icon('wind')}${icon('temp')}</div>${row('Min', Math.min)}${row('Max', Math.max)}</div>`;
     }
     return `<section class="moves">
       <div class="moves-head"><h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>${!m.cut && isPremium() ? `<button type="button" class="moves-share" data-share="${esc(rec.id)}" aria-label="${t('Paylaş')}">${icon('share')}</button>` : ''}</div>
