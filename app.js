@@ -676,7 +676,6 @@
     }, true);
   }
   // Noktalı dünya haritası: 120×48 ızgara (3°), Natural Earth kara verisinden (kamu malı), yalnızca süs
-  const WORLD_DOTS = 'AAAAAf4P+AAAAAAAAAAAAAAAD+P//ADQAAAYAAAAAAAZL8f/+AAAACADgAAAAAAYvsB/+AAAAgH/9BAAA8ADy/g/4AAMADf///+Ah////64/gAB/z/f/////A////7wcBgDv///////+B///+DAMAAPf//////9cAIP/+DoAACLP/////+BAAAD//j8AACCf/////4DAAAB//7+AAF////////CAAAAf//wAAB////////AAAAAf//wAAB/9e////9AAAAAf//gAAF34d////5AAAAAf/+AAAHBz+///9gAAAAAf/+AAAHCX+///+iAAAAAP/8AAAD4A////8MAAAAAH/4AAAH+Y////+QAAAAAB8IAAAP/+9///+AAAAAAA8AAAAf//+P//8AAAAAAAYEAAAf//fx/fwAAAAAAAcggAAf//Pg8egAAAAAAAHgAAA///vA4fCAAAAAAAAwAAA///8AYHAAAAAAAAAR0AAf//+AYBAAAAAAAAAD8AAP//+AAABAAAAAAAAD/gAEP/8AAIMAAAAAAAAD/gAAH/4AAG4AAAAAAAAH/4AAH/wAACaIAAAAAAAH/+AAD/gAACAHAAAAAAAH//AAD/gAAAwDgAAAAAAD//AAD/gAAAAAAAAAAAAB/+AAD/yAAAAZAAAAAAAA/+AAD/mAAAB9gAAAAAAAf+AAD/EAAAD/gAAAAAAAf8AAB/MAAAP/wAAAAAAA/wAAB+AAAAP/4AAAAAAA/wAAB+AAAAP/4AAAAAAA/gAAA8AAAAH/4AAAAAAA/AAAAgAAAAEDwAAAAAAB+AAAAAAAAAABwCAAAAAB4AAAAAAAAAAAACAAAAAAwAAAAAAAAAAAAEAAAAABwAAAAAAAAAAAAIAAAAABgAAAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
   // Paylaşım kartının arka plan fotoğrafı: img/share-bg.png (yoksa .jpg); ikisi de yoksa lacivert zemin
   let shareBg;
   function loadShareBg() {
@@ -684,7 +683,7 @@
     const tryLoad = src => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; });
     return tryLoad('img/share-bg.png').then(im => im || tryLoad('img/share-bg.jpg')).then(im => (shareBg = im));
   }
-  // Instagram hikâyesi boyutunda kontrat özeti: fotoğraf üstünde arkası şeffaf kartlar (rota, konum ve isim yok)
+  // Instagram hikâyesi boyutunda kontrat özeti: fotoğraf üstünde arkası şeffaf kartlar (rota, konum, isim, gemi adı ve tarih yok)
   async function cardCanvas(rec, m) {
     const W = 1080, H = 1920, cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
@@ -696,23 +695,11 @@
     } else {
       const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b1f3a'); bg.addColorStop(1, '#12294a');
       g.fillStyle = bg; g.fillRect(0, 0, W, H);
-      const bin = atob(WORLD_DOTS), C = 120, R = 48, mw = W - 160, sp = mw / C, my = 260;
-      g.fillStyle = 'rgba(201,162,74,0.22)';
-      for (let i = 0; i < C * R; i++) if (bin.charCodeAt(i >> 3) & (128 >> (i & 7))) { g.beginPath(); g.arc(80 + (i % C + 0.5) * sp, my + (Math.floor(i / C) + 0.5) * sp, sp * 0.3, 0, 7); g.fill(); }
     }
-    // Kartların okunması için alt kısım hafifçe koyulaşır
-    const sh = g.createLinearGradient(0, H * 0.4, 0, H); sh.addColorStop(0, 'rgba(6,16,32,0)'); sh.addColorStop(1, 'rgba(6,16,32,0.55)');
-    g.fillStyle = sh; g.fillRect(0, 0, W, H);
+    // Fotoğraf üstünde kartların okunması için hafif koyulaştırma
+    if (img) { g.fillStyle = 'rgba(6,16,32,0.25)'; g.fillRect(0, 0, W, H); }
     const font = (w, size) => { g.font = `${w} ${size}px ${F}`; };
     const spacing = v => { if ('letterSpacing' in g) g.letterSpacing = v + 'px'; };
-    // Gemi adı ve tarih, üstte
-    g.textAlign = 'left'; g.fillStyle = '#ffffff'; font(700, 60);
-    let vn = String(rec.vesselName || ''); while (g.measureText(vn).width > W - 160 && vn.length > 4) vn = vn.slice(0, -2) + '…';
-    g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 16;
-    g.fillText(vn, 80, 900);
-    font(400, 32); g.fillStyle = 'rgba(255,255,255,0.85)';
-    g.fillText(`${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}`, 80, 950);
-    g.shadowBlur = 0; g.shadowColor = 'transparent';
     // Görünen aralıktaki en düşük ve en yüksek değerler
     const mn = {}, mx = {};
     Object.entries(m.wx || {}).forEach(([key, w]) => {
@@ -741,7 +728,9 @@
       lines.forEach((l, i) => g.fillText(l, cx, y + 120 + size + i * (size + 8)));
     };
     const X = 60, G = 24, IW = W - 2 * X;
-    let y = 1000;
+    // Kartlar dikeyde ortada
+    const hasWx = mx.wh != null || mx.t != null || mx.ws != null;
+    let y = Math.round((H - (230 + 260 + G + (hasWx ? 210 + G : 0))) / 2);
     const w2 = (IW - G) / 2, w3 = (IW - 2 * G) / 3;
     box(X, y, w2, 230, 'globe', t('Ülke'), [String(m.countries)], true);
     box(X + w2 + G, y, w2, 230, 'pin', t('Liman'), [String(m.ports || 0)], true);
@@ -750,7 +739,7 @@
     box(X + w3 + G, y, w3, 260, 'anchor', t('Demir'), dur(m.anch));
     box(X + 2 * (w3 + G), y, w3, 260, 'propeller', t('Seyir'), dur(m.sea));
     y += 260 + G;
-    if (mx.wh != null || mx.t != null || mx.ws != null) {
+    if (hasWx) {
       box(X, y, w3, 210, 'ripple', 'Min / Max', [rng('wh', nf, ' m')]);
       box(X + w3 + G, y, w3, 210, 'temp', 'Min / Max', [rng('t', v => String(Math.round(v)).replace('-', '−'), '°C')]);
       box(X + 2 * (w3 + G), y, w3, 210, 'wind', 'Min / Max', [rng('ws', v => Math.round(v), ' kn')]);
