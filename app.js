@@ -828,21 +828,20 @@
     db.sections.contract.forEach(c => { const k = c[key] || t('Belirtilmemiş'); m[k] = (m[k] || 0) + servedDays(c); });
     return Object.entries(m).sort((a, b) => b[1] - a[1]);
   }
-  const COLORS = ['#0b1f3a', '#c9a24a', '#3e6ea8', '#8fb0d8', '#8a6a1f', '#5b6676', '#1b7c83', '#d9a21b', '#2a4a78', '#b9c4d2'];
-  function donut(entries) {
-    const total = entries.reduce((s, e) => s + e[1], 0) || 1;
-    let acc = 0; const r = 15.9155;
-    const segs = entries.map((e, i) => {
-      const pct = e[1] / total * 100;
-      const seg = `<circle r="${r}" cx="21" cy="21" fill="transparent" stroke="${COLORS[i % COLORS.length]}" stroke-width="6" stroke-dasharray="${pct} ${100 - pct}" stroke-dashoffset="${25 - acc}"></circle>`;
-      acc += pct; return seg;
-    }).join('');
-    return `<svg viewBox="0 0 42 42" class="donut" role="img">${segs}</svg>`;
+  // Süreyi sayılar büyük, birimler küçük olacak şekilde yazar
+  function durHtml(days) {
+    const w = durationText(days).split(' '); let h = '';
+    for (let i = 0; i < w.length; i += 2) h += `<span class="du"><b>${w[i]}</b> ${esc(w[i + 1])}</span> `;
+    return h.trim();
   }
+  function pct(n) { return LANG === 'tr' ? '%' + n : n + '%'; }
   function chartBlock(title, entries) {
     if (!entries.length) return '';
     const total = entries.reduce((s, e) => s + e[1], 0) || 1;
-    return `<div class="panel"><h3>${esc(title)}</h3><div class="chart">${donut(entries)}<ul class="legend">${entries.map((e, i) => `<li><i style="background:${COLORS[i % COLORS.length]}"></i><span>${esc(e[0])}</span><b>${durationText(e[1])}</b><small>%${Math.round(e[1] / total * 100)}</small></li>`).join('')}</ul></div></div>`;
+    return `<div class="panel an-group"><h3>${esc(title)}</h3>${entries.map(e => {
+      const p = Math.round(e[1] / total * 100);
+      return `<div class="an-row"><span class="an-name">${esc(e[0])}</span><b>${pct(p)}</b><small>${durationText(e[1])}</small><i><u style="width:${Math.max(p, 2)}%"></u></i></div>`;
+    }).join('')}</div>`;
   }
   function analysisPage() {
     setHeader(t('Analiz'), true);
@@ -852,13 +851,16 @@
     const vessels = new Set(cs.map(c => c.vesselName)).size;
     const longest = cs.reduce((m, c) => contractDays(c) > contractDays(m) ? c : m, cs[0]);
     $app.innerHTML = `
-      <div class="stats">
-        <div><b>${durationText(total)}</b><small>${t('Toplam deniz hizmeti')}</small></div>
-        <div><b>${cs.length}</b><small>${t('Sözleşme')}</small></div>
-        <div><b>${vessels}</b><small>${t('Farklı gemi')}</small></div>
-        <div><b>${durationText(Math.round(total / cs.length))}</b><small>${t('Ortalama sözleşme')}</small></div>
+      <div class="an-hero">
+        <small>${t('Toplam deniz hizmeti')}</small>
+        <div class="an-total">${durHtml(total)}</div>
+        <div class="an-mini">
+          <div><b>${cs.length}</b><small>${t('Sözleşme')}</small></div>
+          <div><b>${vessels}</b><small>${t('Farklı gemi')}</small></div>
+          <div><span>${durHtml(Math.round(total / cs.length))}</span><small>${t('Ortalama sözleşme')}</small></div>
+        </div>
       </div>
-      <p class="muted">${t('En uzun sözleşme:')} <b>${esc(longest.vesselName)}</b> (${durationText(contractDays(longest))})</p>
+      <div class="panel an-long"><small>${t('En uzun sözleşme')}</small><b>${esc(longest.vesselName || '')}</b><span>${durationText(contractDays(longest))}</span></div>
       ${chartBlock(t('Gemi tipine göre'), groupDays('vesselType'))}
       ${chartBlock(t('Rütbeye göre'), groupDays('rank'))}
       ${chartBlock(t('Bayrağa göre'), groupDays('flag'))}
