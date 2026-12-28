@@ -294,10 +294,12 @@ body.is-auth .container { padding-top: 0; padding-bottom: 32px; max-width: 420px
 .moves-ship small { font-size: 13px; font-weight: 400; color: var(--muted); }
 .move .ev-k { font-size: 11px; color: var(--gold-ink, var(--muted)); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
 .moves h3 { margin: 16px 0 10px; font-size: 16px; font-weight: 700; }
-.moves-sum { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.moves-sum span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
-.moves-sum small { font-size: 12px; color: var(--muted); }
-.moves-sum b { font-size: 14px; font-weight: 600; }
+.moves-sum { margin-bottom: 10px; }
+.sum-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 9px 0; border-top: 1px solid #e3e5e8; }
+.sum-row:first-child { border-top: 0; padding-top: 2px; }
+.sum-row span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sum-row svg { width: 18px; height: 18px; color: var(--gold-ink); }
+.sum-row b { font-size: 13px; font-weight: 600; white-space: nowrap; }
 .move { display: flex; flex-direction: column; gap: 2px; padding: 9px 0; border-top: 1px solid #e3e5e8; }
 .move:first-child { border-top: 0; }
 .move b { font-size: 14px; font-weight: 600; }
