@@ -676,19 +676,16 @@
     }, true);
   }
   // Noktalı dünya haritası: 120×48 ızgara (3°), Natural Earth kara verisinden (kamu malı), yalnızca süs
-  // Paylaşım kartının arka plan fotoğrafı: img/share-bg.png (yoksa .jpg); ikisi de yoksa lacivert zemin
-  let shareBg;
-  function loadShareBg() {
-    if (shareBg !== undefined) return Promise.resolve(shareBg);
-    const tryLoad = src => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; });
-    return tryLoad('img/share-bg.png').then(im => im || tryLoad('img/share-bg.jpg')).then(im => (shareBg = im));
-  }
+  // Paylaşım kartının görselleri: arka plan img/share-bg.png (yoksa .jpg; ikisi de yoksa lacivert zemin) ve üstteki img/sign-off.png damgası
+  const imgCache = {};
+  const loadImg = src => imgCache[src] || (imgCache[src] = new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; }));
+  const loadShareBg = () => loadImg('img/share-bg.png').then(im => im || loadImg('img/share-bg.jpg'));
   // Instagram hikâyesi boyutunda kontrat özeti: fotoğraf üstünde arkası şeffaf kartlar (rota, konum, isim, gemi adı ve tarih yok)
   async function cardCanvas(rec, m) {
     const W = 1080, H = 1920, cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const g = cv.getContext('2d'), F = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-    const img = await loadShareBg();
+    const [img, stamp] = await Promise.all([loadShareBg(), loadImg('img/sign-off.png')]);
     if (img) {
       const k = Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k;
       g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
@@ -712,8 +709,7 @@
     const box = (x, y, w, h, ic, title, lines, big) => {
       const r = 28;
       g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
-      g.fillStyle = 'rgba(11,31,58,0.42)'; g.fill();
-      g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 2; g.stroke();
       const cx = x + w / 2; g.textAlign = 'center';
       font(500, 28); g.fillStyle = 'rgba(255,255,255,0.75)'; spacing(1); g.fillText(title, cx, y + 50); spacing(0);
       g.save(); g.translate(cx - 24, y + 70); g.scale(2, 2); g.strokeStyle = '#d9b45e'; g.lineWidth = 1.8; g.lineCap = 'round'; g.lineJoin = 'round';
@@ -730,7 +726,10 @@
     const X = 60, G = 24, IW = W - 2 * X;
     // Kartlar dikeyde ortada
     const hasWx = mx.wh != null || mx.t != null || mx.ws != null;
-    let y = Math.round((H - (230 + 260 + G + (hasWx ? 210 + G : 0))) / 2);
+    const SW = 760, SH = stamp ? Math.round(SW * stamp.height / stamp.width) : 0, SG = stamp ? 70 : 0;
+    let y = Math.round((H - (SH + SG + 230 + 260 + G + (hasWx ? 210 + G : 0))) / 2);
+    // Üstte SIGN OFF damgası
+    if (stamp) { g.drawImage(stamp, (W - SW) / 2, y, SW, SH); y += SH + SG; }
     const w2 = (IW - G) / 2, w3 = (IW - 2 * G) / 3;
     box(X, y, w2, 230, 'globe', t('Ülke'), [String(m.countries)], true);
     box(X + w2 + G, y, w2, 230, 'pin', t('Liman'), [String(m.ports || 0)], true);
