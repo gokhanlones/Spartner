@@ -536,7 +536,9 @@
       return off == null ? txt : `${txt} <span class="tz">UTC${off < 0 ? '−' : '+'}${Math.abs(off)}</span>`;
     };
     // Analiz: ikon ve değer; üst sıra süreler, alt sıra görünen aralıktaki en yüksek dalga, sıcaklık, rüzgâr
-    const cell = (ic, v, l, head) => `<span aria-label="${l}: ${v}"><small>${head}</small>${icon(ic)}<b>${v}</b></span>`;
+    const cell = (ic, v, l, head, html) => `<span aria-label="${l}: ${v}"><small>${head}</small>${icon(ic)}<b>${html || v}</b></span>`;
+    // Süre iki satır: gün üstte, saat altta (gün yoksa yalnızca saat)
+    const dur = ms => { const txt = hoursText(ms), i = txt.indexOf(' ', txt.indexOf(' ') + 1); return i > 0 ? txt.slice(0, i) + '<br>' + txt.slice(i + 1) : txt; };
     // Görünen aralıktaki en düşük ve en yüksek dalga, sıcaklık, rüzgâr
     const mn = { wh: null, t: null, ws: null }, mx = { wh: null, t: null, ws: null };
     Object.entries(m.wx || {}).forEach(([k, w]) => {
@@ -551,7 +553,7 @@
     const neg = v => String(v).replace('-', '−');
     const fmtWh = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
     const range = (f, fmt, unit) => mx[f] == null ? '–' : `${fmt(mn[f])} / ${fmt(mx[f])}${unit}`;
-    const tiles = `<div class="sum-row">${cell('flag', hoursText(m.port), t('Limanda'), t('Liman'))}${cell('anchor', hoursText(m.anch), t('Demirde'), t('Demir'))}${cell('propeller', hoursText(m.sea), t('Denizde'), t('Seyir'))}</div>`
+    const tiles = `<div class="sum-row">${cell('flag', hoursText(m.port), t('Limanda'), t('Liman'), dur(m.port))}${cell('anchor', hoursText(m.anch), t('Demirde'), t('Demir'), dur(m.anch))}${cell('propeller', hoursText(m.sea), t('Denizde'), t('Seyir'), dur(m.sea))}</div>`
       + (mx.wh != null || mx.t != null || mx.ws != null
         ? `<div class="sum-row">${cell('ripple', range('wh', fmtWh, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', range('t', v => neg(Math.round(v)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', range('ws', v => Math.round(v), ' kn'), t('Rüzgâr'), 'Min / Max')}</div>`
         : '');
