@@ -677,55 +677,93 @@
   }
   // Noktalı dünya haritası: 120×48 ızgara (3°), Natural Earth kara verisinden (kamu malı), yalnızca süs
   const WORLD_DOTS = 'AAAAAf4P+AAAAAAAAAAAAAAAD+P//ADQAAAYAAAAAAAZL8f/+AAAACADgAAAAAAYvsB/+AAAAgH/9BAAA8ADy/g/4AAMADf///+Ah////64/gAB/z/f/////A////7wcBgDv///////+B///+DAMAAPf//////9cAIP/+DoAACLP/////+BAAAD//j8AACCf/////4DAAAB//7+AAF////////CAAAAf//wAAB////////AAAAAf//wAAB/9e////9AAAAAf//gAAF34d////5AAAAAf/+AAAHBz+///9gAAAAAf/+AAAHCX+///+iAAAAAP/8AAAD4A////8MAAAAAH/4AAAH+Y////+QAAAAAB8IAAAP/+9///+AAAAAAA8AAAAf//+P//8AAAAAAAYEAAAf//fx/fwAAAAAAAcggAAf//Pg8egAAAAAAAHgAAA///vA4fCAAAAAAAAwAAA///8AYHAAAAAAAAAR0AAf//+AYBAAAAAAAAAD8AAP//+AAABAAAAAAAAD/gAEP/8AAIMAAAAAAAAD/gAAH/4AAG4AAAAAAAAH/4AAH/wAACaIAAAAAAAH/+AAD/gAACAHAAAAAAAH//AAD/gAAAwDgAAAAAAD//AAD/gAAAAAAAAAAAAB/+AAD/yAAAAZAAAAAAAA/+AAD/mAAAB9gAAAAAAAf+AAD/EAAAD/gAAAAAAAf8AAB/MAAAP/wAAAAAAA/wAAB+AAAAP/4AAAAAAA/wAAB+AAAAP/4AAAAAAA/gAAA8AAAAH/4AAAAAAA/AAAAgAAAAEDwAAAAAAB+AAAAAAAAAABwCAAAAAB4AAAAAAAAAAAACAAAAAAwAAAAAAAAAAAAEAAAAABwAAAAAAAAAAAAIAAAAABgAAAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-  const CARD_ICONS = {
-    sea: 'M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2',
-    anchor: 'M12 7.5V21M5 13a7 7 0 0 0 14 0M8 11h8M14.5 5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0',
-    port: 'M5 21V4M5 4h11l-2 4 2 4H5'
-  };
-  const cardName = () => { const p = db.sections.personal[0], u = window.MCAuth && MCAuth.user; return ((p && [p.name, p.surname].filter(Boolean).join(' ')) || (u && u.name) || '').trim(); };
-  // Instagram hikâyesi boyutunda kontrat özeti (rota veya konum yok, yalnızca toplamlar)
-  function cardCanvas(rec, m) {
+  // Paylaşım kartının arka plan fotoğrafı: img/share-bg.png (yoksa .jpg); ikisi de yoksa lacivert zemin
+  let shareBg;
+  function loadShareBg() {
+    if (shareBg !== undefined) return Promise.resolve(shareBg);
+    const tryLoad = src => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; });
+    return tryLoad('img/share-bg.png').then(im => im || tryLoad('img/share-bg.jpg')).then(im => (shareBg = im));
+  }
+  // Instagram hikâyesi boyutunda kontrat özeti: fotoğraf üstünde arkası şeffaf kartlar (rota, konum ve isim yok)
+  async function cardCanvas(rec, m) {
     const W = 1080, H = 1920, cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const g = cv.getContext('2d'), F = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b1f3a'); bg.addColorStop(1, '#12294a');
-    g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    // Soluk dünya haritası
-    const bin = atob(WORLD_DOTS), C = 120, R = 48, mw = W - 160, sp = mw / C, my = 570;
-    g.fillStyle = 'rgba(201,162,74,0.24)';
-    for (let i = 0; i < C * R; i++) if (bin.charCodeAt(i >> 3) & (128 >> (i & 7))) { g.beginPath(); g.arc(80 + (i % C + 0.5) * sp, my + (Math.floor(i / C) + 0.5) * sp, sp * 0.3, 0, 7); g.fill(); }
-    g.strokeStyle = '#c9a24a'; g.lineWidth = 4; g.strokeRect(60, 60, W - 120, H - 120);
-    g.textAlign = 'center';
-    const text = (s, y, size, color, weight, spacing) => {
-      g.font = `${weight || 400} ${size}px ${F}`; g.fillStyle = color;
-      if ('letterSpacing' in g) g.letterSpacing = (spacing || 0) + 'px';
-      let str = String(s); while (g.measureText(str).width > W - 200 && str.length > 4) str = str.slice(0, -2) + '…';
-      g.fillText(str, W / 2, y);
-      if ('letterSpacing' in g) g.letterSpacing = '0px';
-    };
-    text('MARITIME CAREER', 200, 34, '#c9a24a', 600, 8);
-    text(cardName() || rec.vesselName || '', 390, 78, '#ffffff', 700);
-    text(`${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}`, 460, 36, '#a9b6c8', 400);
-    const days = ms => Math.round(ms / 86400000);
-    text(String(m.countries), 760, 220, '#c9a24a', 700);
-    text((LANG === 'en' ? (m.countries === 1 ? 'country' : 'countries') : 'ülke').toUpperCase(), 840, 38, '#ffffff', 600, 6);
-    const rows = [['sea', t('Denizde'), days(m.sea)], ['anchor', t('Demirde'), days(m.anch)], ['port', t('Limanda'), days(m.port)]];
-    rows.forEach(([ic, l, v], i) => {
-      const y = 1100 + i * 210, x = 360;
-      g.strokeStyle = '#23395c'; g.lineWidth = 2; g.beginPath(); g.moveTo(160, y - 110); g.lineTo(W - 160, y - 110); g.stroke();
-      // İkon: altın çerçeveli daire içinde
-      g.save(); g.strokeStyle = '#c9a24a'; g.lineWidth = 3; g.beginPath(); g.arc(250, y - 14, 58, 0, 7); g.stroke();
-      g.translate(250 - 36, y - 14 - 36); g.scale(3, 3); g.lineWidth = 1.8; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(new Path2D(CARD_ICONS[ic])); g.restore();
-      g.textAlign = 'left';
-      g.font = `700 84px ${F}`; g.fillStyle = '#ffffff'; g.fillText(`${v} ${LANG === 'en' ? (v === 1 ? 'day' : 'days') : 'gün'}`, x, y);
-      g.font = `600 30px ${F}`; g.fillStyle = '#a9b6c8'; if ('letterSpacing' in g) g.letterSpacing = '5px'; g.fillText(l.toUpperCase(), x + 4, y + 50); if ('letterSpacing' in g) g.letterSpacing = '0px';
-      g.textAlign = 'center';
+    const img = await loadShareBg();
+    if (img) {
+      const k = Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k;
+      g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+    } else {
+      const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0b1f3a'); bg.addColorStop(1, '#12294a');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      const bin = atob(WORLD_DOTS), C = 120, R = 48, mw = W - 160, sp = mw / C, my = 260;
+      g.fillStyle = 'rgba(201,162,74,0.22)';
+      for (let i = 0; i < C * R; i++) if (bin.charCodeAt(i >> 3) & (128 >> (i & 7))) { g.beginPath(); g.arc(80 + (i % C + 0.5) * sp, my + (Math.floor(i / C) + 0.5) * sp, sp * 0.3, 0, 7); g.fill(); }
+    }
+    // Kartların okunması için alt kısım hafifçe koyulaşır
+    const sh = g.createLinearGradient(0, H * 0.4, 0, H); sh.addColorStop(0, 'rgba(6,16,32,0)'); sh.addColorStop(1, 'rgba(6,16,32,0.55)');
+    g.fillStyle = sh; g.fillRect(0, 0, W, H);
+    const font = (w, size) => { g.font = `${w} ${size}px ${F}`; };
+    const spacing = v => { if ('letterSpacing' in g) g.letterSpacing = v + 'px'; };
+    // Gemi adı ve tarih, üstte
+    g.textAlign = 'left'; g.fillStyle = '#ffffff'; font(700, 60);
+    let vn = String(rec.vesselName || ''); while (g.measureText(vn).width > W - 160 && vn.length > 4) vn = vn.slice(0, -2) + '…';
+    g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 16;
+    g.fillText(vn, 80, 1020);
+    font(400, 32); g.fillStyle = 'rgba(255,255,255,0.85)';
+    g.fillText(`${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}`, 80, 1070);
+    g.shadowBlur = 0; g.shadowColor = 'transparent';
+    // Görünen aralıktaki en düşük ve en yüksek değerler
+    const mn = {}, mx = {};
+    Object.entries(m.wx || {}).forEach(([key, w]) => {
+      const hh = Date.parse(key); if (hh < m.from || hh > m.to) return;
+      ['wh', 't', 'ws'].forEach(f => { if (w[f] == null) return; if (mx[f] == null || w[f] > mx[f]) mx[f] = w[f]; if (mn[f] == null || w[f] < mn[f]) mn[f] = w[f]; });
     });
+    const nf = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
+    const rng = (f, fn, u) => mx[f] == null ? '–' : `${fn(mn[f])} / ${fn(mx[f])}${u}`;
+    const dur = ms => { const txt = hoursText(ms), i = txt.indexOf(' ', txt.indexOf(' ') + 1); return i > 0 ? [txt.slice(0, i), txt.slice(i + 1)] : [txt]; };
+    const box = (x, y, w, h, ic, title, lines, big) => {
+      const r = 28;
+      g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+      g.fillStyle = 'rgba(11,31,58,0.42)'; g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.stroke();
+      const cx = x + w / 2; g.textAlign = 'center';
+      font(500, 28); g.fillStyle = 'rgba(255,255,255,0.75)'; spacing(1); g.fillText(title, cx, y + 50); spacing(0);
+      g.save(); g.translate(cx - 24, y + 70); g.scale(2, 2); g.strokeStyle = '#d9b45e'; g.lineWidth = 1.8; g.lineCap = 'round'; g.lineJoin = 'round';
+      const tmp = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); tmp.innerHTML = ICON_PATHS[ic] || '';
+      tmp.querySelectorAll('path').forEach(p => g.stroke(new Path2D(p.getAttribute('d'))));
+      tmp.querySelectorAll('circle').forEach(c => { g.beginPath(); g.arc(+c.getAttribute('cx'), +c.getAttribute('cy'), +c.getAttribute('r'), 0, 7); g.stroke(); });
+      tmp.querySelectorAll('rect').forEach(rc => g.strokeRect(+rc.getAttribute('x'), +rc.getAttribute('y'), +rc.getAttribute('width'), +rc.getAttribute('height')));
+      g.restore();
+      g.fillStyle = '#ffffff';
+      const size = big ? 64 : (lines.length > 1 ? 40 : 38);
+      font(700, size);
+      lines.forEach((l, i) => g.fillText(l, cx, y + 120 + size + i * (size + 8)));
+    };
+    const X = 60, G = 24, IW = W - 2 * X;
+    let y = 1120;
+    const w2 = (IW - G) / 2, w3 = (IW - 2 * G) / 3;
+    box(X, y, w2, 230, 'globe', t('Ülke'), [String(m.countries)], true);
+    box(X + w2 + G, y, w2, 230, 'pin', t('Liman'), [String(m.ports || 0)], true);
+    y += 230 + G;
+    box(X, y, w3, 260, 'flag', t('Karada'), dur(m.port));
+    box(X + w3 + G, y, w3, 260, 'anchor', t('Demir'), dur(m.anch));
+    box(X + 2 * (w3 + G), y, w3, 260, 'propeller', t('Seyir'), dur(m.sea));
+    y += 260 + G;
+    if (mx.wh != null || mx.t != null || mx.ws != null) {
+      box(X, y, w3, 210, 'ripple', 'Min / Max', [rng('wh', nf, ' m')]);
+      box(X + w3 + G, y, w3, 210, 'temp', 'Min / Max', [rng('t', v => String(Math.round(v)).replace('-', '−'), '°C')]);
+      box(X + 2 * (w3 + G), y, w3, 210, 'wind', 'Min / Max', [rng('ws', v => Math.round(v), ' kn')]);
+    }
+    // Uygulama adı, sağ altta küçük
+    g.textAlign = 'right'; font(600, 28); g.fillStyle = 'rgba(255,255,255,0.8)'; spacing(3);
+    g.fillText('MARITIME CAREER', W - 60, H - 60); spacing(0);
     return cv;
   }
   async function shareCard(d) {
     if (!d) return;
-    const blob = await new Promise(r => cardCanvas(d.rec, d.m).toBlob(r, 'image/png'));
+    const card = await cardCanvas(d.rec, d.m);
+    const blob = await new Promise(r => card.toBlob(r, 'image/png'));
     if (!blob) return toast(t('Görsel hazırlanamadı'));
     const name = 'maritime-career-' + String(d.rec.vesselName || 'kontrat').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.png';
     const file = new File([blob], name, { type: 'image/png' });
