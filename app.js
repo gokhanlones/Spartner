@@ -935,11 +935,11 @@
     $app.innerHTML = `
       <button type="button" class="lang-btn no-print" id="cvlang" aria-haspopup="dialog"><span>${t('CV dili')}</span><b>${CV_LANGS[lang]}</b>${icon('back')}</button>
       <div class="paper-wrap" id="paper-wrap"><div class="paper" id="paper"><article class="cv cv-pdf" id="cv" lang="${lang}">
-        <header class="cv-head"><div>
+        <header class="cv-head">${cvPhoto(p) ? `<img class="cv-photo" src="${esc(cvPhoto(p))}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer">` : ''}<div>
           <h1>${esc(p ? p.name + ' ' + p.surname : t('Ad Soyad'))}</h1>
           <p>${esc(contracts[0] ? contracts[0].rank : '')}</p>
           <p class="cv-contact">${[c && c.phoneNumber ? (c.country ? c.country.split(' ').pop() + ' ' : '') + c.phoneNumber : '', c && c.email, c && c.website, c && [c.cityRes, c.countryRes].filter(Boolean).join(', ')].filter(Boolean).map(esc).join(' · ')}</p>
-        </div>${cvPhoto(p) ? `<img class="cv-photo" src="${esc(cvPhoto(p))}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer">` : ''}</header>
+        </div></header>
         ${cvSummary(contracts, durDays, L, lang)}
         ${p ? sec(L.personal, `<dl>${[[L.dob, fmt(p.dateBirth)], [L.nat, p.nationality], [L.pob, [p.placeOfBirth, p.countryOfBirth].filter(Boolean).join(', ')], [L.native, p.nativeLanguage]].filter(x => x[1]).map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`) : ''}
         ${sec(L.suff, cvDocTable(['', '', L.issued, L.expiry], inc('sufficiency').map(x => [x.sufficiencyName, '', fmt(x.startDate), exp(x, 'endDate')])))}
