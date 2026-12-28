@@ -507,9 +507,13 @@
   }
   // Geminin hareketleri: moves/<IMO>.json dosyasından, kontrat tarihleri içindeki liman uğrakları
   function hoursText(ms) {
-    const h = Math.max(0, Math.round(ms / 3600000)), d = Math.floor(h / 24), r = h % 24, en = LANG === 'en';
-    const D = n => n + ' ' + (en ? (n === 1 ? 'day' : 'days') : 'gün'), H = n => n + ' ' + (en ? (n === 1 ? 'hour' : 'hours') : 'saat');
-    return d ? (r ? D(d) + ' ' + H(r) : D(d)) : H(r);
+    // Gün, saat ve dakika; sıfır olan parça yazılmaz (ör. "3 gün 11 sa 52 dk")
+    const mins = Math.max(0, Math.round(ms / 60000)), d = Math.floor(mins / 1440), h = Math.floor(mins % 1440 / 60), mi = mins % 60, en = LANG === 'en';
+    const parts = [];
+    if (d) parts.push(d + ' ' + (en ? (d === 1 ? 'day' : 'days') : 'gün'));
+    if (h) parts.push(h + ' ' + (en ? 'h' : 'sa'));
+    if (mi || !parts.length) parts.push(mi + ' ' + (en ? 'min' : 'dk'));
+    return parts.join(' ');
   }
   const isAnchor = c => c.kind === 'anchor' || /\banch|anchorage/i.test(c.port || '');
   const FREE_DAYS = 7;
