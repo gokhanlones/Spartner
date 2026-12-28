@@ -679,7 +679,10 @@
   // Paylaşım kartının görselleri: arka plan img/share-bg.png (yoksa .jpg; ikisi de yoksa lacivert zemin) ve üstteki img/sign-off.png damgası
   const imgCache = {};
   const loadImg = src => imgCache[src] || (imgCache[src] = new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; }));
-  const loadShareBg = () => loadImg('img/share-bg.png').then(im => im || loadImg('img/share-bg.jpg'));
+  // Arka plan her paylaşımda yeniden sorulur (önbellekteki eski fotoğraf kullanılmasın diye); sırayla .png ve .jpg denenir
+  const freshImg = src => fetch(src, { cache: 'no-cache' }).then(r => r.ok ? r.blob() : null).catch(() => null)
+    .then(b => b ? new Promise(res => { const u = URL.createObjectURL(b), im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = u; }) : null);
+  const loadShareBg = () => freshImg('img/share-bg.png').then(im => im || freshImg('img/share-bg.jpg'));
   // Instagram hikâyesi boyutunda kontrat özeti: fotoğraf üstünde arkası şeffaf kartlar (rota, konum, isim, gemi adı ve tarih yok)
   async function cardCanvas(rec, m) {
     const W = 1080, H = 1920, cv = document.createElement('canvas');
