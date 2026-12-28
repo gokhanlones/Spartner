@@ -591,12 +591,13 @@
       const anc = isAnchor(c);
       const name = esc(c.port || c.near || '');
       const place = name || t('Demir yeri');
-      const tag = anc && name ? ` <small>${t('demir')}</small>` : '';
+      // Demir yeri çapa, liman bayrak ikonuyla; yazı yok
+      const tag = `<span class="kind" title="${anc ? t('Demir') : t('Liman')}">${icon(anc ? 'anchor' : 'flag')}</span>`;
       // Haritada yerin adı aratılır; AIS konumu gösterilmez
       const q = name ? mapQuery(c.port || c.near, c.cc) : '';
       const row = (k, ms) => q
-        ? `<a class="move" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">${k}</small><b>${place}${tag}</b><small>${dt(ms, c.lng)}</small>${icon('pin')}</a>`
-        : `<div class="move"><small class="ev-k">${k}</small><b>${place}${tag}</b><small>${dt(ms, c.lng)}</small></div>`;
+        ? `<a class="move" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">${k}</small><b>${tag}${place}</b><small>${dt(ms, c.lng)}</small>${icon('pin')}</a>`
+        : `<div class="move"><small class="ev-k">${k}</small><b>${tag}${place}</b><small>${dt(ms, c.lng)}</small></div>`;
       if (c.a >= m.from) ev.push({ t: c.a, lng: c.lng, html: row(t('Varış'), c.a) });
       if (c.d !== null && c.d <= m.to) ev.push({ t: c.d, lng: c.lng, html: row(t('Kalkış'), c.d) });
     });
