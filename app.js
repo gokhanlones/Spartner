@@ -729,10 +729,10 @@
       const val = l => keepCase ? l : up(l);
       const vs = Math.min(...lines.map(l => fit(val(l), 800, lines.length > 1 ? 40 : 54, maxW)));
       font(800, vs); lines.forEach((l, i) => g.fillText(val(l), cx, vy + vs + i * (vs + 6)));
-      const ts = fit(up(title), 700, 26, maxW); spacing(2);
+      fit(up(title), 700, 26, maxW - 24); spacing(1);
       g.fillText(up(title), cx, y + h - p - 30); spacing(0);
     };
-    const X = 60, G = 24, IW = W - 2 * X, H1 = 270, H2 = 320, H3 = 270;
+    const X = 60, G = 24, IW = W - 2 * X, H1 = 270, H2 = 320, H3 = 300;
     const hasWx = mx.wh != null || mx.t != null || mx.ws != null;
     // Kartlar dikeyde ortada; SIGN OFF damgası onların epey üstünde
     let y = Math.round((H - (H1 + H2 + G + (hasWx ? H3 + G : 0))) / 2);
@@ -746,9 +746,9 @@
     box(X + 2 * (w3 + G), y, w3, H2, 'propeller', t('Seyir'), dur(m.sea));
     y += H2 + G;
     if (hasWx) {
-      box(X, y, w3, H3, 'ripple', t('Dalga') + ' min/max', [rng('wh', nf, ' m')], true);
-      box(X + w3 + G, y, w3, H3, 'temp', t('Sıcaklık') + ' min/max', [rng('t', v => String(Math.round(v)).replace('-', '−'), '°C')], true);
-      box(X + 2 * (w3 + G), y, w3, H3, 'wind', t('Rüzgâr') + ' min/max', [rng('ws', v => Math.round(v), ' kn')], true);
+      box(X, y, w3, H3, 'ripple', up(t('Dalga')) + ' MIN/MAX', [rng('wh', nf, ' m')], true);
+      box(X + w3 + G, y, w3, H3, 'temp', up(t('Sıcaklık')) + ' MIN/MAX', [rng('t', v => String(Math.round(v)).replace('-', '−'), '°C')], true);
+      box(X + 2 * (w3 + G), y, w3, H3, 'wind', up(t('Rüzgâr')) + ' MIN/MAX', [rng('ws', v => Math.round(v), ' kn')], true);
     }
     // Uygulama adı, sağ altta küçük
     g.textAlign = 'right'; font(600, 28); g.fillStyle = 'rgba(255,255,255,0.8)'; spacing(3);
