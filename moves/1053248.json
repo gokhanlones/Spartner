@@ -4,12 +4,12 @@
   "vessel": "ELIF BAYRAK",
   "source": "MyShipTracking",
   "from": "2026-12-07T19:04:37Z",
-  "to": "2026-12-28T09:16:38Z",
-  "points": 728,
+  "to": "2026-12-28T16:02:16Z",
+  "points": 771,
   "complete": true,
   "gaps": [
     {
-      "from": "2026-12-08T11:01:27Z",
+      "from": "2026-12-08T16:02:16Z",
       "to": "2026-12-09T11:16:58Z"
     },
     {
@@ -67,20 +67,19 @@
       "cc": "BQ"
     },
     {
-      "port": "",
+      "port": "FORT DE FRANCE",
       "arr": "2026-12-28T02:59:13Z",
+      "dep": "2026-12-28T09:51:58Z",
       "kind": "anchor",
+      "cc": "MQ",
       "lat": 14.563,
       "lng": -61.102,
-      "near": "FORT DE FRANCE",
-      "cc": "MQ"
+      "near": "FORT DE FRANCE"
+    },
+    {
+      "port": "FORT DE FRANCE",
+      "arr": "2026-12-28T11:33:07Z",
+      "unloco": "MQFDF"
     }
-  ],
-  "next": {
-    "place": "FORT DE FRANCE",
-    "unloco": "MQFDF",
-    "dest": "BQEUX>MQFDF",
-    "eta": "2026-12-28T03:30:00Z",
-    "lng": -61.101415
-  }
+  ]
 }
