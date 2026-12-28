@@ -529,6 +529,13 @@
       .sort((x, y) => x.a - y.a)
       .filter((c, i, arr) => i === arr.findIndex(o => o.port === c.port && o.near === c.near && o.a === c.a && o.d === c.d));
     if (!calls.length) return null;
+    // Konumu gelmeyen kayıt (liman kayıtlarında koordinat yok): saat dilimi için önce aynı yerin, sonra aynı ülkenin bilinen boylamı, en son ülke tablosu
+    const ccLng = c => { const k = String(c || '').toUpperCase(); const o = (data.calls || []).find(x => typeof x.lng === 'number' && (x.cc || (x.unloco ? String(x.unloco).slice(0, 2) : '')).toUpperCase() === k); return o ? o.lng : (CC_LNG[k] ?? null); };
+    calls.forEach(c => {
+      if (c.lng != null) return;
+      const same = (data.calls || []).find(x => typeof x.lng === 'number' && ((c.port && (x.port === c.port || x.near === c.port)) || (c.near && (x.near === c.near || x.port === c.near))));
+      c.lng = same ? same.lng : ccLng(c.cc);
+    });
     let port = 0, anch = 0, unk = 0;
     calls.forEach(c => { if (isAnchor(c)) anch += c.e - c.s; else port += c.e - c.s; });
     (data.gaps || []).forEach(g => { const a = Math.max(Date.parse(g.from) || 0, from), b = Math.min(Date.parse(g.to) || 0, to); if (b > a) unk += b - a; });
@@ -541,7 +548,7 @@
     const last = calls[calls.length - 1];
     const n = data.next, eta = n ? Date.parse(n.eta) : NaN;
     const next = n && n.place && !isNaN(eta) && last.d !== null && last.d <= to && eta > last.d && (!ce || eta <= ce.getTime() + 30 * day)
-      ? { place: n.place, cc: n.unloco ? String(n.unloco).slice(0, 2) : '', t: eta, lng: (calls.find(c => c.port && c.port === n.place && c.lng != null) || {}).lng ?? (typeof n.lng === 'number' ? n.lng : null) }
+      ? { place: n.place, cc: n.unloco ? String(n.unloco).slice(0, 2) : '', t: eta, lng: (calls.find(c => (c.port === n.place || c.near === n.place) && c.lng != null) || {}).lng ?? (n.unloco ? ccLng(String(n.unloco).slice(0, 2)) : null) ?? (typeof n.lng === 'number' ? n.lng : null) }
       : null;
     return { calls, from, to, port, anch, sea: Math.max(0, to - start - port - anch), cut: from > from0, countries: cc.size, ports: ports.size, next };
   }
@@ -552,6 +559,8 @@
     try { if (cc) country = new Intl.DisplayNames(['en'], { type: 'region' }).of(String(cc).toUpperCase()) || ''; } catch (e) { country = ''; }
     return titleCase(place) + (country && country !== cc ? ', ' + country : '');
   }
+  // Ülkenin denizcilik saat dilimi için yaklaşık boylamı (konumu gelmeyen liman kaydı için yedek)
+  const CC_LNG = { MQ: -61, GP: -61.5, BQ: -63, CW: -69, AW: -70, BB: -59.6, TT: -61.5, LC: -61, VC: -61.2, GD: -61.7, DM: -61.4, AG: -61.8, KN: -62.7, VG: -64.6, VI: -64.9, PR: -66, DO: -70, HT: -72.3, JM: -76.8, CU: -82, BS: -77.4, BZ: -88.2, GT: -90, HN: -87, NI: -86, CR: -84, PA: -79.5, CO: -75, VE: -67, GY: -58, SR: -55, GF: -52.3, BR: -43, UY: -56, AR: -58, CL: -71, PE: -77, EC: -80, MX: -97, US: -80, CA: -63, GL: -45, IS: -22, IE: -8, GB: -1, PT: -9, ES: -3, FR: 2, BE: 4, NL: 4.5, DE: 9, DK: 10, NO: 8, SE: 15, FI: 25, EE: 25, LV: 24, LT: 21, PL: 18.6, RU: 30, IT: 12, MT: 14.5, SI: 13.7, HR: 16, ME: 19, AL: 19.5, GR: 23.6, TR: 29, CY: 33, BG: 27.9, RO: 28.6, UA: 30.7, GE: 41.6, EG: 32.3, IL: 35, LB: 35.5, SY: 35.8, LY: 13, TN: 10, DZ: 3, MA: -7, MR: -16, SN: -17.4, CV: -23.5, GM: -16.6, GN: -13.7, SL: -13.2, LR: -10.8, CI: -4, GH: -0.2, TG: 1.2, BJ: 2.4, NG: 3.4, CM: 9.7, GA: 9.4, CG: 11.9, AO: 13.2, NA: 14.5, ZA: 18.4, MZ: 32.6, TZ: 39.3, KE: 39.7, SO: 45.3, DJ: 43.1, ER: 39.5, SD: 37.2, SA: 39.2, YE: 45, OM: 58.5, AE: 55.3, QA: 51.5, BH: 50.6, KW: 48, IQ: 47.8, IR: 56.3, PK: 67, IN: 73, LK: 79.9, BD: 91.8, MM: 96.2, TH: 100.9, MY: 101.4, SG: 103.8, ID: 106.8, VN: 106.7, KH: 103.5, PH: 121, CN: 121.5, HK: 114.2, TW: 120.3, KR: 129, JP: 139.7, AU: 151, NZ: 174.8, FJ: 178.4, PG: 147.2, MU: 57.5, MG: 47.5, RE: 55.5, SC: 55.5 };
   function movesHtml(rec, m) {
     const p2 = n => String(n).padStart(2, '0');
     // Saat, yerin denizcilik saat dilimine göre (boylam / 15); konum yoksa telefonun saati
