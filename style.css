@@ -370,7 +370,7 @@ body.peek-open { overflow: hidden; }
 .move-gap button { position: absolute; right: 0; top: -14px; z-index: 1; padding: 6px 0 6px 12px; border: 0; background: #fff; font: inherit; font-size: 10px; line-height: 16px; color: var(--gold-ink); cursor: pointer; }
 .move-gap button::after { content: ' ▾'; }
 .move-gap button[aria-expanded="true"]::after { content: ' ▴'; }
-.move-wx { display: none; padding: 10px 0 12px; }
+.move-wx { display: none; padding: 24px 0 12px; }
 .move-wx.open { display: block; border-bottom: 1px solid #e3e5e8; }
 .move-wx + .move { border-top: 0; }
 /* Saatlik hava tablosu: ikonlar başlık, altında yalnızca değerler */
