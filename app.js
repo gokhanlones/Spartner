@@ -677,9 +677,7 @@
   }
   // Noktalı dünya haritası: 120×48 ızgara (3°), Natural Earth kara verisinden (kamu malı), yalnızca süs
   // Paylaşım kartının görselleri: arka plan img/share-bg.png (yoksa .jpg; ikisi de yoksa lacivert zemin) ve üstteki img/sign-off.png damgası
-  const imgCache = {};
-  const loadImg = src => imgCache[src] || (imgCache[src] = new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; }));
-  // Arka plan her paylaşımda yeniden sorulur (önbellekteki eski fotoğraf kullanılmasın diye); sırayla .png ve .jpg denenir
+  // Görseller her paylaşımda yeniden sorulur (önbellekteki eski dosya kullanılmasın diye); arka plan için sırayla .png ve .jpg denenir
   const freshImg = src => fetch(src, { cache: 'no-cache' }).then(r => r.ok ? r.blob() : null).catch(() => null)
     .then(b => b ? new Promise(res => { const u = URL.createObjectURL(b), im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = u; }) : null);
   const loadShareBg = () => freshImg('img/share-bg.png').then(im => im || freshImg('img/share-bg.jpg'));
@@ -688,7 +686,7 @@
     const W = 1080, H = 1920, cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     let g = cv.getContext('2d'); const g0 = g, F = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-    const [img, stamp] = await Promise.all([loadShareBg(), loadImg('img/sign-off.png')]);
+    const [img, stamp] = await Promise.all([loadShareBg(), freshImg('img/sign-off.png')]);
     if (img) {
       const k = Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k;
       g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
