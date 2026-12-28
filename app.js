@@ -724,12 +724,10 @@
       lines.forEach((l, i) => g.fillText(l, cx, y + 120 + size + i * (size + 8)));
     };
     const X = 60, G = 24, IW = W - 2 * X;
-    // Kartlar dikeyde ortada
     const hasWx = mx.wh != null || mx.t != null || mx.ws != null;
-    const SW = 760, SH = stamp ? Math.round(SW * stamp.height / stamp.width) : 0, SG = stamp ? 70 : 0;
-    let y = Math.round((H - (SH + SG + 230 + 260 + G + (hasWx ? 210 + G : 0))) / 2);
-    // Üstte SIGN OFF damgası
-    if (stamp) { g.drawImage(stamp, (W - SW) / 2, y, SW, SH); y += SH + SG; }
+    // Kartlar dikeyde ortada; SIGN OFF damgası onların epey üstünde
+    let y = Math.round((H - (230 + 260 + G + (hasWx ? 210 + G : 0))) / 2);
+    if (stamp) { const SW = 760, SH = Math.round(SW * stamp.height / stamp.width); g.drawImage(stamp, (W - SW) / 2, y - SH - 150, SW, SH); }
     const w2 = (IW - G) / 2, w3 = (IW - 2 * G) / 3;
     box(X, y, w2, 230, 'globe', t('Ülke'), [String(m.countries)], true);
     box(X + w2 + G, y, w2, 230, 'pin', t('Liman'), [String(m.ports || 0)], true);
