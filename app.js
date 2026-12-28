@@ -32,6 +32,7 @@
     ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
     flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/>',
     propeller: '<circle cx="12" cy="13" r="3"/><path d="M14.17 10.5c.72-1.54 1.16-3.04 1.3-4.51.22-1.63-.76-2.99-3.47-2.99s-3.69 1.36-3.47 2.99c.15 1.47.58 2.97 1.3 4.51"/><path d="M13.17 16.75c.97 1.4 2.06 2.52 3.26 3.39 1.3 1 2.97.83 4.32-1.51 1.35-2.35.67-3.88-.85-4.5-1.35-.61-2.87-.99-4.56-1.13"/><path d="M8.66 13c-1.69.14-3.21.52-4.56 1.13-1.52.62-2.2 2.15-.85 4.5 1.35 2.34 3.02 2.51 4.32 1.51 1.2-.86 2.29-1.99 3.26-3.39"/>',
     ripple: '<path d="M3 7c3-2 6-2 9 0s6 2 9 0"/><path d="M3 12c3-2 6-2 9 0s6 2 9 0"/><path d="M3 17c3-2 6-2 9 0s6 2 9 0"/>',
     wind: '<path d="M5 8h8.5a2.5 2.5 0 1 0-2.34-3.24"/><path d="M3 12h15.5a2.5 2.5 0 1 1-2.34 3.24"/><path d="M4 16h5.5a2.5 2.5 0 1 1-2.34 3.24"/>',
@@ -532,6 +533,8 @@
     calls.forEach(c => { if (isAnchor(c)) anch += c.e - c.s; else port += c.e - c.s; });
     (data.gaps || []).forEach(g => { const a = Math.max(Date.parse(g.from) || 0, from), b = Math.min(Date.parse(g.to) || 0, to); if (b > a) unk += b - a; });
     const cc = new Set(calls.map(c => c.cc).filter(Boolean));
+    // Liman sayısı: demir yerleri hariç, farklı liman adları
+    const ports = new Set(calls.filter(c => !isAnchor(c) && c.port).map(c => c.port + '|' + c.cc));
     // Deniz süresi ilk kayıtlı olaydan başlar; ondan önceki kayıtsız günler hiçbir yere sayılmaz
     const start = Math.min(...calls.map(c => c.s));
     // Son olay kalkışsa ve sözleşme sürüyorsa sıradaki varış (ETA); varınca gerçek varış satırı onun yerini alır
@@ -540,7 +543,7 @@
     const next = n && n.place && !isNaN(eta) && last.d !== null && last.d <= to && eta > last.d && (!ce || eta <= ce.getTime() + 30 * day)
       ? { place: n.place, cc: n.unloco ? String(n.unloco).slice(0, 2) : '', t: eta, lng: (calls.find(c => c.port && c.port === n.place && c.lng != null) || {}).lng ?? (typeof n.lng === 'number' ? n.lng : null) }
       : null;
-    return { calls, from, to, port, anch, sea: Math.max(0, to - start - port - anch), cut: from > from0, countries: cc.size, next };
+    return { calls, from, to, port, anch, sea: Math.max(0, to - start - port - anch), cut: from > from0, countries: cc.size, ports: ports.size, next };
   }
   // Haritada aranacak metin: yer adı ve ülke (örn. "Degrad Des Cannes, French Guiana"); "anchorage" gibi ekler başka yerlere götürebiliyor
   const titleCase = v => String(v).toLowerCase().replace(/(^|[\s-])(\S)/g, (m, a, b) => a + b.toUpperCase());
@@ -577,7 +580,8 @@
     const neg = v => String(v).replace('-', '−');
     const fmtWh = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
     const range = (f, fmt, unit) => mx[f] == null ? '–' : `${fmt(mn[f])} / ${fmt(mx[f])}${unit}`;
-    const tiles = `<div class="sum-row">${cell('flag', hoursText(m.port), t('Limanda'), t('Liman'), dur(m.port))}${cell('anchor', hoursText(m.anch), t('Demirde'), t('Demir'), dur(m.anch))}${cell('propeller', hoursText(m.sea), t('Denizde'), t('Seyir'), dur(m.sea))}</div>`
+    const tiles = `<div class="sum-row sum-wide">${cell('globe', String(m.countries), t('Ülke'), t('Ülke'))}${cell('pin', String(m.ports), t('Liman'), t('Liman'))}</div>`
+      + `<div class="sum-row">${cell('flag', hoursText(m.port), t('Karada'), t('Karada'), dur(m.port))}${cell('anchor', hoursText(m.anch), t('Demirde'), t('Demir'), dur(m.anch))}${cell('propeller', hoursText(m.sea), t('Denizde'), t('Seyir'), dur(m.sea))}</div>`
       + (mx.wh != null || mx.t != null || mx.ws != null
         ? `<div class="sum-row">${cell('ripple', range('wh', fmtWh, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', range('t', v => neg(Math.round(v)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', range('ws', v => Math.round(v), ' kn'), t('Rüzgâr'), 'Min / Max')}</div>`
         : '');
