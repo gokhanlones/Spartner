@@ -31,6 +31,8 @@
     pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
+    flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
+    propeller: '<circle cx="12" cy="13" r="3"/><path d="M14.17 10.5c.72-1.54 1.16-3.04 1.3-4.51.22-1.63-.76-2.99-3.47-2.99s-3.69 1.36-3.47 2.99c.15 1.47.58 2.97 1.3 4.51"/><path d="M13.17 16.75c.97 1.4 2.06 2.52 3.26 3.39 1.3 1 2.97.83 4.32-1.51 1.35-2.35.67-3.88-.85-4.5-1.35-.61-2.87-.99-4.56-1.13"/><path d="M8.66 13c-1.69.14-3.21.52-4.56 1.13-1.52.62-2.2 2.15-.85 4.5 1.35 2.34 3.02 2.51 4.32 1.51 1.2-.86 2.29-1.99 3.26-3.39"/>',
     ripple: '<path d="M3 7c3-2 6-2 9 0s6 2 9 0"/><path d="M3 12c3-2 6-2 9 0s6 2 9 0"/><path d="M3 17c3-2 6-2 9 0s6 2 9 0"/>',
     wind: '<path d="M5 8h8.5a2.5 2.5 0 1 0-2.34-3.24"/><path d="M3 12h15.5a2.5 2.5 0 1 1-2.34 3.24"/><path d="M4 16h5.5a2.5 2.5 0 1 1-2.34 3.24"/>',
     temp: '<path d="M10 13.5a4 4 0 1 0 4 0V5a2 2 0 0 0-4 0v8.5"/><path d="M10 9h4"/>',
@@ -533,8 +535,18 @@
       const txt = p2(d[g[0]]()) + '.' + p2(d[g[1]]() + 1) + '.' + d[g[2]]() + ' ' + p2(d[g[3]]()) + ':' + p2(d[g[4]]());
       return off == null ? txt : `${txt} <span class="tz">UTC${off < 0 ? '−' : '+'}${Math.abs(off)}</span>`;
     };
-    const tiles = [[t('Limanda'), m.port], [t('Demirde'), m.anch], [t('Denizde'), m.sea]]
-      .map(([l, v]) => `<span><small>${l}</small><b>${hoursText(v)}</b></span>`).join('');
+    // Analiz: ikon ve değer; üst sıra süreler, alt sıra görünen aralıktaki en yüksek dalga, sıcaklık, rüzgâr
+    const cell = (ic, v, l) => `<span title="${l}" aria-label="${l}: ${v}">${icon(ic)}<b>${v}</b></span>`;
+    let mx = { wh: null, t: null, ws: null };
+    Object.entries(m.wx || {}).forEach(([k, w]) => {
+      const h = Date.parse(k);
+      if (h < m.from || h > m.to) return;
+      ['wh', 't', 'ws'].forEach(f => { if (w[f] != null && (mx[f] == null || w[f] > mx[f])) mx[f] = w[f]; });
+    });
+    const tiles = `<div class="sum-row">${cell('flag', hoursText(m.port), t('Limanda'))}${cell('anchor', hoursText(m.anch), t('Demirde'))}${cell('propeller', hoursText(m.sea), t('Denizde'))}</div>`
+      + (mx.wh != null || mx.t != null || mx.ws != null
+        ? `<div class="sum-row">${cell('ripple', mx.wh != null ? Number(mx.wh).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 }) + ' m' : '–', t('En yüksek dalga'))}${cell('temp', mx.t != null ? Math.round(mx.t) + '°C' : '–', t('En yüksek sıcaklık'))}${cell('wind', mx.ws != null ? Math.round(mx.ws) + ' kn' : '–', t('En kuvvetli rüzgâr'))}</div>`
+        : '');
     // Varış ve kalkış olayları, en yenisi üstte
     const ev = [];
     m.calls.forEach(c => {
