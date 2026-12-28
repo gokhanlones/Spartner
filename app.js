@@ -706,40 +706,49 @@
     const nf = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
     const rng = (f, fn, u) => mx[f] == null ? '–' : `${fn(mn[f])} / ${fn(mx[f])}${u}`;
     const dur = ms => { const txt = hoursText(ms), i = txt.indexOf(' ', txt.indexOf(' ') + 1); return i > 0 ? [txt.slice(0, i), txt.slice(i + 1)] : [txt]; };
-    const box = (x, y, w, h, ic, title, lines, big) => {
-      const r = 28;
-      g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
-      g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 2; g.stroke();
+    // IMO güvenlik işareti tarzı kutu: krem dış kenar, koyu yeşil zemin, ince krem iç çerçeve, büyük piktogram, kalın büyük harf yazı
+    const CREAM = '#f3f1d6', GREEN = '#24493a';
+    const up = s => String(s).toLocaleUpperCase(LANG === 'tr' ? 'tr' : 'en');
+    const fit = (txt, weight, size, maxW) => { font(weight, size); while (g.measureText(txt).width > maxW && size > 18) { size -= 2; font(weight, size); } return size; };
+    const box = (x, y, w, h, ic, title, lines, keepCase) => {
+      g.fillStyle = CREAM; g.fillRect(x, y, w, h);
+      const p = 8; g.fillStyle = GREEN; g.fillRect(x + p, y + p, w - 2 * p, h - 2 * p);
+      g.strokeStyle = CREAM; g.lineWidth = 3; g.strokeRect(x + p + 9, y + p + 9, w - 2 * p - 18, h - 2 * p - 18);
       const cx = x + w / 2; g.textAlign = 'center';
-      font(500, 28); g.fillStyle = 'rgba(255,255,255,0.75)'; spacing(1); g.fillText(title, cx, y + 50); spacing(0);
-      g.save(); g.translate(cx - 24, y + 70); g.scale(2, 2); g.strokeStyle = '#d9b45e'; g.lineWidth = 1.8; g.lineCap = 'round'; g.lineJoin = 'round';
+      // Piktogram
+      const S = 3.4, isz = 24 * S;
+      g.save(); g.translate(cx - isz / 2, y + 34); g.scale(S, S); g.strokeStyle = CREAM; g.lineWidth = 2.2; g.lineCap = 'round'; g.lineJoin = 'round';
       const tmp = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); tmp.innerHTML = ICON_PATHS[ic] || '';
-      tmp.querySelectorAll('path').forEach(p => g.stroke(new Path2D(p.getAttribute('d'))));
+      tmp.querySelectorAll('path').forEach(pa => g.stroke(new Path2D(pa.getAttribute('d'))));
       tmp.querySelectorAll('circle').forEach(c => { g.beginPath(); g.arc(+c.getAttribute('cx'), +c.getAttribute('cy'), +c.getAttribute('r'), 0, 7); g.stroke(); });
       tmp.querySelectorAll('rect').forEach(rc => g.strokeRect(+rc.getAttribute('x'), +rc.getAttribute('y'), +rc.getAttribute('width'), +rc.getAttribute('height')));
       g.restore();
-      g.fillStyle = '#ffffff';
-      const size = big ? 64 : (lines.length > 1 ? 40 : 38);
-      font(700, size);
-      lines.forEach((l, i) => g.fillText(l, cx, y + 120 + size + i * (size + 8)));
+      // Değer (kalın, büyük harf) ve etiket
+      g.fillStyle = CREAM;
+      const maxW = w - 2 * p - 40, vy = y + 34 + isz + 14;
+      const val = l => keepCase ? l : up(l);
+      const vs = Math.min(...lines.map(l => fit(val(l), 800, lines.length > 1 ? 40 : 54, maxW)));
+      font(800, vs); lines.forEach((l, i) => g.fillText(val(l), cx, vy + vs + i * (vs + 6)));
+      const ts = fit(up(title), 700, 26, maxW); spacing(2);
+      g.fillText(up(title), cx, y + h - p - 30); spacing(0);
     };
-    const X = 60, G = 24, IW = W - 2 * X;
+    const X = 60, G = 24, IW = W - 2 * X, H1 = 270, H2 = 320, H3 = 270;
     const hasWx = mx.wh != null || mx.t != null || mx.ws != null;
     // Kartlar dikeyde ortada; SIGN OFF damgası onların epey üstünde
-    let y = Math.round((H - (230 + 260 + G + (hasWx ? 210 + G : 0))) / 2);
-    if (stamp) { const SW = 760, SH = Math.round(SW * stamp.height / stamp.width); g.drawImage(stamp, (W - SW) / 2, y - SH - 150, SW, SH); }
+    let y = Math.round((H - (H1 + H2 + G + (hasWx ? H3 + G : 0))) / 2);
+    if (stamp) { const SW = 760, SH = Math.round(SW * stamp.height / stamp.width); g.drawImage(stamp, (W - SW) / 2, Math.max(60, y - SH - 120), SW, SH); }
     const w2 = (IW - G) / 2, w3 = (IW - 2 * G) / 3;
-    box(X, y, w2, 230, 'globe', t('Ülke'), [String(m.countries)], true);
-    box(X + w2 + G, y, w2, 230, 'pin', t('Liman'), [String(m.ports || 0)], true);
-    y += 230 + G;
-    box(X, y, w3, 260, 'flag', t('Karada'), dur(m.port));
-    box(X + w3 + G, y, w3, 260, 'anchor', t('Demir'), dur(m.anch));
-    box(X + 2 * (w3 + G), y, w3, 260, 'propeller', t('Seyir'), dur(m.sea));
-    y += 260 + G;
+    box(X, y, w2, H1, 'globe', t('Ülke'), [String(m.countries)]);
+    box(X + w2 + G, y, w2, H1, 'pin', t('Liman'), [String(m.ports || 0)]);
+    y += H1 + G;
+    box(X, y, w3, H2, 'flag', t('Karada'), dur(m.port));
+    box(X + w3 + G, y, w3, H2, 'anchor', t('Demir'), dur(m.anch));
+    box(X + 2 * (w3 + G), y, w3, H2, 'propeller', t('Seyir'), dur(m.sea));
+    y += H2 + G;
     if (hasWx) {
-      box(X, y, w3, 210, 'ripple', 'Min / Max', [rng('wh', nf, ' m')]);
-      box(X + w3 + G, y, w3, 210, 'temp', 'Min / Max', [rng('t', v => String(Math.round(v)).replace('-', '−'), '°C')]);
-      box(X + 2 * (w3 + G), y, w3, 210, 'wind', 'Min / Max', [rng('ws', v => Math.round(v), ' kn')]);
+      box(X, y, w3, H3, 'ripple', t('Dalga') + ' min/max', [rng('wh', nf, ' m')], true);
+      box(X + w3 + G, y, w3, H3, 'temp', t('Sıcaklık') + ' min/max', [rng('t', v => String(Math.round(v)).replace('-', '−'), '°C')], true);
+      box(X + 2 * (w3 + G), y, w3, H3, 'wind', t('Rüzgâr') + ' min/max', [rng('ws', v => Math.round(v), ' kn')], true);
     }
     // Uygulama adı, sağ altta küçük
     g.textAlign = 'right'; font(600, 28); g.fillStyle = 'rgba(255,255,255,0.8)'; spacing(3);
