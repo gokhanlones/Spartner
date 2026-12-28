@@ -684,42 +684,32 @@
     .then(b => b ? new Promise(res => { const u = URL.createObjectURL(b), im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = u; }) : null);
   const loadShareBg = () => freshImg('img/share-bg.png').then(im => im || freshImg('img/share-bg.jpg'));
   // Instagram hikâyesi boyutunda kontrat özeti: fotoğraf üstünde arkası şeffaf kartlar (rota, konum, isim, gemi adı ve tarih yok)
-  // Eskitme: boya yer yer dökülür, kenarlar aşınır, çizikler olur; sacın lekeleri ve pası boyanın üstüne geçer, renkler solar
-  function weather(cv, bg) {
-    const g = cv.getContext('2d'), W = cv.width, H = cv.height;
-    let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-    g.globalCompositeOperation = 'destination-out';
-    // İnce aşınma noktaları (boşluğa düşenler bir şey değiştirmez)
-    for (let i = 0; i < 14000; i++) {
-      const x = rnd() * W, y = rnd() * H;
-      g.globalAlpha = 0.2 + rnd() * 0.6; g.beginPath(); g.arc(x, y, 0.5 + rnd() * 1.8, 0, 7); g.fill();
-    }
-    // Dökülmüş boya parçaları (düzensiz lekeler)
-    for (let i = 0; i < 220; i++) {
-      const x = rnd() * W, y = rnd() * H;
-      g.globalAlpha = 0.55 + rnd() * 0.4; g.beginPath();
-      const r = 2 + rnd() * 8, n = 9;
-      for (let k = 0; k <= n; k++) { const a = k / n * 6.283, rr = r * (0.5 + rnd() * 0.7); g[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
-      g.fill();
-    }
-    // Çizikler
-    g.lineCap = 'round';
-    for (let i = 0; i < 180; i++) {
-      const x = rnd() * W, y = rnd() * H;
-      const a = rnd() * 6.283, l = 20 + rnd() * 90;
-      g.globalAlpha = 0.3 + rnd() * 0.45; g.lineWidth = 0.8 + rnd() * 1.6;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
-    }
-    g.globalAlpha = 1;
-    // Sacın dokusu ve pas izleri boyanın üstüne geçer
-    g.globalCompositeOperation = 'source-atop';
-    if (bg) {
-      const k = Math.max(W / bg.width, H / bg.height), w = bg.width * k, h = bg.height * k;
-      g.globalAlpha = 0.24; g.drawImage(bg, (W - w) / 2, (H - h) / 2, w, h);
-    }
-    // Güneşten solmuş, hafif kirli ton
-    g.globalAlpha = 1; g.fillStyle = 'rgba(110,100,80,0.08)'; g.fillRect(0, 0, W, H);
+  // Eskitme: işaretler opak kalır, renkleri solar; bazı etiketlerin bir köşesi hafifçe kalkmış durur
+  function weather(cv, rects) {
+    const g = cv.getContext('2d');
+    // Solma: renkler biraz açılır ve griye çalar
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(205,205,190,0.2)'; g.fillRect(0, 0, cv.width, cv.height);
     g.globalCompositeOperation = 'source-over';
+    // Kalkık köşeler: hangi kutuda, hangi köşede ve ne büyüklükte olduğu sabit
+    const peels = [[0, 1, 46], [3, 3, 34], [5, 0, 28], [7, 2, 40]];
+    peels.forEach(([i, c, s]) => {
+      const r = rects[i]; if (!r) return;
+      const sx = c === 1 || c === 2 ? -1 : 1, sy = c >= 2 ? -1 : 1;
+      const x = c === 1 || c === 2 ? r.x + r.w : r.x, y = c >= 2 ? r.y + r.h : r.y;
+      const P = (u, v) => [x + sx * u, y + sy * v];
+      // Köşe kesilir (altta sac görünür)
+      g.save(); g.globalCompositeOperation = 'destination-out';
+      g.beginPath(); g.moveTo(...P(0, 0)); g.lineTo(...P(s, 0)); g.lineTo(...P(0, s)); g.closePath(); g.fill(); g.restore();
+      // Kalkan köşenin sacın üstüne düşen gölgesi
+      g.save(); g.beginPath(); g.moveTo(...P(0, 0)); g.lineTo(...P(s, 0)); g.lineTo(...P(0, s)); g.closePath(); g.clip();
+      const sg = g.createLinearGradient(...P(s / 2, s / 2), ...P(0, 0)); sg.addColorStop(0, 'rgba(0,0,0,0.35)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = sg; g.fillRect(Math.min(x, x + sx * s), Math.min(y, y + sy * s), s, s); g.restore();
+      // Katlanan parça (etiketin arka yüzü), hafif kıvrık
+      g.save(); g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 6; g.shadowOffsetX = sx * 2; g.shadowOffsetY = sy * 3;
+      const fg = g.createLinearGradient(...P(s / 2, s / 2), ...P(s, s)); fg.addColorStop(0, '#d9d6c6'); fg.addColorStop(1, '#f1efe4');
+      g.fillStyle = fg; g.beginPath(); g.moveTo(...P(s, 0)); g.quadraticCurveTo(...P(s * 1.05, s * 0.7), ...P(s * 0.92, s * 0.92));
+      g.quadraticCurveTo(...P(s * 0.7, s * 1.05), ...P(0, s)); g.closePath(); g.fill(); g.restore();
+    });
   }
 
   async function cardCanvas(rec, m) {
@@ -751,7 +741,9 @@
     const CREAM = '#f3f1d6', GREEN = '#24493a';
     const up = s => String(s).toLocaleUpperCase(LANG === 'tr' ? 'tr' : 'en');
     const fit = (txt, weight, size, maxW) => { font(weight, size); while (g.measureText(txt).width > maxW && size > 18) { size -= 2; font(weight, size); } return size; };
+    const rects = [];
     const box = (x, y, w, h, ic, title, lines, keepCase) => {
+      rects.push({ x, y, w, h });
       g.fillStyle = CREAM; g.fillRect(x, y, w, h);
       const p = 8; g.fillStyle = GREEN; g.fillRect(x + p, y + p, w - 2 * p, h - 2 * p);
       g.strokeStyle = CREAM; g.lineWidth = 3; g.strokeRect(x + p + 9, y + p + 9, w - 2 * p - 18, h - 2 * p - 18);
@@ -773,14 +765,14 @@
       fit(up(title), 700, 26, maxW - 24); spacing(1);
       g.fillText(up(title), cx, y + h - p - 30); spacing(0);
     };
-    // İşaretler ve damga ayrı bir katmana çizilir, sonra eskitilip saca "yapıştırılır"
+    // İşaretler ayrı bir katmana çizilir, sonra eskitilip saca yapıştırılır
     const layer = document.createElement('canvas'); layer.width = W; layer.height = H;
     g = layer.getContext('2d');
     const X = 60, G = 24, IW = W - 2 * X, H1 = 270, H2 = 320, H3 = 300;
     const hasWx = mx.wh != null || mx.t != null || mx.ws != null;
     // Kartlar dikeyde ortada; SIGN OFF damgası onların epey üstünde
     let y = Math.round((H - (H1 + H2 + G + (hasWx ? H3 + G : 0))) / 2);
-    if (stamp) { const SW = 760, SH = Math.round(SW * stamp.height / stamp.width); g.drawImage(stamp, (W - SW) / 2, Math.max(60, y - SH - 120), SW, SH); }
+    if (stamp) { const SW = 760, SH = Math.round(SW * stamp.height / stamp.width); g0.globalAlpha = 0.82; g0.drawImage(stamp, (W - SW) / 2, Math.max(60, y - SH - 120), SW, SH); g0.globalAlpha = 1; }
     const w2 = (IW - G) / 2, w3 = (IW - 2 * G) / 3;
     box(X, y, w2, H1, 'globe', t('Ülke'), [String(m.countries)]);
     box(X + w2 + G, y, w2, H1, 'pin', t('Liman'), [String(m.ports || 0)]);
@@ -794,8 +786,9 @@
       box(X + w3 + G, y, w3, H3, 'temp', up(t('Sıcaklık')) + ' MIN/MAX', [rng('t', v => String(Math.round(v)).replace('-', '−'), '°C')], true);
       box(X + 2 * (w3 + G), y, w3, H3, 'wind', up(t('Rüzgâr')) + ' MIN/MAX', [rng('ws', v => Math.round(v), ' kn')], true);
     }
-    weather(layer, img);
-    g = g0; g.drawImage(layer, 0, 0);
+    weather(layer, rects);
+    // Etiketler sacın üstünde çok hafif gölge bırakır
+    g = g0; g.save(); g.shadowColor = 'rgba(0,0,0,0.3)'; g.shadowBlur = 5; g.shadowOffsetY = 2; g.drawImage(layer, 0, 0); g.restore();
     // Uygulama adı, sağ altta küçük
     g.textAlign = 'right'; font(600, 28); g.fillStyle = 'rgba(255,255,255,0.8)'; spacing(3);
     g.fillText('MARITIME CAREER', W - 64, H - 72); spacing(0);
