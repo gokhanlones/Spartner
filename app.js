@@ -607,7 +607,7 @@
     }
     // İki olay arası: süre etiketi; saatlik hava durumu varsa etikete dokununca açılır
     const num = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
-    // İki nokta arası: saatlik liste yerine o aralığın en düşük ve en yüksek dalga, rüzgâr, sıcaklık değerleri
+    // İki nokta arası: o aralığın en düşük ve en yüksek dalga, sıcaklık, rüzgâr değerleri, ayrı kartlarda
     function gapHtml(newer, older) {
       const label = hoursText(newer.t - older.t), wx = m.wx || {}, v = { wh: [], ws: [], t: [] };
       for (let h = Math.floor((newer.t - 1) / 3600000) * 3600000; h > older.t; h -= 3600000) {
@@ -616,9 +616,9 @@
         ['wh', 'ws', 't'].forEach(k => { if (w[k] != null) v[k].push(w[k]); });
       }
       if (!v.wh.length && !v.ws.length && !v.t.length) return `<div class="move-gap"><span>${label}</span></div>`;
-      const f = { wh: x => num(x) + ' m', ws: x => Math.round(x) + ' kn', t: x => Math.round(x) + '°C' };
-      const row = (name, fn) => `<div class="wx"><span>${name}</span>${['wh', 'ws', 't'].map(k => `<span>${v[k].length ? f[k](fn(...v[k])) : '–'}</span>`).join('')}</div>`;
-      return `<div class="move-gap"><button type="button" data-wx aria-expanded="false">${label}</button></div><div class="move-wx"><div class="wx wx-head"><span></span>${icon('ripple')}${icon('wind')}${icon('temp')}</div>${row('Min', Math.min)}${row('Max', Math.max)}</div>`;
+      const rng = (k, fn, unit) => v[k].length ? `${fn(Math.min(...v[k]))} / ${fn(Math.max(...v[k]))}${unit}` : '–';
+      // Her değer kendi kartında: en düşük ve en yüksek değerler farklı saatlerde olmuş olabilir
+      return `<div class="move-gap"><button type="button" data-wx aria-expanded="false">${label}</button></div><div class="move-wx"><div class="sum-row">${cell('ripple', rng('wh', num, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', rng('t', x => neg(Math.round(x)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', rng('ws', x => Math.round(x), ' kn'), t('Rüzgâr'), 'Min / Max')}</div></div>`;
     }
     return `<section class="moves">
       <div class="moves-head"><h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>${!m.cut && isPremium() ? `<button type="button" class="moves-share" data-share="${esc(rec.id)}" aria-label="${t('Paylaş')}">${icon('share')}</button>` : ''}</div>
