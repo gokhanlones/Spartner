@@ -598,9 +598,10 @@
       + (mx.wh != null || mx.t != null || mx.ws != null
         ? `<div class="sum-row">${cell('ripple', range('wh', fmtWh, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', range('t', v => neg(Math.round(v)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', range('ws', v => Math.round(v), ' kn'), t('Rüzgâr'), 'Min / Max')}</div>`
         : '');
-    // Varış ve kalkış olayları, en yenisi üstte
+    // Her uğrak bir satır: ortada yer adı ve altında ikonu, altında solda varış, sağda kalkış, ortada kalış süresi; en yenisi üstte
     const ev = [];
     m.calls.forEach(c => {
+      if (isNaN(c.a)) return;
       const anc = isAnchor(c);
       const name = esc(c.port || c.near || '');
       const place = name || t('Demir yeri');
@@ -608,27 +609,32 @@
       const tag = `<span class="kind" title="${anc ? t('Demir') : t('Liman')}">${icon(anc ? 'anchor' : 'flag')}</span>`;
       // Haritada yerin adı aratılır; AIS konumu gösterilmez
       const q = name ? mapQuery(c.port || c.near, c.cc) : '';
-      const row = (k, ms) => q
-        ? `<a class="move" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">${k}</small><b>${tag}${place}</b><small>${dt(ms, c.lng)}</small>${icon('pin')}</a>`
-        : `<div class="move"><small class="ev-k">${k}</small><b>${tag}${place}</b><small>${dt(ms, c.lng)}</small></div>`;
-      if (c.a >= m.from) ev.push({ t: c.a, lng: c.lng, html: row(t('Varış'), c.a) });
-      if (c.d !== null && c.d <= m.to) ev.push({ t: c.d, lng: c.lng, html: row(t('Kalkış'), c.d) });
+      const left = c.d != null && !isNaN(c.d);
+      const inner = `<b class="call-name">${place}</b><span class="call-ico">${tag}</span><div class="call-row">`
+        + `<span class="call-side"><small class="ev-k">${t('Varış')}</small><small>${dt(c.a, c.lng)}</small></span>`
+        + `<span class="call-stay">${left ? hoursText(c.d - c.a) : ''}</span>`
+        + `<span class="call-side">${left ? `<small class="ev-k">${t('Kalkış')}</small><small>${dt(c.d, c.lng)}</small>` : ''}</span></div>`;
+      const html = q
+        ? `<a class="move call" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener">${inner}</a>`
+        : `<div class="move call">${inner}</div>`;
+      ev.push({ t: c.a, end: left ? c.d : c.a, html });
     });
-    // Aynı olay iki kez gelirse bir kez göster
+    // Aynı uğrak iki kez gelirse bir kez göster
     const seen = new Set();
-    const uniq = ev.filter(e => !isNaN(e.t) && !seen.has(e.html) && seen.add(e.html));
+    const uniq = ev.filter(e => !seen.has(e.html) && seen.add(e.html));
     ev.length = 0; ev.push(...uniq);
     ev.sort((x, y) => y.t - x.t);
     if (m.next) {
       const n = m.next, q = mapQuery(n.place, n.cc), place = esc(n.place);
-      ev.unshift({ t: n.t, lng: n.lng, html: `<a class="move move-eta" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">ETA</small><b>${place}</b><small>${dt(n.t, n.lng)}</small>${icon('pin')}</a>` });
+      ev.unshift({ t: n.t, end: n.t, html: `<a class="move move-eta" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">ETA</small><b>${place}</b><small>${dt(n.t, n.lng)}</small>${icon('pin')}</a>` });
     }
     // İki olay arası: süre etiketi; saatlik hava durumu varsa etikete dokununca açılır
     const num = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
     // İki nokta arası: o aralığın en düşük ve en yüksek dalga, sıcaklık, rüzgâr değerleri, ayrı kartlarda
     function gapHtml(newer, older) {
-      const label = hoursText(newer.t - older.t), wx = m.wx || {}, v = { wh: [], ws: [], t: [] };
-      for (let h = Math.floor((newer.t - 1) / 3600000) * 3600000; h > older.t; h -= 3600000) {
+      // Satırlar arası yalnızca seyir: önceki yerden kalkış → sonraki yere varış
+      const label = hoursText(newer.t - older.end), wx = m.wx || {}, v = { wh: [], ws: [], t: [] };
+      for (let h = Math.floor((newer.t - 1) / 3600000) * 3600000; h > older.end; h -= 3600000) {
         const w = wx[new Date(h).toISOString().slice(0, 13) + ':00Z'];
         if (!w) continue;
         ['wh', 'ws', 't'].forEach(k => { if (w[k] != null) v[k].push(w[k]); });
