@@ -389,6 +389,7 @@
     const label = `<label for="${id}">${esc(f.label)}${f.req ? ' *' : ''}</label>`;
     const hint = f.hint ? `<small class="hint">${esc(f.hint)}</small>` : '';
     if (f.type === 'check') return `<label class="field toggle" for="${id}"><span>${esc(f.label)}</span><input type="checkbox" role="switch" id="${id}" name="${f.k}" ${(f.mask ? Number(val) === 1 : val) ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
+    if (f.type === 'photo') return `<div class="field photo-field"><span class="photo-prev" id="${id}_prev">${val ? `<img src="${esc(val)}" alt="">` : icon('user')}</span><input type="hidden" id="${id}" name="${f.k}" value="${esc(val)}"><label class="btn ghost photo-pick">${t('Fotoğraf seç')}<input type="file" accept="image/*" data-photo="${id}" hidden></label>${val ? `<button type="button" class="photo-del" data-photo-del="${id}">${t('Kaldır')}</button>` : ''}</div>`;
     if (f.type === 'textarea') return `<div class="field">${label}<textarea id="${id}" name="${f.k}" rows="5"${req}>${esc(val)}</textarea>${hint}</div>`;
     if (f.type === 'select' || f.type === 'vessel') {
       // Tarayıcının açılır listesi yerine alttan açılan seçim sayfası (Android hissi)
@@ -442,6 +443,29 @@
     const pickc = document.getElementById('pickc');
     if (pickc) pickc.onclick = () => pickContact(frm);
     frm.querySelectorAll('.pick').forEach(b => b.onclick = () => openPicker(frm, b.dataset.k));
+    // CV fotoğrafı: telefonda küçültülüp (en fazla 480 px, JPEG) kayda yazılır
+    frm.querySelectorAll('[data-photo]').forEach(inp => inp.onchange = () => {
+      const file = inp.files && inp.files[0];
+      if (!file) return;
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const k = Math.min(1, 480 / Math.max(img.width, img.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        const data = cv.toDataURL('image/jpeg', 0.85);
+        document.getElementById(inp.dataset.photo).value = data;
+        document.getElementById(inp.dataset.photo + '_prev').innerHTML = `<img src="${data}" alt="">`;
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); toast(t('Fotoğraf açılamadı')); };
+      img.src = url;
+    });
+    frm.querySelectorAll('[data-photo-del]').forEach(b => b.onclick = () => {
+      document.getElementById(b.dataset.photoDel).value = '';
+      document.getElementById(b.dataset.photoDel + '_prev').innerHTML = icon('user');
+      b.remove();
+    });
     frm.onsubmit = e => {
       e.preventDefault();
       const missing = sec.fields.filter(f => f.req && !String(frm.elements[f.k].value || '').trim());
@@ -911,11 +935,11 @@
     $app.innerHTML = `
       <button type="button" class="lang-btn no-print" id="cvlang" aria-haspopup="dialog"><span>${t('CV dili')}</span><b>${CV_LANGS[lang]}</b>${icon('back')}</button>
       <div class="paper-wrap" id="paper-wrap"><div class="paper" id="paper"><article class="cv cv-pdf" id="cv" lang="${lang}">
-        <header>
+        <header class="cv-head"><div>
           <h1>${esc(p ? p.name + ' ' + p.surname : t('Ad Soyad'))}</h1>
           <p>${esc(contracts[0] ? contracts[0].rank : '')}</p>
           <p class="cv-contact">${[c && c.phoneNumber ? (c.country ? c.country.split(' ').pop() + ' ' : '') + c.phoneNumber : '', c && c.email, c && c.website, c && [c.cityRes, c.countryRes].filter(Boolean).join(', ')].filter(Boolean).map(esc).join(' · ')}</p>
-        </header>
+        </div>${cvPhoto(p) ? `<img class="cv-photo" src="${esc(cvPhoto(p))}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer">` : ''}</header>
         ${cvSummary(contracts, durDays, L, lang)}
         ${p ? sec(L.personal, `<dl>${[[L.dob, fmt(p.dateBirth)], [L.nat, p.nationality], [L.pob, [p.placeOfBirth, p.countryOfBirth].filter(Boolean).join(', ')], [L.native, p.nativeLanguage]].filter(x => x[1]).map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`) : ''}
         ${sec(L.suff, cvDocTable(['', '', L.issued, L.expiry], inc('sufficiency').map(x => [x.sufficiencyName, '', fmt(x.startDate), exp(x, 'endDate')])))}
@@ -1029,6 +1053,12 @@
   }
   let pdfBusy = false;
   // PDF arka planda hazırlanır; ücretsiz kullanıcı bu sırada ödüllü reklamı izler
+  // CV fotoğrafı: kullanıcının yüklediği, yoksa Google hesabının fotoğrafı (büyük boyutu)
+  function cvPhoto(p) {
+    if (p && p.photo) return p.photo;
+    const g = window.MCAuth && MCAuth.user && MCAuth.user.photo;
+    return g ? String(g).replace(/=s\d+-c$/, '=s400-c') : '';
+  }
   async function buildCvPdf(fileName) {
     const el = document.getElementById('cv');
     let scrollBack = 0;

@@ -21,6 +21,7 @@
       title: 'Kişisel bilgiler', single: true,
       summary: r => [r.name, r.surname].filter(Boolean).join(' '),
       fields: [
+        { k: 'photo', label: 'Fotoğraf', type: 'photo' },
         { k: 'name', label: 'Ad', type: 'text', req: true },
         { k: 'surname', label: 'Soyad', type: 'text', req: true },
         { k: 'sex', label: 'Cinsiyet', type: 'select', opts: 'Sex' },
