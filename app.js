@@ -598,11 +598,8 @@
       + (mx.wh != null || mx.t != null || mx.ws != null
         ? `<div class="sum-row">${cell('ripple', range('wh', fmtWh, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', range('t', v => neg(Math.round(v)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', range('ws', v => Math.round(v), ' kn'), t('Rüzgâr'), 'Min / Max')}</div>`
         : '');
-    // Varış ve kalkış olayları
+    // Varış ve kalkış olayları, en yenisi üstte
     const ev = [];
-    const side = (k, place, tag, q, html) => q
-      ? `<a class="leg-side" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">${k}</small><b>${tag}${place}</b><small>${html}</small></a>`
-      : `<div class="leg-side"><small class="ev-k">${k}</small><b>${tag}${place}</b><small>${html}</small></div>`;
     m.calls.forEach(c => {
       const anc = isAnchor(c);
       const name = esc(c.port || c.near || '');
@@ -611,55 +608,40 @@
       const tag = `<span class="kind" title="${anc ? t('Demir') : t('Liman')}">${icon(anc ? 'anchor' : 'flag')}</span>`;
       // Haritada yerin adı aratılır; AIS konumu gösterilmez
       const q = name ? mapQuery(c.port || c.near, c.cc) : '';
-      if (c.a >= m.from) ev.push({ k: 'a', t: c.a, key: 'a' + c.a + place, html: side(t('Varış'), place, tag, q, dt(c.a, c.lng)) });
-      if (c.d !== null && c.d <= m.to) ev.push({ k: 'd', t: c.d, key: 'd' + c.d + place, html: side(t('Kalkış'), place, tag, q, dt(c.d, c.lng)) });
+      const row = (k, ms) => q
+        ? `<a class="move" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">${k}</small><b>${tag}${place}</b><small>${dt(ms, c.lng)}</small>${icon('pin')}</a>`
+        : `<div class="move"><small class="ev-k">${k}</small><b>${tag}${place}</b><small>${dt(ms, c.lng)}</small></div>`;
+      if (c.a >= m.from) ev.push({ t: c.a, lng: c.lng, html: row(t('Varış'), c.a) });
+      if (c.d !== null && c.d <= m.to) ev.push({ t: c.d, lng: c.lng, html: row(t('Kalkış'), c.d) });
     });
     // Aynı olay iki kez gelirse bir kez göster
     const seen = new Set();
-    const uniq = ev.filter(e => !isNaN(e.t) && !seen.has(e.key) && seen.add(e.key));
-    uniq.sort((x, y) => x.t - y.t);
+    const uniq = ev.filter(e => !isNaN(e.t) && !seen.has(e.html) && seen.add(e.html));
+    ev.length = 0; ev.push(...uniq);
+    ev.sort((x, y) => y.t - x.t);
     if (m.next) {
-      const n = m.next, place = esc(n.place);
-      uniq.push({ k: 'a', t: n.t, html: side('ETA', place, '', mapQuery(n.place, n.cc), dt(n.t, n.lng)) });
+      const n = m.next, q = mapQuery(n.place, n.cc), place = esc(n.place);
+      ev.unshift({ t: n.t, lng: n.lng, html: `<a class="move move-eta" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">ETA</small><b>${place}</b><small>${dt(n.t, n.lng)}</small>${icon('pin')}</a>` });
     }
-    // Her seyir bir satır: kalkış solda, varış sağda
-    const legs = [];
-    let dep = null;
-    uniq.forEach(e => {
-      if (e.k === 'd') { if (dep) legs.push({ from: dep, to: null }); dep = e; }
-      else { legs.push({ from: dep, to: e }); dep = null; }
-    });
-    if (dep) legs.push({ from: dep, to: null });
-    legs.reverse();
+    // İki olay arası: süre etiketi; saatlik hava durumu varsa etikete dokununca açılır
     const num = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
-    // İki an arası: süre ve o aralığın en düşük ve en yüksek dalga, sıcaklık, rüzgâr değerleri, ayrı kartlarda
-    function span(newer, older) {
-      const label = hoursText(newer - older), wx = m.wx || {}, v = { wh: [], ws: [], t: [] };
-      for (let h = Math.floor((newer - 1) / 3600000) * 3600000; h > older; h -= 3600000) {
+    // İki nokta arası: o aralığın en düşük ve en yüksek dalga, sıcaklık, rüzgâr değerleri, ayrı kartlarda
+    function gapHtml(newer, older) {
+      const label = hoursText(newer.t - older.t), wx = m.wx || {}, v = { wh: [], ws: [], t: [] };
+      for (let h = Math.floor((newer.t - 1) / 3600000) * 3600000; h > older.t; h -= 3600000) {
         const w = wx[new Date(h).toISOString().slice(0, 13) + ':00Z'];
         if (!w) continue;
         ['wh', 'ws', 't'].forEach(k => { if (w[k] != null) v[k].push(w[k]); });
       }
-      if (!v.wh.length && !v.ws.length && !v.t.length) return { label, cards: '' };
+      if (!v.wh.length && !v.ws.length && !v.t.length) return `<div class="move-gap"><span>${label}</span></div>`;
       const rng = (k, fn, unit) => v[k].length ? `${fn(Math.min(...v[k]))} / ${fn(Math.max(...v[k]))}${unit}` : '–';
-      return { label, cards: `<div class="move-wx"><div class="sum-row">${cell('ripple', rng('wh', num, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', rng('t', x => neg(Math.round(x)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', rng('ws', x => Math.round(x), ' kn'), t('Rüzgâr'), 'Min / Max')}</div></div>` };
+      // Her değer kendi kartında: en düşük ve en yüksek değerler farklı saatlerde olmuş olabilir
+      return `<div class="move-gap"><button type="button" data-wx aria-expanded="false">${label}</button></div><div class="move-wx"><div class="sum-row">${cell('ripple', rng('wh', num, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', rng('t', x => neg(Math.round(x)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', rng('ws', x => Math.round(x), ' kn'), t('Rüzgâr'), 'Min / Max')}</div></div>`;
     }
-    const empty = '<div class="leg-side"></div>';
-    const legHtml = l => {
-      const s = l.from && l.to ? span(l.to.t, l.from.t) : null;
-      const mid = s ? (s.cards ? `<button type="button" data-wx aria-expanded="false">${s.label}</button>` : `<span>${s.label}</span>`) : '';
-      return `<div class="leg">${l.from ? l.from.html : empty}<div class="leg-mid">${mid}</div>${l.to ? l.to.html : empty}</div>${s ? s.cards : ''}`;
-    };
-    // Satırlar arası: o yerde geçen süre
-    const stay = (newer, older) => {
-      if (!newer.from || !older.to) return '<div class="move-gap"></div>';
-      const s = span(newer.from.t, older.to.t);
-      return s.cards ? `<div class="move-gap"><button type="button" data-wx aria-expanded="false">${s.label}</button></div>${s.cards}` : `<div class="move-gap"><span>${s.label}</span></div>`;
-    };
     return `<section class="moves">
       <div class="moves-head"><h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>${!m.cut && isPremium() ? `<button type="button" class="moves-share" data-share="${esc(rec.id)}" aria-label="${t('Paylaş')}">${icon('share')}</button>` : ''}</div>
       <h3>${t('Analiz')}${m.cut ? ` <small>${t('Son 7 gün')}</small>` : ''}</h3><div class="moves-sum">${tiles}</div>
-      <h3>${t('Detay')}</h3><div class="moves-list">${legs.map((l, i) => (i ? stay(legs[i - 1], l) : '') + legHtml(l)).join('')}</div>
+      <h3>${t('Detay')}</h3><div class="moves-list">${ev.map((e, i) => (i ? gapHtml(ev[i - 1], e) : '') + e.html).join('')}</div>
       ${m.cut ? `<div class="moves-acts"><button type="button" class="moves-btn" data-premium><span>${t('Daha fazla gör')}</span></button></div>` : ''}</section>`;
   }
   let movesRun = 0;
@@ -686,7 +668,7 @@
     box.querySelectorAll('[data-premium]').forEach(b => b.onclick = () => premiumSheet(() => renderMoves(box)));
     box.querySelectorAll('[data-share]').forEach(b => b.onclick = () => shareCard(shareData[b.dataset.share]));
     box.querySelectorAll('[data-wx]').forEach(b => b.onclick = () => {
-      const open = (b.closest('.move-gap') || b.closest('.leg')).nextElementSibling.classList.toggle('open');
+      const open = b.closest('.move-gap').nextElementSibling.classList.toggle('open');
       b.setAttribute('aria-expanded', open);
     });
   }
