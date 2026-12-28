@@ -750,23 +750,45 @@
     // İşaretler ayrı bir katmana çizilir, sonra saca yapıştırılır
     const layer = document.createElement('canvas'); layer.width = W; layer.height = H;
     g = layer.getContext('2d');
-    const X = 60, G = 24, IW = W - 2 * X, H1 = 270, H2 = 320, H3 = 300;
+    const X = 60, G = 24, IW = W - 2 * X, H1 = 270, H2 = 320, H3 = 300, H4 = 260;
     const hasWx = mx.wh != null || mx.t != null || mx.ws != null;
-    // Kartlar dikeyde ortada; SIGN OFF damgası onların epey üstünde
-    let y = Math.round((H - (H1 + H2 + G + (hasWx ? H3 + G : 0))) / 2);
-    if (stamp) { const SW = 760, SH = Math.round(SW * stamp.height / stamp.width); g0.globalAlpha = 0.82; g0.drawImage(stamp, (W - SW) / 2, Math.max(60, y - SH - 120), SW, SH); g0.globalAlpha = 1; }
-    const w2 = (IW - G) / 2, w3 = (IW - 2 * G) / 3;
-    box(X, y, w2, H1, 'globe', t('Ülke'), [String(m.countries)]);
-    box(X + w2 + G, y, w2, H1, 'pin', t('Liman'), [String(m.ports || 0)]);
-    y += H1 + G;
-    box(X, y, w3, H2, 'flag', t('Karada'), dur(m.port));
-    box(X + w3 + G, y, w3, H2, 'anchor', t('Demir'), dur(m.anch));
-    box(X + 2 * (w3 + G), y, w3, H2, 'propeller', t('Seyir'), dur(m.sea));
-    y += H2 + G;
-    if (hasWx) {
-      box(X, y, w3, H3, 'ripple', up(t('Dalga')) + ' MIN/MAX', [rng('wh', nf, ' m')], true);
-      box(X + w3 + G, y, w3, H3, 'temp', up(t('Sıcaklık')) + ' MIN/MAX', [rng('t', v => String(Math.round(v)).replace('-', '−'), '°C')], true);
-      box(X + 2 * (w3 + G), y, w3, H3, 'wind', up(t('Rüzgâr')) + ' MIN/MAX', [rng('ws', v => Math.round(v), ' kn')], true);
+    // Yalnızca uçak figürü olan işaret (yazısız): krem kenar, koyu yeşil zemin, ince iç çerçeve
+    const planeSign = (x, y, w, h) => {
+      g.fillStyle = CREAM; g.fillRect(x, y, w, h);
+      const p = 8; g.fillStyle = GREEN; g.fillRect(x + p, y + p, w - 2 * p, h - 2 * p);
+      g.strokeStyle = CREAM; g.lineWidth = 3; g.strokeRect(x + p + 9, y + p + 9, w - 2 * p - 18, h - 2 * p - 18);
+      const S = Math.min(w, h) * 0.62 / 24;
+      g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(Math.PI / 4); g.scale(S, S); g.translate(-12, -12);
+      g.fillStyle = CREAM;
+      g.fill(new Path2D('M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z'));
+      g.restore();
+    };
+    const drawStamp = top => { if (stamp) { const SW = 760, SH = Math.round(SW * stamp.height / stamp.width); g0.globalAlpha = 0.82; g0.drawImage(stamp, (W - SW) / 2, Math.max(60, top - SH - 120), SW, SH); g0.globalAlpha = 1; } };
+    // Şimdilik kartta yalnızca uçak işareti var; istatistik işaretlerine dönmek için false yapılır
+    const ONLY_PLANE = true;
+    if (ONLY_PLANE) {
+      const S = 640, top = Math.round((H - S) / 2) + 60;
+      drawStamp(top);
+      planeSign((W - S) / 2, top, S, S);
+    } else {
+      // Kartlar dikeyde ortada; SIGN OFF damgası onların epey üstünde
+      let y = Math.round((H - (H1 + H2 + G + (hasWx ? H3 + G : 0) + H4 + G)) / 2);
+      drawStamp(y);
+      const w2 = (IW - G) / 2, w3 = (IW - 2 * G) / 3;
+      box(X, y, w2, H1, 'globe', t('Ülke'), [String(m.countries)]);
+      box(X + w2 + G, y, w2, H1, 'pin', t('Liman'), [String(m.ports || 0)]);
+      y += H1 + G;
+      box(X, y, w3, H2, 'flag', t('Karada'), dur(m.port));
+      box(X + w3 + G, y, w3, H2, 'anchor', t('Demir'), dur(m.anch));
+      box(X + 2 * (w3 + G), y, w3, H2, 'propeller', t('Seyir'), dur(m.sea));
+      y += H2 + G;
+      if (hasWx) {
+        box(X, y, w3, H3, 'ripple', up(t('Dalga')) + ' MIN/MAX', [rng('wh', nf, ' m')], true);
+        box(X + w3 + G, y, w3, H3, 'temp', up(t('Sıcaklık')) + ' MIN/MAX', [rng('t', v => String(Math.round(v)).replace('-', '−'), '°C')], true);
+        box(X + 2 * (w3 + G), y, w3, H3, 'wind', up(t('Rüzgâr')) + ' MIN/MAX', [rng('ws', v => Math.round(v), ' kn')], true);
+        y += H3 + G;
+      }
+      planeSign(X, y, IW, H4);
     }
     // Etiketler sacın üstünde çok hafif gölge bırakır
     g = g0; g.save(); g.shadowColor = 'rgba(0,0,0,0.3)'; g.shadowBlur = 5; g.shadowOffsetY = 2; g.drawImage(layer, 0, 0); g.restore();
