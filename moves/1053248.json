@@ -4,14 +4,10 @@
   "vessel": "ELIF BAYRAK",
   "source": "MyShipTracking",
   "from": "2026-12-07T19:04:37Z",
-  "to": "2026-12-27T21:14:30Z",
-  "points": 611,
+  "to": "2026-12-28T09:16:38Z",
+  "points": 728,
   "complete": true,
   "gaps": [
-    {
-      "from": "2026-12-07T21:14:30Z",
-      "to": "2026-12-08T11:01:27Z"
-    },
     {
       "from": "2026-12-08T11:01:27Z",
       "to": "2026-12-09T11:16:58Z"
@@ -52,11 +48,11 @@
     },
     {
       "port": "",
-      "arr": "2026-12-18T18:49:20Z",
+      "arr": "2026-12-18T18:50:20Z",
       "dep": "2026-12-23T16:18:03Z",
       "kind": "anchor",
-      "lat": 17.481,
-      "lng": -63.002,
+      "lat": 17.482,
+      "lng": -63.003,
       "near": "ST EUSTATIUS",
       "cc": "BQ"
     },
@@ -65,10 +61,24 @@
       "arr": "2026-12-23T22:56:34Z",
       "dep": "2026-12-27T10:04:08Z",
       "kind": "anchor",
-      "lat": 17.485,
+      "lat": 17.484,
       "lng": -63.013,
       "near": "ST EUSTATIUS",
       "cc": "BQ"
+    },
+    {
+      "port": "",
+      "arr": "2026-12-28T02:59:13Z",
+      "kind": "anchor",
+      "lat": 14.563,
+      "lng": -61.102
     }
-  ]
+  ],
+  "next": {
+    "place": "FORT DE FRANCE",
+    "unloco": "MQFDF",
+    "dest": "BQEUX>MQFDF",
+    "eta": "2026-12-28T03:30:00Z",
+    "lng": -61.101415
+  }
 }
