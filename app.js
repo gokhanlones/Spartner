@@ -684,32 +684,11 @@
     .then(b => b ? new Promise(res => { const u = URL.createObjectURL(b), im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = u; }) : null);
   const loadShareBg = () => freshImg('img/share-bg.png').then(im => im || freshImg('img/share-bg.jpg'));
   // Instagram hikâyesi boyutunda kontrat özeti: fotoğraf üstünde arkası şeffaf kartlar (rota, konum, isim, gemi adı ve tarih yok)
-  // Eskitme: işaretler opak kalır, renkleri solar; bazı etiketlerin bir köşesi hafifçe kalkmış durur
-  function weather(cv, rects) {
+  // Eskitme: işaretler opak kalır, sadece renkleri solar (biraz açılır ve griye çalar)
+  function weather(cv) {
     const g = cv.getContext('2d');
-    // Solma: renkler biraz açılır ve griye çalar
     g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(205,205,190,0.2)'; g.fillRect(0, 0, cv.width, cv.height);
     g.globalCompositeOperation = 'source-over';
-    // Kalkık köşeler: hangi kutuda, hangi köşede ve ne büyüklükte olduğu sabit
-    const peels = [[0, 1, 46], [3, 3, 34], [5, 0, 28], [7, 2, 40]];
-    peels.forEach(([i, c, s]) => {
-      const r = rects[i]; if (!r) return;
-      const sx = c === 1 || c === 2 ? -1 : 1, sy = c >= 2 ? -1 : 1;
-      const x = c === 1 || c === 2 ? r.x + r.w : r.x, y = c >= 2 ? r.y + r.h : r.y;
-      const P = (u, v) => [x + sx * u, y + sy * v];
-      // Köşe kesilir (altta sac görünür)
-      g.save(); g.globalCompositeOperation = 'destination-out';
-      g.beginPath(); g.moveTo(...P(0, 0)); g.lineTo(...P(s, 0)); g.lineTo(...P(0, s)); g.closePath(); g.fill(); g.restore();
-      // Kalkan köşenin sacın üstüne düşen gölgesi
-      g.save(); g.beginPath(); g.moveTo(...P(0, 0)); g.lineTo(...P(s, 0)); g.lineTo(...P(0, s)); g.closePath(); g.clip();
-      const sg = g.createLinearGradient(...P(s / 2, s / 2), ...P(0, 0)); sg.addColorStop(0, 'rgba(0,0,0,0.35)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = sg; g.fillRect(Math.min(x, x + sx * s), Math.min(y, y + sy * s), s, s); g.restore();
-      // Katlanan parça (etiketin arka yüzü), hafif kıvrık
-      g.save(); g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 6; g.shadowOffsetX = sx * 2; g.shadowOffsetY = sy * 3;
-      const fg = g.createLinearGradient(...P(s / 2, s / 2), ...P(s, s)); fg.addColorStop(0, '#d9d6c6'); fg.addColorStop(1, '#f1efe4');
-      g.fillStyle = fg; g.beginPath(); g.moveTo(...P(s, 0)); g.quadraticCurveTo(...P(s * 1.05, s * 0.7), ...P(s * 0.92, s * 0.92));
-      g.quadraticCurveTo(...P(s * 0.7, s * 1.05), ...P(0, s)); g.closePath(); g.fill(); g.restore();
-    });
   }
 
   async function cardCanvas(rec, m) {
@@ -741,9 +720,7 @@
     const CREAM = '#f3f1d6', GREEN = '#24493a';
     const up = s => String(s).toLocaleUpperCase(LANG === 'tr' ? 'tr' : 'en');
     const fit = (txt, weight, size, maxW) => { font(weight, size); while (g.measureText(txt).width > maxW && size > 18) { size -= 2; font(weight, size); } return size; };
-    const rects = [];
     const box = (x, y, w, h, ic, title, lines, keepCase) => {
-      rects.push({ x, y, w, h });
       g.fillStyle = CREAM; g.fillRect(x, y, w, h);
       const p = 8; g.fillStyle = GREEN; g.fillRect(x + p, y + p, w - 2 * p, h - 2 * p);
       g.strokeStyle = CREAM; g.lineWidth = 3; g.strokeRect(x + p + 9, y + p + 9, w - 2 * p - 18, h - 2 * p - 18);
@@ -786,7 +763,7 @@
       box(X + w3 + G, y, w3, H3, 'temp', up(t('Sıcaklık')) + ' MIN/MAX', [rng('t', v => String(Math.round(v)).replace('-', '−'), '°C')], true);
       box(X + 2 * (w3 + G), y, w3, H3, 'wind', up(t('Rüzgâr')) + ' MIN/MAX', [rng('ws', v => Math.round(v), ' kn')], true);
     }
-    weather(layer, rects);
+    weather(layer);
     // Etiketler sacın üstünde çok hafif gölge bırakır
     g = g0; g.save(); g.shadowColor = 'rgba(0,0,0,0.3)'; g.shadowBlur = 5; g.shadowOffsetY = 2; g.drawImage(layer, 0, 0); g.restore();
     // Uygulama adı, sağ altta küçük
