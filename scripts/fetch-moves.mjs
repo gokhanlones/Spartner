@@ -146,6 +146,11 @@ const lastPt = pts[pts.length - 1] || {};
 const next = !v.current_port && etaMs && etaMs > to - 6 * H
   ? { place: v.next_port || v.destination || '', unloco: v.next_port_unloco || '', dest: v.destination || '', eta: iso(etaMs), lng: typeof lastPt.lng === 'number' ? lastPt.lng : null }
   : null;
+// Adı bilinmeyen demir yeri, geminin bildirdiği varış yerine ETA'dan en fazla 12 saat sapmayla vardıysa o yerin adını alır
+const destPlace = v.next_port || '', destCc = v.next_port_unloco ? String(v.next_port_unloco).slice(0, 2) : '';
+if (destPlace && etaMs) all.forEach(c => {
+  if (c.kind === 'anchor' && !c.near && Math.abs((ms(c.arr) || 0) - etaMs) <= 12 * H) { c.near = destPlace; if (!c.cc && destCc) c.cc = destCc; }
+});
 const out = { imo, mmsi: String(v.mmsi), vessel: v.vessel_name, source: 'MyShipTracking', from: iso(from), to: iso(to), points: pts.length, complete: !capped, gaps, calls: all };
 if (next && next.place) out.next = next;
 writeFileSync(`${OUT}/${imo}.json`, JSON.stringify(out, null, 2) + '\n');
