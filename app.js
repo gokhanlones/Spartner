@@ -536,16 +536,16 @@
       return off == null ? txt : `${txt} <span class="tz">UTC${off < 0 ? '−' : '+'}${Math.abs(off)}</span>`;
     };
     // Analiz: ikon ve değer; üst sıra süreler, alt sıra görünen aralıktaki en yüksek dalga, sıcaklık, rüzgâr
-    const cell = (ic, v, l) => `<span title="${l}" aria-label="${l}: ${v}">${icon(ic)}<b>${v}</b></span>`;
+    const cell = (ic, v, l, head) => `<span aria-label="${l}: ${v}"><small>${head}</small>${icon(ic)}<b>${v}</b></span>`;
     let mx = { wh: null, t: null, ws: null };
     Object.entries(m.wx || {}).forEach(([k, w]) => {
       const h = Date.parse(k);
       if (h < m.from || h > m.to) return;
       ['wh', 't', 'ws'].forEach(f => { if (w[f] != null && (mx[f] == null || w[f] > mx[f])) mx[f] = w[f]; });
     });
-    const tiles = `<div class="sum-row">${cell('flag', hoursText(m.port), t('Limanda'))}${cell('anchor', hoursText(m.anch), t('Demirde'))}${cell('propeller', hoursText(m.sea), t('Denizde'))}</div>`
+    const tiles = `<div class="sum-row">${cell('flag', hoursText(m.port), t('Limanda'), t('Liman'))}${cell('anchor', hoursText(m.anch), t('Demirde'), t('Demir'))}${cell('propeller', hoursText(m.sea), t('Denizde'), t('Seyir'))}</div>`
       + (mx.wh != null || mx.t != null || mx.ws != null
-        ? `<div class="sum-row">${cell('ripple', mx.wh != null ? Number(mx.wh).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 }) + ' m' : '–', t('En yüksek dalga'))}${cell('temp', mx.t != null ? Math.round(mx.t) + '°C' : '–', t('En yüksek sıcaklık'))}${cell('wind', mx.ws != null ? Math.round(mx.ws) + ' kn' : '–', t('En kuvvetli rüzgâr'))}</div>`
+        ? `<div class="sum-row">${cell('ripple', mx.wh != null ? Number(mx.wh).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 }) + ' m' : '–', t('En yüksek dalga'), 'Max')}${cell('temp', mx.t != null ? Math.round(mx.t) + '°C' : '–', t('En yüksek sıcaklık'), 'Max')}${cell('wind', mx.ws != null ? Math.round(mx.ws) + ' kn' : '–', t('En kuvvetli rüzgâr'), 'Max')}</div>`
         : '');
     // Varış ve kalkış olayları, en yenisi üstte
     const ev = [];
