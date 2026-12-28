@@ -537,15 +537,23 @@
     };
     // Analiz: ikon ve değer; üst sıra süreler, alt sıra görünen aralıktaki en yüksek dalga, sıcaklık, rüzgâr
     const cell = (ic, v, l, head) => `<span aria-label="${l}: ${v}"><small>${head}</small>${icon(ic)}<b>${v}</b></span>`;
-    let mx = { wh: null, t: null, ws: null };
+    // Görünen aralıktaki en düşük ve en yüksek dalga, sıcaklık, rüzgâr
+    const mn = { wh: null, t: null, ws: null }, mx = { wh: null, t: null, ws: null };
     Object.entries(m.wx || {}).forEach(([k, w]) => {
       const h = Date.parse(k);
       if (h < m.from || h > m.to) return;
-      ['wh', 't', 'ws'].forEach(f => { if (w[f] != null && (mx[f] == null || w[f] > mx[f])) mx[f] = w[f]; });
+      ['wh', 't', 'ws'].forEach(f => {
+        if (w[f] == null) return;
+        if (mx[f] == null || w[f] > mx[f]) mx[f] = w[f];
+        if (mn[f] == null || w[f] < mn[f]) mn[f] = w[f];
+      });
     });
+    const neg = v => String(v).replace('-', '−');
+    const fmtWh = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
+    const range = (f, fmt, unit) => mx[f] == null ? '–' : `${fmt(mn[f])} / ${fmt(mx[f])}${unit}`;
     const tiles = `<div class="sum-row">${cell('flag', hoursText(m.port), t('Limanda'), t('Liman'))}${cell('anchor', hoursText(m.anch), t('Demirde'), t('Demir'))}${cell('propeller', hoursText(m.sea), t('Denizde'), t('Seyir'))}</div>`
       + (mx.wh != null || mx.t != null || mx.ws != null
-        ? `<div class="sum-row">${cell('ripple', mx.wh != null ? Number(mx.wh).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 }) + ' m' : '–', t('En yüksek dalga'), 'Max')}${cell('temp', mx.t != null ? Math.round(mx.t) + '°C' : '–', t('En yüksek sıcaklık'), 'Max')}${cell('wind', mx.ws != null ? Math.round(mx.ws) + ' kn' : '–', t('En kuvvetli rüzgâr'), 'Max')}</div>`
+        ? `<div class="sum-row">${cell('ripple', range('wh', fmtWh, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', range('t', v => neg(Math.round(v)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', range('ws', v => Math.round(v), ' kn'), t('Rüzgâr'), 'Min / Max')}</div>`
         : '');
     // Varış ve kalkış olayları, en yenisi üstte
     const ev = [];
