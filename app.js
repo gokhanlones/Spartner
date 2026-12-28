@@ -709,9 +709,9 @@
     g.textAlign = 'left'; g.fillStyle = '#ffffff'; font(700, 60);
     let vn = String(rec.vesselName || ''); while (g.measureText(vn).width > W - 160 && vn.length > 4) vn = vn.slice(0, -2) + '…';
     g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 16;
-    g.fillText(vn, 80, 1020);
+    g.fillText(vn, 80, 900);
     font(400, 32); g.fillStyle = 'rgba(255,255,255,0.85)';
-    g.fillText(`${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}`, 80, 1070);
+    g.fillText(`${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}`, 80, 950);
     g.shadowBlur = 0; g.shadowColor = 'transparent';
     // Görünen aralıktaki en düşük ve en yüksek değerler
     const mn = {}, mx = {};
@@ -741,7 +741,7 @@
       lines.forEach((l, i) => g.fillText(l, cx, y + 120 + size + i * (size + 8)));
     };
     const X = 60, G = 24, IW = W - 2 * X;
-    let y = 1120;
+    let y = 1000;
     const w2 = (IW - G) / 2, w3 = (IW - 2 * G) / 3;
     box(X, y, w2, 230, 'globe', t('Ülke'), [String(m.countries)], true);
     box(X + w2 + G, y, w2, 230, 'pin', t('Liman'), [String(m.ports || 0)], true);
@@ -757,7 +757,7 @@
     }
     // Uygulama adı, sağ altta küçük
     g.textAlign = 'right'; font(600, 28); g.fillStyle = 'rgba(255,255,255,0.8)'; spacing(3);
-    g.fillText('MARITIME CAREER', W - 60, H - 60); spacing(0);
+    g.fillText('MARITIME CAREER', W - 64, H - 72); spacing(0);
     return cv;
   }
   async function shareCard(d) {
