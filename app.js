@@ -698,7 +698,8 @@
     ev.sort((x, y) => y.t - x.t);
     if (m.next) {
       const n = m.next, q = mapQuery(n.place, n.cc), place = esc(n.place);
-      ev.unshift({ t: n.t, end: n.t, k: n.k || 0, html: `<a class="move move-eta" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">ETA</small><b>${place}</b><small>${dt(n.t, n.lng)}</small>${icon('pin')}</a>` });
+      ev.unshift({ t: n.t, end: n.t, k: n.k || 0, html: `<a class="move call move-eta" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><b class="call-name">${place}</b><span class="call-ico"><span class="kind" title="ETA">${icon('pin')}</span></span><div class="call-row">`
+        + `<span class="call-side"><small class="ev-k">ETA</small><small>${dt(n.t, n.lng)}</small></span><span class="call-stay"></span><span class="call-side"></span></div></a>` });
     }
     // İki olay arası: süre etiketi; saatlik hava durumu varsa etikete dokununca açılır
     const num = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
