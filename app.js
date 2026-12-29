@@ -1066,7 +1066,8 @@
     const cell = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
     const sum = curs.length ? curs.map(cur => `<div class="fin-sum">${cell(t('Hak ediş'), money(tot[cur].e, cur))}${cell(t('Yatan'), money(tot[cur].p, cur))}${cell(t('Kalan'), money(Math.max(0, tot[cur].e - tot[cur].p), cur))}</div>`).join('')
       : `<div class="fin-sum">${cell(t('Hak ediş'), '0')}${cell(t('Yatan'), '0')}${cell(t('Kalan'), '0')}</div>`;
-    const list = rows.map(({ c, cur, er, paid }) => `<a class="row" href="#/s/contract/${c.id}"><span><b>${esc(c.vesselName || '–')}</b><small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small></span>`
+    // Kontrata dokununca aylık ücret girilir; ücret yalnızca finansta tutulur, CV ile ilgisi yok
+    const list = rows.map(({ c, cur, er, paid }) => `<a class="row" href="#/finans" data-wage="${esc(c.id)}"><span><b>${esc(c.vesselName || '–')}</b><small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small></span>`
       + (c.wage ? `<span class="fin-r"><b>${money(Math.max(0, er - paid), cur)}</b><small>${money(paid, cur)} / ${money(er, cur)}</small></span>` : `<span class="fin-r"><small>${t('Ücret girilmedi')}</small></span>`) + `</a>`).join('');
     const xTot = curs.filter(cur => tot[cur].x).map(cur => money(tot[cur].x, cur)).join(' · ') || '0';
     $app.innerHTML = `${sum}
@@ -1076,6 +1077,23 @@
       </div>
       <h3 class="fin-h">${t('Kontratlar')}</h3>
       <div class="list">${list || `<p class="empty">${t('Henüz kayıt yok.')}</p>`}</div>`;
+
+    $app.querySelectorAll('[data-wage]').forEach(a => a.onclick = e => { e.preventDefault(); wageSheet(db.sections.contract.find(c => c.id === a.dataset.wage)); });
+  }
+  function wageSheet(c) {
+    if (!c) return;
+    let cur = c.wageCurrency || 'USD';
+    const segs = () => ['USD', 'EUR', 'TRY', 'GBP'].map(x => `<button type="button" class="seg${x === cur ? ' on' : ''}" data-cur="${x}">${x}</button>`).join('');
+    showSheet(c.vesselName || t('Aylık ücret'), `<div class="field"><label for="wageIn">${t('Aylık ücret')}</label><input type="number" id="wageIn" min="0" inputmode="decimal" value="${c.wage ?? ''}"></div>
+      <div class="segs" id="wageCur">${segs()}</div><div class="actions"><button type="button" class="btn wide" id="wageOk">${t('Kaydet')}</button></div>`, sheet => {
+      const box = sheet.querySelector('#wageCur');
+      box.onclick = e => { const b = e.target.closest('[data-cur]'); if (!b) return; cur = b.dataset.cur; box.innerHTML = segs(); };
+      sheet.querySelector('#wageOk').onclick = () => {
+        const v = sheet.querySelector('#wageIn').value;
+        c.wage = v === '' ? null : Number(v); c.wageCurrency = cur; save();
+        hideSheet(() => financePage());
+      };
+    }, true);
   }
 
   // ---------- Analiz ----------
