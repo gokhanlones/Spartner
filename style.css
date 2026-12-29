@@ -505,3 +505,6 @@ a.move.call { padding-right: 0; }
 .chip.lk svg { width: 14px; height: 14px; }
 .fp-price { text-align: center; font-size: 34px; font-weight: 700; color: var(--navy); margin: 18px 0 6px; }
 .fp-price small { font-size: 16px; font-weight: 500; color: var(--muted); }
+.fin-lock { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 70px 0; color: var(--muted); }
+.fin-lock svg { width: 34px; height: 34px; }
+.fin-lock b { color: var(--navy); font-size: 17px; }
