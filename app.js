@@ -306,8 +306,7 @@
       const href = sec.single ? (items[0] ? `#/s/${sk}/${items[0].id}` : `#/s/${sk}/new`) : `#/s/${sk}`;
       const meta = sec.single ? (items[0] ? esc(sec.summary(items[0])) || t('Kayıtlı') : t('Eklenmedi')) : (items.length ? t('{n} kayıt', { n: items.length }) : t('Henüz kayıt yok'));
       return `<a class="row" href="${href}"><span><b>${esc(sec.title)}</b><small>${meta}</small></span>${warn ? `<span class="pill warn">${t('{n} uyarı', { n: warn })}</span>` : ''}<span class="chev">›</span></a>`;
-    }).join('')}</div>${gk === 'sozlesme' ? `<button type="button" class="btn ghost small hist-btn" id="histBtn">${t('Geçmiş kontratlarımın verilerini getir')}</button>` : ''}`;
-    const hb = document.getElementById('histBtn'); if (hb) hb.onclick = historySheet;
+    }).join('')}</div>`;
   }
   // Ücretli geçmiş veri (önizleme): biten kontratlar için veri var/yok ve tahmini fiyat; gerçek veri çekme yok
   const HIST_FROM = '2021-08-10';          // veri kaynağının geçmişi bu tarihe kadar gidiyor
@@ -741,7 +740,9 @@
     showSheet(t('Premium'), `<ul class="prem-list">${items.map(([i, l]) => `<li>${icon(i)}<span>${l}</span></li>`).join('')}</ul>
       <div class="prem-plans" role="radiogroup">${PLANS.map(p => `<button type="button" class="prem-plan${p.id === plan ? ' on' : ''}" role="radio" aria-checked="${p.id === plan}" data-plan="${p.id}"><span>${t(p.label)}</span><b>${LANG === 'en' ? p.price.replace(',', '.') : p.price}</b></button>`).join('')}</div>
       <p class="prem-note">${t('Takip, aktif kontratının başladığı günden itibaren yapılır. Satın almadan önce kontratını eklediğinden emin ol.')}</p>
-      <div class="actions"><button type="button" class="btn prem-go" id="premGo">${t('Premium ol')}</button></div>`, sheet => {
+      <div class="actions"><button type="button" class="btn prem-go" id="premGo">${t('Premium ol')}</button></div>
+      <button type="button" class="btn ghost wide hist-btn" id="histBtn">${t('Geçmiş kontratlarımın verilerini getir')}</button>`, sheet => {
+      sheet.querySelector('#histBtn').onclick = historySheet;
       sheet.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => {
         plan = b.dataset.plan;
         sheet.querySelectorAll('[data-plan]').forEach(o => { const on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-checked', on); });
