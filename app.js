@@ -13,7 +13,7 @@
     home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
     doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
     ship: '<path d="M3 17l2 4h14l2-4M5 17V9h14v8M9 9V5h6v4"/>',
-    helmet: '<path d="M2 18h20"/><path d="M4.5 18v-1a7.5 8.5 0 0 1 15 0v1"/><path d="M10 9.5V6.5a2 2 0 0 1 4 0v3"/>',
+    helmet: '<path d="M2.5 17.5h19v2h-19z"/><path d="M4.5 17.5C4.5 11.5 7.8 7 12 7s7.5 4.5 7.5 10.5"/><path d="M10.5 7.2V5h3v2.2M12 7v5"/>',
     wallet: '<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><path d="M16 14.5h.01"/>',
     chart: '<path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
