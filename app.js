@@ -69,7 +69,7 @@
     }
   }
   let db = load();
-  function save() { localStorage.setItem(STORE_KEY, JSON.stringify(db)); updateBadge(); }
+  function save() { localStorage.setItem(STORE_KEY, JSON.stringify(db)); updateBadge(); window.dispatchEvent(new Event('mc-saved')); }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   // ---------- Yardımcılar ----------
