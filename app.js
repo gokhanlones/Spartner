@@ -328,15 +328,23 @@
   }
   const euro = v => (LANG === 'en' ? '€' + v.toFixed(2) : '€' + v.toFixed(2).replace('.', ','));
   function historySheet() {
-    const rows = historyRows(), days = rows.reduce((a, r) => a + r.days, 0);
-    const price = days * HIST_CREDITS_PER_DAY * HIST_CREDIT_EUR * HIST_MARGIN;
-    const list = rows.length ? `<ul class="hist-list">${rows.map(r => `<li><span><b>${esc(r.c.vesselName || '–')}</b><small>${fmt(r.c.startDate)} – ${fmt(r.c.endDate)}</small></span>`
-      + (r.days ? `<span class="pill ok">${t('Veri var')}</span>${r.part ? `<small class="hist-why">${t('{d} sonrası', { d: fmt(HIST_FROM) })}</small>` : ''}` : `<span class="pill">${t('Veri yok')}</span><small class="hist-why">${esc(r.why)}</small>`) + `</li>`).join('')}</ul>` : `<p class="empty">${t('Biten kontrat yok.')}</p>`;
+    const rows = historyRows();
+    const total = () => rows.reduce((a, r) => a + (r.days && r.on !== false ? r.days : 0), 0) * HIST_CREDITS_PER_DAY * HIST_CREDIT_EUR * HIST_MARGIN;
+    const any = rows.some(r => r.days);
+    const list = rows.length ? `<ul class="hist-list">${rows.map((r, i) => `<li><span><b>${esc(r.c.vesselName || '–')}</b><small>${fmt(r.c.startDate)} – ${fmt(r.c.endDate)}</small></span>`
+      + (r.days ? `<span class="pill ok">${t('Veri var')}</span><label class="hist-sw"><input type="checkbox" role="switch" data-i="${i}" checked aria-label="${esc(r.c.vesselName || '')}"><i aria-hidden="true"></i></label>${r.part ? `<small class="hist-why">${t('{d} sonrası', { d: fmt(HIST_FROM) })}</small>` : ''}`
+        : `<span class="pill">${t('Veri yok')}</span><span></span><small class="hist-why">${esc(r.why)}</small>`) + `</li>`).join('')}</ul>` : `<p class="empty">${t('Biten kontrat yok.')}</p>`;
     showSheet(t('Geçmiş veriler'), `<p class="hist-note">${t('Tüm kontratlarını eksiksiz gir, fiyat buna göre hesaplanır.')}</p>${list}
-      ${days ? `<div class="hist-total"><span>${t('Toplam')}</span><b>${euro(price)}</b></div><div class="actions"><button type="button" class="btn wide" id="histGo">${t('Kabul et')}</button></div>` : ''}`, sheet => {
-      const go = sheet.querySelector('#histGo'); if (go) go.onclick = () => hideSheet(() => toast(t('Önizleme: veriler henüz getirilmiyor')));
+      ${any ? `<div class="hist-total"><span>${t('Toplam')}</span><b id="histSum">${euro(total())}</b></div><div class="actions"><button type="button" class="btn wide" id="histGo">${t('Kabul et')}</button></div>` : ''}`, sheet => {
+      const go = sheet.querySelector('#histGo');
+      sheet.querySelectorAll('[data-i]').forEach(x => x.onchange = () => {
+        rows[x.dataset.i].on = x.checked;
+        const v = total(); sheet.querySelector('#histSum').textContent = euro(v); go.disabled = !v;
+      });
+      if (go) go.onclick = () => hideSheet(() => toast(t('Önizleme: veriler henüz getirilmiyor')));
     }, true);
   }
+
 
   function sorted(sk) {
     const sec = SECTIONS[sk];
@@ -627,14 +635,14 @@
     });
     const neg = v => String(v).replace('-', '−');
     const fmtWh = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
-    const range = (f, fmt, unit) => mx[f] == null ? '–' : `${fmt(mn[f])} / ${fmt(mx[f])}${unit}`;
+    const range = (f, fmt, unit) => mx[f] == null ? (m.blank ? `0 / 0${unit}` : '–') : `${fmt(mn[f])} / ${fmt(mx[f])}${unit}`;
     // Ülke ve Liman kartına dokununca liste açılır
     const regionName = cc => { try { return new Intl.DisplayNames([LANG === 'en' ? 'en' : 'tr'], { type: 'region' }).of(String(cc).toUpperCase()) || cc; } catch (e) { return cc; } };
     const listOf = (rows, name) => encodeURIComponent(JSON.stringify(rows.map(([k, n]) => [name(k), n]).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))));
     const ccRows = listOf(m.ccList || [], regionName), portRows = listOf(m.portList || [], k => titleCase(k.split('|')[0]));
     const tiles = `<div class="sum-row sum-wide">${cell('globe', String(m.countries), t('Ülke'), t('Ülke')).replace('<span ', `<span role="button" tabindex="0" data-list="${ccRows}" data-title="${t('Ülke')}" `)}${cell('pin', String(m.ports), t('Liman'), t('Liman')).replace('<span ', `<span role="button" tabindex="0" data-list="${portRows}" data-title="${t('Liman')}" `)}</div>`
       + `<div class="sum-row">${cell('flag', hoursText(m.port), t('Karada'), t('Karada'), dur(m.port))}${cell('anchor', hoursText(m.anch), t('Demirde'), t('Demir'), dur(m.anch))}${cell('propeller', hoursText(m.sea), t('Denizde'), t('Seyir'), dur(m.sea))}</div>`
-      + (mx.wh != null || mx.t != null || mx.ws != null
+      + (m.blank || mx.wh != null || mx.t != null || mx.ws != null
         ? `<div class="sum-row">${cell('ripple', range('wh', fmtWh, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', range('t', v => neg(Math.round(v)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', range('ws', v => Math.round(v), ' kn'), t('Rüzgâr'), 'Min / Max')}</div>`
         : '');
     // Her uğrak bir satır: ortada yer adı ve altında ikonu, altında solda varış, sağda kalkış, ortada kalış süresi; en yenisi üstte
@@ -684,32 +692,54 @@
       return `<div class="move-gap"><button type="button" data-wx aria-expanded="false">${label}</button></div><div class="move-wx"><div class="sum-row">${cell('ripple', rng('wh', num, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', rng('t', x => neg(Math.round(x)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', rng('ws', x => Math.round(x), ' kn'), t('Rüzgâr'), 'Min / Max')}</div></div>`;
     }
     return `<section class="moves">
-      <div class="moves-head"><h2 class="moves-ship">${esc(rec.vesselName || '')}<small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>${!m.cut && isPremium() ? `<button type="button" class="moves-share" data-share="${esc(rec.id)}" aria-label="${t('Paylaş')}">${icon('share')}</button>` : ''}</div>
+      ${movesHead(rec, !m.cut && !m.blank && isPremium() ? `<button type="button" class="moves-share" data-share="${esc(rec.id)}" aria-label="${t('Paylaş')}">${icon('share')}</button>` : '')}
       <h3>${t('Analiz')}${m.cut ? ` <small>${t('Son 7 gün')}</small>` : ''}</h3><div class="moves-sum">${tiles}</div>
-      <h3>${t('Detay')}</h3><div class="moves-list">${ev.map((e, i) => (i ? gapHtml(ev[i - 1], e) : '') + e.html).join('')}</div>
+      ${m.blank ? `<div class="moves-acts"><button type="button" class="moves-btn" data-hist><span>${t('Geçmiş veriyi çek')}</span></button></div>`
+        : `<h3>${t('Detay')}</h3><div class="moves-list">${ev.map((e, i) => (i ? gapHtml(ev[i - 1], e) : '') + e.html).join('')}</div>`}
       ${m.cut ? `<div class="moves-acts"><button type="button" class="moves-btn" data-premium><span>${t('Daha fazla gör')}</span></button></div>` : ''}</section>`;
   }
   let movesRun = 0;
+  // Başlıktaki gemi adı seçilebilir: dokununca aktif ve geçmiş kontratlar listelenir
+  function movesHead(rec, extra) {
+    return `<div class="moves-head"><h2 class="moves-ship"><button type="button" class="moves-pick" data-pick>${esc(rec.vesselName || '–')}<span class="moves-caret" aria-hidden="true">▾</span></button><small>${fmt(rec.startDate)} – ${rec.endDate ? fmt(rec.endDate) : t('devam ediyor')}</small></h2>${extra || ''}</div>`;
+  }
+  let movesSel = null;
+  function movesContracts() {
+    const now = today();
+    return db.sections.contract.filter(c => { const s = parseDate(c.startDate); return s && s <= now; })
+      .sort((x, y) => String(y.startDate || '').localeCompare(String(x.startDate || '')));
+  }
   async function renderMoves(box) {
     if (!box) return;
     const run = ++movesRun;
-    const cs = db.sections.contract.filter(c => String(c.imoNumber || '').replace(/\D/g, '').length === 7)
-      .sort((x, y) => String(y.startDate || '').localeCompare(String(x.startDate || '')));
-    const out = await Promise.all(cs.map(async c => {
+    const cs = movesContracts(), now = today();
+    const active = cs.find(c => { const e = parseDate(c.endDate); return !e || e >= now; });
+    const c = cs.find(x => x.id === movesSel) || active || cs[0];
+    if (!c) { box.innerHTML = `<p class="empty">${t('Henüz hareket verisi yok.')}</p>`; return; }
+    const imo = String(c.imoNumber || '').replace(/\D/g, '');
+    let html = '';
+    if (imo.length === 7) {
       try {
-        const r = await fetch('moves/' + String(c.imoNumber).replace(/\D/g, '') + '.json', { cache: 'no-cache' });
-        if (!r.ok) return '';
-        const data = await r.json();
-        const m = movesFor(c, data, isPremium());
-        // Saatlik hava durumu (varsa); yoksa liste eskisi gibi
-        if (m) m.wx = await fetch('moves/' + String(c.imoNumber).replace(/\D/g, '') + '.weather.json', { cache: 'no-cache' }).then(x => x.ok ? x.json() : null).then(j => j && j.hours).catch(() => null);
-        // Paylaşım yalnızca premium'da; kart eldeki tüm kontrat verisini özetler
-        if (m && isPremium()) shareData[c.id] = { rec: c, m };
-        return m ? movesHtml(c, m) : '';
-      } catch (e) { return ''; }
-    }));
+        const r = await fetch('moves/' + imo + '.json', { cache: 'no-cache' });
+        if (r.ok) {
+          const m = movesFor(c, await r.json(), isPremium());
+          // Saatlik hava durumu (varsa); yoksa liste eskisi gibi
+          if (m) m.wx = await fetch('moves/' + imo + '.weather.json', { cache: 'no-cache' }).then(x => x.ok ? x.json() : null).then(j => j && j.hours).catch(() => null);
+          // Paylaşım yalnızca premium'da; kart eldeki tüm kontrat verisini özetler
+          if (m && isPremium()) shareData[c.id] = { rec: c, m };
+          if (m) html = movesHtml(c, m);
+        }
+      } catch (e) { html = ''; }
+    }
+    // Verisi olmayan kontrat: geçmiş kontratsa ücretli geçmiş veri sayfasına giden buton
+    // Kartlar 0 değerle görünür, en altta geçmiş veri butonu (veri çekilince ne görüleceği belli olsun)
+    if (!html) html = c === active ? `<section class="moves">${movesHead(c)}<p class="empty">${t('Henüz hareket verisi yok.')}</p></section>`
+      : movesHtml(c, { blank: true, calls: [], countries: 0, ports: 0, port: 0, anch: 0, sea: 0, ccList: [], portList: [], wx: null, cut: false });
     if (!box.isConnected || run !== movesRun) return;
-    box.innerHTML = out.join('') || `<p class="empty">${t('Henüz hareket verisi yok.')}</p>`;
+    box.innerHTML = html;
+    box.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => showSheet(t('Kontratlar'), `<ul class="pick-list">${cs.map(x => `<li><button type="button" data-id="${esc(x.id)}" class="${x === c ? 'on' : ''}"><b>${esc(x.vesselName || '–')}</b><small>${fmt(x.startDate)} – ${x.endDate ? fmt(x.endDate) : t('devam ediyor')}</small></button></li>`).join('')}</ul>`,
+      sheet => sheet.querySelectorAll('[data-id]').forEach(o => o.onclick = () => { movesSel = o.dataset.id; hideSheet(() => renderMoves(box)); }), true));
+    box.querySelectorAll('[data-hist]').forEach(b => b.onclick = historySheet);
     box.querySelectorAll('[data-premium]').forEach(b => b.onclick = () => premiumSheet(() => renderMoves(box)));
     box.querySelectorAll('[data-share]').forEach(b => b.onclick = () => shareCard(shareData[b.dataset.share]));
     box.querySelectorAll('[data-list]').forEach(b => b.onclick = () => {
