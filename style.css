@@ -397,3 +397,10 @@ a.move.call { padding-right: 0; }
 .call-side .ev-k { font-size: 10px; }
 .call-stay { font-size: 11px; color: var(--muted); text-align: center; }
 .moves-list .move-gap span, .moves-list .move-gap button { right: 50%; transform: translateX(50%); padding-left: 8px; padding-right: 8px; }
+
+/* Ülke / Liman listesi */
+.sum-row span[data-list] { cursor: pointer; }
+.visit-list { list-style: none; margin: 0 16px 16px; padding: 0; overflow-y: auto; }
+.visit-list li { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-top: 1px solid #e3e5e8; font-size: 15px; }
+.visit-list li:first-child { border-top: 0; }
+.visit-list b { font-weight: 600; color: var(--gold-ink); }
