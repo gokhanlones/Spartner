@@ -359,7 +359,7 @@ body.peek-open { overflow: hidden; }
 .prem-go { width: 100%; }
 .moves-acts { display: flex; gap: 8px; margin-top: 12px; }
 .moves-acts .moves-btn { flex: 1; margin-top: 0; }
-.prem-plans { display: flex; gap: 8px; margin-bottom: 14px; }
+.prem-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
 .prem-plan { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: inherit; color: var(--ink); cursor: pointer; }
 .prem-plan span { font-size: 13px; color: var(--muted); }
 .prem-plan b { font-size: 18px; font-weight: 700; color: var(--navy); }

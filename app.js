@@ -693,15 +693,24 @@
     });
   }
   const shareData = {};
-  // Yıllık önerilen ve varsayılan seçenek
-  const PLANS = [{ id: 'yearly', label: 'Yıllık', price: '€19,99' }, { id: 'monthly', label: 'Aylık', price: '€2,99' }];
+  // Hiçbiri kendiliğinden yenilenmez (ön ödemeli). Seçili gelen: aktif kontratın kalan süresine, yoksa ortalama kontrat süresine en yakın paket
+  const PLANS = [{ id: 'monthly', label: 'Aylık', price: '€2,99', days: 30 }, { id: 'm4', label: '4 aylık', price: '€9,99', days: 120 },
+    { id: 'm6', label: '6 aylık', price: '€13,99', days: 180 }, { id: 'yearly', label: 'Yıllık', price: '€19,99', days: 365 }];
+  function suggestedPlan() {
+    const cs = db.sections.contract, now = today();
+    const act = cs.find(c => { const s = parseDate(c.startDate), e = parseDate(c.endDate); return s && s <= now && e && e >= now; });
+    let need = act ? daysBetween(now, parseDate(act.endDate)) + 1 : 0;
+    if (!need) { const done = cs.map(contractDays).filter(d => d > 0); need = done.length ? done.reduce((a, b) => a + b, 0) / done.length : 0; }
+    if (!need) return 'yearly';
+    return PLANS.reduce((b, p) => Math.abs(p.days - need) < Math.abs(b.days - need) ? p : b).id;
+  }
   // Premium tanıtımı: yalnızca prototipte gerçekten olanlar; ödeme yok, test anahtarını açar
   function premiumSheet(after) {
     const items = [['anchor', t('Kontratın tamamı boyunca hareketler')], ['chart', t('Tüm kontratın analizi')], ['ban', t('Reklamsız')]];
+    let plan = suggestedPlan();
     showSheet(t('Premium'), `<ul class="prem-list">${items.map(([i, l]) => `<li>${icon(i)}<span>${l}</span></li>`).join('')}</ul>
-      <div class="prem-plans" role="radiogroup">${PLANS.map((p, i) => `<button type="button" class="prem-plan${i ? '' : ' on'}" role="radio" aria-checked="${!i}" data-plan="${p.id}"><span>${t(p.label)}</span><b>${LANG === 'en' ? p.price.replace(',', '.') : p.price}</b></button>`).join('')}</div>
+      <div class="prem-plans" role="radiogroup">${PLANS.map(p => `<button type="button" class="prem-plan${p.id === plan ? ' on' : ''}" role="radio" aria-checked="${p.id === plan}" data-plan="${p.id}"><span>${t(p.label)}</span><b>${LANG === 'en' ? p.price.replace(',', '.') : p.price}</b></button>`).join('')}</div>
       <div class="actions"><button type="button" class="btn prem-go" id="premGo">${t('Premium ol')}</button></div>`, sheet => {
-      let plan = PLANS[0].id;
       sheet.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => {
         plan = b.dataset.plan;
         sheet.querySelectorAll('[data-plan]').forEach(o => { const on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-checked', on); });
