@@ -554,7 +554,10 @@
     const next = n && n.place && !isNaN(eta) && last.d !== null && last.d <= to && eta > last.d && (!ce || eta <= ce.getTime() + 30 * day)
       ? { place: n.place, cc: n.unloco ? String(n.unloco).slice(0, 2) : '', t: eta, lng: (calls.find(c => (c.port === n.place || c.near === n.place) && c.lng != null) || {}).lng ?? (n.unloco ? ccLng(String(n.unloco).slice(0, 2)) : null) ?? (typeof n.lng === 'number' ? n.lng : null) }
       : null;
-    return { calls, from, to, port, anch, sea: Math.max(0, to - start - port - anch), cut: from > from0, countries: cc.size, ports: ports.size, next };
+    // Ülke ve liman listesi: her biri bir kez, yanında kaç kez gidildiği (art arda aynı yer tek gidiş sayılır)
+    const visits = keyOf => { const out = new Map(); let prev = null; calls.forEach(c => { const k = keyOf(c); if (!k) { prev = null; return; } if (k !== prev) out.set(k, (out.get(k) || 0) + 1); prev = k; }); return [...out]; };
+    const ccList = visits(c => c.cc || null), portList = visits(c => (!isAnchor(c) && c.port) ? c.port + '|' + c.cc : null);
+    return { calls, from, to, port, anch, sea: Math.max(0, to - start - port - anch), cut: from > from0, countries: cc.size, ports: ports.size, ccList, portList, next };
   }
   // Haritada aranacak metin: yer adı ve ülke (örn. "Degrad Des Cannes, French Guiana"); "anchorage" gibi ekler başka yerlere götürebiliyor
   const titleCase = v => String(v).toLowerCase().replace(/(^|[\s-])(\S)/g, (m, a, b) => a + b.toUpperCase());
@@ -593,7 +596,11 @@
     const neg = v => String(v).replace('-', '−');
     const fmtWh = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
     const range = (f, fmt, unit) => mx[f] == null ? '–' : `${fmt(mn[f])} / ${fmt(mx[f])}${unit}`;
-    const tiles = `<div class="sum-row sum-wide">${cell('globe', String(m.countries), t('Ülke'), t('Ülke'))}${cell('pin', String(m.ports), t('Liman'), t('Liman'))}</div>`
+    // Ülke ve Liman kartına dokununca liste açılır
+    const regionName = cc => { try { return new Intl.DisplayNames([LANG === 'en' ? 'en' : 'tr'], { type: 'region' }).of(String(cc).toUpperCase()) || cc; } catch (e) { return cc; } };
+    const listOf = (rows, name) => encodeURIComponent(JSON.stringify(rows.map(([k, n]) => [name(k), n]).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))));
+    const ccRows = listOf(m.ccList || [], regionName), portRows = listOf(m.portList || [], k => titleCase(k.split('|')[0]));
+    const tiles = `<div class="sum-row sum-wide">${cell('globe', String(m.countries), t('Ülke'), t('Ülke')).replace('<span ', `<span role="button" tabindex="0" data-list="${ccRows}" data-title="${t('Ülke')}" `)}${cell('pin', String(m.ports), t('Liman'), t('Liman')).replace('<span ', `<span role="button" tabindex="0" data-list="${portRows}" data-title="${t('Liman')}" `)}</div>`
       + `<div class="sum-row">${cell('flag', hoursText(m.port), t('Karada'), t('Karada'), dur(m.port))}${cell('anchor', hoursText(m.anch), t('Demirde'), t('Demir'), dur(m.anch))}${cell('propeller', hoursText(m.sea), t('Denizde'), t('Seyir'), dur(m.sea))}</div>`
       + (mx.wh != null || mx.t != null || mx.ws != null
         ? `<div class="sum-row">${cell('ripple', range('wh', fmtWh, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', range('t', v => neg(Math.round(v)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', range('ws', v => Math.round(v), ' kn'), t('Rüzgâr'), 'Min / Max')}</div>`
@@ -673,6 +680,10 @@
     box.innerHTML = out.join('') || `<p class="empty">${t('Henüz hareket verisi yok.')}</p>`;
     box.querySelectorAll('[data-premium]').forEach(b => b.onclick = () => premiumSheet(() => renderMoves(box)));
     box.querySelectorAll('[data-share]').forEach(b => b.onclick = () => shareCard(shareData[b.dataset.share]));
+    box.querySelectorAll('[data-list]').forEach(b => b.onclick = () => {
+      const rows = JSON.parse(decodeURIComponent(b.dataset.list));
+      showSheet(b.dataset.title, rows.length ? `<ul class="visit-list">${rows.map(([n, c]) => `<li><span>${esc(n)}</span><b>${c}</b></li>`).join('')}</ul>` : `<p class="empty">–</p>`, null, true);
+    });
     box.querySelectorAll('[data-wx]').forEach(b => b.onclick = () => {
       const open = b.closest('.move-gap').nextElementSibling.classList.toggle('open');
       b.setAttribute('aria-expanded', open);
