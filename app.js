@@ -306,7 +306,37 @@
       const href = sec.single ? (items[0] ? `#/s/${sk}/${items[0].id}` : `#/s/${sk}/new`) : `#/s/${sk}`;
       const meta = sec.single ? (items[0] ? esc(sec.summary(items[0])) || t('Kayıtlı') : t('Eklenmedi')) : (items.length ? t('{n} kayıt', { n: items.length }) : t('Henüz kayıt yok'));
       return `<a class="row" href="${href}"><span><b>${esc(sec.title)}</b><small>${meta}</small></span>${warn ? `<span class="pill warn">${t('{n} uyarı', { n: warn })}</span>` : ''}<span class="chev">›</span></a>`;
-    }).join('')}</div>`;
+    }).join('')}</div>${gk === 'sozlesme' ? `<button type="button" class="btn ghost small hist-btn" id="histBtn">${t('Geçmiş kontratlarımın verilerini getir')}</button>` : ''}`;
+    const hb = document.getElementById('histBtn'); if (hb) hb.onclick = historySheet;
+  }
+  // Ücretli geçmiş veri (önizleme): biten kontratlar için veri var/yok ve tahmini fiyat; gerçek veri çekme yok
+  const HIST_FROM = '2021-08-10';          // veri kaynağının geçmişi bu tarihe kadar gidiyor
+  const HIST_CREDIT_EUR = 199 / 20000;     // Datalastic Starter: €199 / 20.000 kredi
+  const HIST_CREDITS_PER_DAY = 2;
+  const HIST_MARGIN = 2;                   // kâr çarpanı (yer tutucu)
+  function historyRows() {
+    const now = today(), from = parseDate(HIST_FROM);
+    return sorted('contract').filter(c => { const e = parseDate(c.endDate); return e && e < now; }).map(c => {
+      const s = parseDate(c.startDate), e = parseDate(c.endDate);
+      const imo = String(c.imoNumber || '').replace(/\D/g, '').length === 7;
+      let days = 0, why = '', part = false;
+      if (!imo) why = t('IMO eksik');
+      else if (!s) why = t('Tarih eksik');
+      else if (e < from) why = t('{d} öncesi', { d: fmt(HIST_FROM) });
+      else { const a = s < from ? from : s; part = s < from; days = daysBetween(a, e) + 1; }
+      return { c, days, why, part };
+    });
+  }
+  const euro = v => (LANG === 'en' ? '€' + v.toFixed(2) : '€' + v.toFixed(2).replace('.', ','));
+  function historySheet() {
+    const rows = historyRows(), days = rows.reduce((a, r) => a + r.days, 0);
+    const price = days * HIST_CREDITS_PER_DAY * HIST_CREDIT_EUR * HIST_MARGIN;
+    const list = rows.length ? `<ul class="hist-list">${rows.map(r => `<li><span><b>${esc(r.c.vesselName || '–')}</b><small>${fmt(r.c.startDate)} – ${fmt(r.c.endDate)}</small></span>`
+      + (r.days ? `<span class="pill ok">${t('Veri var')}</span>${r.part ? `<small class="hist-why">${t('{d} sonrası', { d: fmt(HIST_FROM) })}</small>` : ''}` : `<span class="pill">${t('Veri yok')}</span><small class="hist-why">${esc(r.why)}</small>`) + `</li>`).join('')}</ul>` : `<p class="empty">${t('Biten kontrat yok.')}</p>`;
+    showSheet(t('Geçmiş veriler'), `<p class="hist-note">${t('Tüm kontratlarını eksiksiz gir, fiyat buna göre hesaplanır.')}</p>${list}
+      ${days ? `<div class="hist-total"><span>${t('Toplam')}</span><b>${euro(price)}</b></div><div class="actions"><button type="button" class="btn wide" id="histGo">${t('Kabul et')}</button></div>` : ''}`, sheet => {
+      const go = sheet.querySelector('#histGo'); if (go) go.onclick = () => hideSheet(() => toast(t('Önizleme: veriler henüz getirilmiyor')));
+    }, true);
   }
 
   function sorted(sk) {
@@ -710,6 +740,7 @@
     let plan = suggestedPlan();
     showSheet(t('Premium'), `<ul class="prem-list">${items.map(([i, l]) => `<li>${icon(i)}<span>${l}</span></li>`).join('')}</ul>
       <div class="prem-plans" role="radiogroup">${PLANS.map(p => `<button type="button" class="prem-plan${p.id === plan ? ' on' : ''}" role="radio" aria-checked="${p.id === plan}" data-plan="${p.id}"><span>${t(p.label)}</span><b>${LANG === 'en' ? p.price.replace(',', '.') : p.price}</b></button>`).join('')}</div>
+      <p class="prem-note">${t('Takip, aktif kontratının başladığı günden itibaren yapılır. Satın almadan önce kontratını eklediğinden emin ol.')}</p>
       <div class="actions"><button type="button" class="btn prem-go" id="premGo">${t('Premium ol')}</button></div>`, sheet => {
       sheet.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => {
         plan = b.dataset.plan;
