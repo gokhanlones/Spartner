@@ -13,6 +13,8 @@
     home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
     doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
     ship: '<path d="M3 17l2 4h14l2-4M5 17V9h14v8M9 9V5h6v4"/>',
+    helmet: '<path d="M2.5 17.5h19v2h-19z"/><path d="M4.5 17.5C4.5 11.5 7.8 7 12 7s7.5 4.5 7.5 10.5"/><path d="M10.5 7.2V5h3v2.2M12 7v5"/>',
+    wallet: '<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><path d="M16 14.5h.01"/>',
     chart: '<path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
@@ -132,6 +134,7 @@
     [/^s\/(\w+)\/(new|[\w-]+)$/, formPage],
     [/^analiz$/, analysisPage],
     [/^hareketler$/, movesPage],
+    [/^finans$/, financePage],
     [/^cv$/, cvPage],
     [/^onyazi$/, coverPage],
     [/^bildirimler$/, alertsPage],
@@ -181,7 +184,7 @@
   const TABS = [
     { href: '', icon: 'home', label: t('Ana sayfa'), match: p => p === '' },
     { href: 'cv', icon: 'cv', label: 'CV', match: p => p === 'cv' || p === 'onyazi' },
-    { href: 'g/sozlesme', icon: 'ship', label: t('Hizmet'), match: p => /^g\/sozlesme|^s\/(contract|reference|note)$/.test(p) },
+    { href: 'analiz', icon: 'chart', label: t('Analiz'), match: p => /^analiz$/.test(p) },
     { href: 'ayarlar', icon: 'gear', label: t('Ayarlar'), match: p => p === 'ayarlar' }
   ];
   function setHeader(title, showBack) {
@@ -253,8 +256,8 @@
       <div class="tiles">
         ${tile('#/g/genel', 'user', t('Profil'), genelCount ? t('Kişisel, eğitim, dil') : t('Henüz eklenmedi'))}
         ${tile('#/g/belgeler', 'doc', t('Belgeler'), docCount ? t('{n} belge', { n: docCount }) + (docWarn ? t(' · {n} uyarı', { n: docWarn }) : '') : t('Henüz belge yok'))}
-        ${tile('#/g/sozlesme', 'ship', t('Deniz hizmeti'), last ? t('Son: {v}', { v: last.vesselName }) : t('Henüz sözleşme yok'))}
-        ${tile('#/analiz', 'chart', t('Analiz'), t('Gemi tipi, rütbe'))}
+        ${tile('#/g/sozlesme', 'helmet', t('Deniz hizmeti'), last ? t('Son: {v}', { v: last.vesselName }) : t('Henüz sözleşme yok'))}
+        ${tile('#/finans', 'wallet', t('Finans'), t('Maaş, harcama'))}
       </div>
       <div class="peek-space"></div>
       <section class="peek" id="peek" aria-label="${t('Koleksiyon')}">
@@ -397,6 +400,9 @@
       <a class="fab" href="#/s/${sk}/new" aria-label="${t('Yeni kayıt')}">${icon('plus')}</a>`;
   }
 
+  function contractOpts() {
+    return sorted('contract').map(c => ({ v: c.id, t: `${c.vesselName || '–'} · ${fmt(c.startDate)}` }));
+  }
   function vesselNames() {
     return [...new Set(db.sections.contract.map(c => c.vesselName).filter(Boolean))];
   }
@@ -456,9 +462,9 @@
     if (f.type === 'check') return `<label class="field toggle" for="${id}"><span>${esc(f.label)}</span><input type="checkbox" role="switch" id="${id}" name="${f.k}" ${(f.mask ? Number(val) === 1 : val) ? 'checked' : ''}><i aria-hidden="true"></i></label>`;
     if (f.type === 'photo') return `<div class="field photo-field"><span class="photo-prev" id="${id}_prev">${val ? `<img src="${esc(val)}" alt="">` : icon('user')}</span><input type="hidden" id="${id}" name="${f.k}" value="${esc(val)}"><label class="btn ghost photo-pick">${t('Fotoğraf seç')}<input type="file" accept="image/*" data-photo="${id}" hidden></label>${val ? `<button type="button" class="photo-del" data-photo-del="${id}">${t('Kaldır')}</button>` : ''}</div>`;
     if (f.type === 'textarea') return `<div class="field">${label}<textarea id="${id}" name="${f.k}" rows="5"${req}>${esc(val)}</textarea>${hint}</div>`;
-    if (f.type === 'select' || f.type === 'vessel') {
+    if (f.type === 'select' || f.type === 'vessel' || f.type === 'contract') {
       // Tarayıcının açılır listesi yerine alttan açılan seçim sayfası (Android hissi)
-      const raw = f.type === 'vessel' ? vesselNames() : optsOf(f);
+      const raw = f.type === 'vessel' ? vesselNames() : f.type === 'contract' ? contractOpts() : optsOf(f);
       const opts = raw.map(x => typeof x === 'object' ? { v: String(x.v), t: x.t } : { v: x, t: x });
       PICKS[f.k] = { label: f.label, opts, custom: !!(f.allowCustom || f.type === 'vessel'), req: !!f.req };
       const cur = opts.find(o => o.v === String(val ?? ''));
@@ -1034,6 +1040,42 @@
     if (!sheet || !document.body.classList.contains('sheet-up')) return history.length > 1 ? history.back() : go('');
     document.body.classList.remove('sheet-up');
     setTimeout(() => history.length > 1 ? history.back() : go(''), 260);
+  }
+
+  // ---------- Finans (yalnızca telefonda) ----------
+  const money = (n, cur) => `${Math.round(n).toLocaleString(LANG === 'en' ? 'en-US' : 'tr-TR')} ${cur}`;
+  // Hak ediş: aylık ücret / 30 × geçen gün (devam eden kontratta bugüne kadar)
+  function earned(c) {
+    if (!c.wage) return 0;
+    const s = parseDate(c.startDate); if (!s) return 0;
+    const e = parseDate(c.endDate), now = today(), end = e && e < now ? e : now;
+    return end < s ? 0 : c.wage / 30 * (daysBetween(s, end) + 1);
+  }
+  function financePage() {
+    setHeader(t('Finans'), true);
+    const cs = sorted('contract'), pays = db.sections.payment, exps = db.sections.expense;
+    const tot = {}; const add = (cur, k, v) => { tot[cur] = tot[cur] || { e: 0, p: 0, x: 0 }; tot[cur][k] += v; };
+    const rows = cs.map(c => {
+      const cur = c.wageCurrency || 'USD', er = earned(c);
+      const paid = pays.filter(p => p.contractId === c.id && (p.currency || 'USD') === cur).reduce((a, p) => a + (p.amount || 0), 0);
+      if (c.wage) { add(cur, 'e', er); add(cur, 'p', paid); }
+      return { c, cur, er, paid };
+    });
+    exps.forEach(x => add(x.currency || 'USD', 'x', x.amount || 0));
+    const curs = Object.keys(tot);
+    const cell = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
+    const sum = curs.length ? curs.map(cur => `<div class="fin-sum">${cell(t('Hak ediş'), money(tot[cur].e, cur))}${cell(t('Yatan'), money(tot[cur].p, cur))}${cell(t('Kalan'), money(Math.max(0, tot[cur].e - tot[cur].p), cur))}</div>`).join('')
+      : `<div class="fin-sum">${cell(t('Hak ediş'), '0')}${cell(t('Yatan'), '0')}${cell(t('Kalan'), '0')}</div>`;
+    const list = rows.map(({ c, cur, er, paid }) => `<a class="row" href="#/s/contract/${c.id}"><span><b>${esc(c.vesselName || '–')}</b><small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small></span>`
+      + (c.wage ? `<span class="fin-r"><b>${money(Math.max(0, er - paid), cur)}</b><small>${money(paid, cur)} / ${money(er, cur)}</small></span>` : `<span class="fin-r"><small>${t('Ücret girilmedi')}</small></span>`) + `</a>`).join('');
+    const xTot = curs.filter(cur => tot[cur].x).map(cur => money(tot[cur].x, cur)).join(' · ') || '0';
+    $app.innerHTML = `${sum}
+      <div class="list">
+        <a class="row" href="#/s/payment"><span><b>${t('Yatan ödemeler')}</b><small>${pays.length ? t('{n} kayıt', { n: pays.length }) : t('Henüz kayıt yok')}</small></span><span class="chev">›</span></a>
+        <a class="row" href="#/s/expense"><span><b>${t('Harcamalar')}</b><small>${xTot}</small></span><span class="chev">›</span></a>
+      </div>
+      <h3 class="fin-h">${t('Kontratlar')}</h3>
+      <div class="list">${list || `<p class="empty">${t('Henüz kayıt yok.')}</p>`}</div>`;
   }
 
   // ---------- Analiz ----------

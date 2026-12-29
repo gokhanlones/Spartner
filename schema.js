@@ -10,6 +10,8 @@
   const remind = { k: 'remindDays', label: 'Hatırlatma (gün önce)', type: 'number', defFromSettings: true };
   const mask = (k, label) => ({ k: k || 'maskStatus', label: label || "CV'de numarayı göster", type: 'check', mask: true, def: 3 });
 
+  const CUR = ['USD', 'EUR', 'TRY', 'GBP'];
+
   window.GROUPS = {
     genel: { title: 'Genel', icon: 'user', desc: 'Kişisel bilgiler, iletişim, eğitim ve diller', sections: ['personal', 'contact', 'education', 'language'] },
     belgeler: { title: 'Belgeler', icon: 'doc', desc: 'Sertifika, yeterlik, cüzdan, pasaport, vize, sağlık ve aşı', sections: ['certificate', 'sufficiency', 'seamansBook', 'passport', 'visa', 'health', 'vaccine'] },
@@ -17,6 +19,29 @@
   };
 
   window.SECTIONS = {
+    // Finans: yalnızca telefonda tutulur, buluta gönderilmez
+    payment: {
+      title: 'Yatan ödemeler', sortBy: 'date', sortDesc: true, dateKey: 'date',
+      summary: r => r.amount != null ? `${r.amount} ${r.currency || ''}`.trim() : '',
+      fields: [
+        { k: 'contractId', label: 'Kontrat', type: 'contract', req: true },
+        { k: 'date', label: 'Tarih', type: 'date', req: true },
+        { k: 'amount', label: 'Tutar', type: 'number', req: true },
+        { k: 'currency', label: 'Para birimi', type: 'select', opts: CUR, def: 'USD' },
+        { k: 'note', label: 'Not', type: 'text' }
+      ]
+    },
+    expense: {
+      title: 'Harcamalar', sortBy: 'date', sortDesc: true, dateKey: 'date',
+      summary: r => r.category || '', sub: r => r.amount != null ? `${r.amount} ${r.currency || ''}`.trim() : '',
+      fields: [
+        { k: 'category', label: 'Kalem', type: 'select', opts: ['Sertifika', 'Sağlık', 'Vize', 'Yol', 'Ajans', 'Diğer'], allowCustom: true, req: true },
+        { k: 'date', label: 'Tarih', type: 'date', req: true },
+        { k: 'amount', label: 'Tutar', type: 'number', req: true },
+        { k: 'currency', label: 'Para birimi', type: 'select', opts: CUR, def: 'USD' },
+        { k: 'note', label: 'Not', type: 'text' }
+      ]
+    },
     personal: {
       title: 'Kişisel bilgiler', single: true,
       summary: r => [r.name, r.surname].filter(Boolean).join(' '),
@@ -182,6 +207,8 @@
         { k: 'yearBuild', label: 'İnşa yılı', type: 'text' },
         { k: 'placeBuild', label: 'İnşa yeri', type: 'text' },
         { k: 'netTonnage', label: 'Net tonaj', type: 'text' },
+        { k: 'wage', label: 'Aylık ücret', type: 'number' },
+        { k: 'wageCurrency', label: 'Para birimi', type: 'select', opts: CUR, def: 'USD' },
         cv,
         { k: 'remindDays', label: 'Hatırlatma (gün önce)', type: 'number', defFromSettings: true }
       ]
