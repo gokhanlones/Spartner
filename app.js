@@ -664,7 +664,7 @@
       const html = q
         ? `<a class="move call" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener">${inner}</a>`
         : `<div class="move call">${inner}</div>`;
-      ev.push({ t: c.a, end: left ? c.d : c.a, html });
+      ev.push({ t: c.a, end: left ? c.d : c.a, html, k: c.k || 0 });
     });
     // Aynı uğrak iki kez gelirse bir kez göster
     const seen = new Set();
@@ -673,7 +673,7 @@
     ev.sort((x, y) => y.t - x.t);
     if (m.next) {
       const n = m.next, q = mapQuery(n.place, n.cc), place = esc(n.place);
-      ev.unshift({ t: n.t, end: n.t, html: `<a class="move move-eta" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">ETA</small><b>${place}</b><small>${dt(n.t, n.lng)}</small>${icon('pin')}</a>` });
+      ev.unshift({ t: n.t, end: n.t, k: n.k || 0, html: `<a class="move move-eta" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener"><small class="ev-k">ETA</small><b>${place}</b><small>${dt(n.t, n.lng)}</small>${icon('pin')}</a>` });
     }
     // İki olay arası: süre etiketi; saatlik hava durumu varsa etikete dokununca açılır
     const num = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
@@ -692,10 +692,13 @@
       return `<div class="move-gap"><button type="button" data-wx aria-expanded="false">${label}</button></div><div class="move-wx"><div class="sum-row">${cell('ripple', rng('wh', num, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', rng('t', x => neg(Math.round(x)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', rng('ws', x => Math.round(x), ' kn'), t('Rüzgâr'), 'Min / Max')}</div></div>`;
     }
     return `<section class="moves">
-      ${movesHead(rec, !m.cut && !m.blank && isPremium() ? `<button type="button" class="moves-share" data-share="${esc(rec.id)}" aria-label="${t('Paylaş')}">${icon('share')}</button>` : '')}
+      ${movesHead(rec, !m.cut && !m.blank && !m.names && isPremium() ? `<button type="button" class="moves-share" data-share="${esc(rec.id)}" aria-label="${t('Paylaş')}">${icon('share')}</button>` : '')}
       <h3>${t('Analiz')}${m.cut ? ` <small>${t('Son 7 gün')}</small>` : ''}</h3><div class="moves-sum">${tiles}</div>
       ${m.blank ? `<div class="moves-acts"><button type="button" class="moves-btn" data-hist><span>${t('Geçmiş veriyi çek')}</span></button></div>`
-        : `<h3>${t('Detay')}</h3><div class="moves-list">${ev.map((e, i) => (i ? gapHtml(ev[i - 1], e) : '') + e.html).join('')}</div>`}
+        : `<h3>${t('Detay')}</h3><div class="moves-list">${ev.map((e, i) => m.names
+          // Tümü: her kontratın başında gemi adı; kontratlar arasında süre gösterilmez
+          ? ((!i || ev[i - 1].k !== e.k) ? `<div class="moves-sep">${esc(m.names[e.k] || '')}</div>` : gapHtml(ev[i - 1], e)) + e.html
+          : (i ? gapHtml(ev[i - 1], e) : '') + e.html).join('')}</div>`}
       ${m.cut ? `<div class="moves-acts"><button type="button" class="moves-btn" data-premium><span>${t('Daha fazla gör')}</span></button></div>` : ''}</section>`;
   }
   let movesRun = 0;
@@ -709,27 +712,56 @@
     return db.sections.contract.filter(c => { const s = parseDate(c.startDate); return s && s <= now; })
       .sort((x, y) => String(y.startDate || '').localeCompare(String(x.startDate || '')));
   }
+  // Bir kontratın hareketleri ve hava durumu (veri yoksa null)
+  async function movesOf(c) {
+    const imo = String(c.imoNumber || '').replace(/\D/g, '');
+    if (imo.length !== 7) return null;
+    try {
+      const r = await fetch('moves/' + imo + '.json', { cache: 'no-cache' });
+      if (!r.ok) return null;
+      const m = movesFor(c, await r.json(), isPremium());
+      // Saatlik hava durumu (varsa); yoksa liste eskisi gibi
+      if (m) m.wx = await fetch('moves/' + imo + '.weather.json', { cache: 'no-cache' }).then(x => x.ok ? x.json() : null).then(j => j && j.hours).catch(() => null);
+      return m;
+    } catch (e) { return null; }
+  }
+  // Tümü: verisi olan kontratların toplamı; ülke/liman listeleri birleşir, hava durumu her kontratın kendi aralığından
+  function combineMoves(parts) {
+    const add = (lists) => { const out = new Map(); lists.forEach(l => l.forEach(([k, n]) => out.set(k, (out.get(k) || 0) + n))); return [...out]; };
+    const wx = {};
+    parts.forEach(({ m }) => Object.entries(m.wx || {}).forEach(([k, w]) => { const h = Date.parse(k); if (h >= m.from && h <= m.to) wx[k] = w; }));
+    const ccList = add(parts.map(p => p.m.ccList || [])), portList = add(parts.map(p => p.m.portList || []));
+    const first = parts[0].m;
+    return {
+      calls: parts.flatMap(({ m }, k) => m.calls.map(c => Object.assign({}, c, { k }))),
+      from: -Infinity, to: Infinity, wx,
+      port: parts.reduce((a, p) => a + p.m.port, 0), anch: parts.reduce((a, p) => a + p.m.anch, 0), sea: parts.reduce((a, p) => a + p.m.sea, 0),
+      countries: ccList.length, ports: portList.length, ccList, portList,
+      cut: parts.some(p => p.m.cut), next: first.next ? Object.assign({}, first.next, { k: 0 }) : null,
+      names: parts.map(p => p.rec.vesselName || '–')
+    };
+  }
   async function renderMoves(box) {
     if (!box) return;
     const run = ++movesRun;
     const cs = movesContracts(), now = today();
     const active = cs.find(c => { const e = parseDate(c.endDate); return !e || e >= now; });
-    const c = cs.find(x => x.id === movesSel) || active || cs[0];
-    if (!c) { box.innerHTML = `<p class="empty">${t('Henüz hareket verisi yok.')}</p>`; return; }
-    const imo = String(c.imoNumber || '').replace(/\D/g, '');
+    const all = movesSel === 'all' && cs.length > 0;
+    const c = all ? null : (cs.find(x => x.id === movesSel) || active || cs[0]);
+    if (!all && !c) { box.innerHTML = `<p class="empty">${t('Henüz hareket verisi yok.')}</p>`; return; }
     let html = '';
-    if (imo.length === 7) {
-      try {
-        const r = await fetch('moves/' + imo + '.json', { cache: 'no-cache' });
-        if (r.ok) {
-          const m = movesFor(c, await r.json(), isPremium());
-          // Saatlik hava durumu (varsa); yoksa liste eskisi gibi
-          if (m) m.wx = await fetch('moves/' + imo + '.weather.json', { cache: 'no-cache' }).then(x => x.ok ? x.json() : null).then(j => j && j.hours).catch(() => null);
-          // Paylaşım yalnızca premium'da; kart eldeki tüm kontrat verisini özetler
-          if (m && isPremium()) shareData[c.id] = { rec: c, m };
-          if (m) html = movesHtml(c, m);
-        }
-      } catch (e) { html = ''; }
+    if (all) {
+      const ms = await Promise.all(cs.map(movesOf));
+      const parts = cs.map((rec, i) => ({ rec, m: ms[i] })).filter(p => p.m);
+      const last = cs[0], firstC = cs[cs.length - 1];
+      const rec = { vesselName: t('Tümü'), startDate: firstC.startDate, endDate: last.endDate };
+      html = parts.length ? movesHtml(rec, combineMoves(parts))
+        : movesHtml(rec, { blank: true, calls: [], countries: 0, ports: 0, port: 0, anch: 0, sea: 0, ccList: [], portList: [], wx: null, cut: false });
+    } else {
+      const m = await movesOf(c);
+      // Paylaşım yalnızca premium'da; kart eldeki tüm kontrat verisini özetler
+      if (m && isPremium()) shareData[c.id] = { rec: c, m };
+      if (m) html = movesHtml(c, m);
     }
     // Verisi olmayan kontrat: geçmiş kontratsa ücretli geçmiş veri sayfasına giden buton
     // Kartlar 0 değerle görünür, en altta geçmiş veri butonu (veri çekilince ne görüleceği belli olsun)
@@ -737,7 +769,7 @@
       : movesHtml(c, { blank: true, calls: [], countries: 0, ports: 0, port: 0, anch: 0, sea: 0, ccList: [], portList: [], wx: null, cut: false });
     if (!box.isConnected || run !== movesRun) return;
     box.innerHTML = html;
-    box.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => showSheet(t('Kontratlar'), `<ul class="pick-list">${cs.map(x => `<li><button type="button" data-id="${esc(x.id)}" class="${x === c ? 'on' : ''}"><b>${esc(x.vesselName || '–')}</b><small>${fmt(x.startDate)} – ${x.endDate ? fmt(x.endDate) : t('devam ediyor')}</small></button></li>`).join('')}</ul>`,
+    box.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => showSheet(t('Kontratlar'), `<ul class="pick-list"><li><button type="button" data-id="all" class="${all ? 'on' : ''}"><b>${t('Tümü')}</b></button></li>${cs.map(x => `<li><button type="button" data-id="${esc(x.id)}" class="${x === c ? 'on' : ''}"><b>${esc(x.vesselName || '–')}</b><small>${fmt(x.startDate)} – ${x.endDate ? fmt(x.endDate) : t('devam ediyor')}</small></button></li>`).join('')}</ul>`,
       sheet => sheet.querySelectorAll('[data-id]').forEach(o => o.onclick = () => { movesSel = o.dataset.id; hideSheet(() => renderMoves(box)); }), true));
     box.querySelectorAll('[data-hist]').forEach(b => b.onclick = historySheet);
     box.querySelectorAll('[data-premium]').forEach(b => b.onclick = () => premiumSheet(() => renderMoves(box)));
