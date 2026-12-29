@@ -627,14 +627,14 @@
     });
     const neg = v => String(v).replace('-', '−');
     const fmtWh = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
-    const range = (f, fmt, unit) => mx[f] == null ? '–' : `${fmt(mn[f])} / ${fmt(mx[f])}${unit}`;
+    const range = (f, fmt, unit) => mx[f] == null ? (m.blank ? `0 / 0${unit}` : '–') : `${fmt(mn[f])} / ${fmt(mx[f])}${unit}`;
     // Ülke ve Liman kartına dokununca liste açılır
     const regionName = cc => { try { return new Intl.DisplayNames([LANG === 'en' ? 'en' : 'tr'], { type: 'region' }).of(String(cc).toUpperCase()) || cc; } catch (e) { return cc; } };
     const listOf = (rows, name) => encodeURIComponent(JSON.stringify(rows.map(([k, n]) => [name(k), n]).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))));
     const ccRows = listOf(m.ccList || [], regionName), portRows = listOf(m.portList || [], k => titleCase(k.split('|')[0]));
     const tiles = `<div class="sum-row sum-wide">${cell('globe', String(m.countries), t('Ülke'), t('Ülke')).replace('<span ', `<span role="button" tabindex="0" data-list="${ccRows}" data-title="${t('Ülke')}" `)}${cell('pin', String(m.ports), t('Liman'), t('Liman')).replace('<span ', `<span role="button" tabindex="0" data-list="${portRows}" data-title="${t('Liman')}" `)}</div>`
       + `<div class="sum-row">${cell('flag', hoursText(m.port), t('Karada'), t('Karada'), dur(m.port))}${cell('anchor', hoursText(m.anch), t('Demirde'), t('Demir'), dur(m.anch))}${cell('propeller', hoursText(m.sea), t('Denizde'), t('Seyir'), dur(m.sea))}</div>`
-      + (mx.wh != null || mx.t != null || mx.ws != null
+      + (m.blank || mx.wh != null || mx.t != null || mx.ws != null
         ? `<div class="sum-row">${cell('ripple', range('wh', fmtWh, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', range('t', v => neg(Math.round(v)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', range('ws', v => Math.round(v), ' kn'), t('Rüzgâr'), 'Min / Max')}</div>`
         : '');
     // Her uğrak bir satır: ortada yer adı ve altında ikonu, altında solda varış, sağda kalkış, ortada kalış süresi; en yenisi üstte
@@ -684,9 +684,10 @@
       return `<div class="move-gap"><button type="button" data-wx aria-expanded="false">${label}</button></div><div class="move-wx"><div class="sum-row">${cell('ripple', rng('wh', num, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', rng('t', x => neg(Math.round(x)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', rng('ws', x => Math.round(x), ' kn'), t('Rüzgâr'), 'Min / Max')}</div></div>`;
     }
     return `<section class="moves">
-      ${movesHead(rec, !m.cut && isPremium() ? `<button type="button" class="moves-share" data-share="${esc(rec.id)}" aria-label="${t('Paylaş')}">${icon('share')}</button>` : '')}
+      ${movesHead(rec, !m.cut && !m.blank && isPremium() ? `<button type="button" class="moves-share" data-share="${esc(rec.id)}" aria-label="${t('Paylaş')}">${icon('share')}</button>` : '')}
       <h3>${t('Analiz')}${m.cut ? ` <small>${t('Son 7 gün')}</small>` : ''}</h3><div class="moves-sum">${tiles}</div>
-      <h3>${t('Detay')}</h3><div class="moves-list">${ev.map((e, i) => (i ? gapHtml(ev[i - 1], e) : '') + e.html).join('')}</div>
+      ${m.blank ? `<div class="moves-acts"><button type="button" class="moves-btn" data-hist><span>${t('Geçmiş veriyi çek')}</span></button></div>`
+        : `<h3>${t('Detay')}</h3><div class="moves-list">${ev.map((e, i) => (i ? gapHtml(ev[i - 1], e) : '') + e.html).join('')}</div>`}
       ${m.cut ? `<div class="moves-acts"><button type="button" class="moves-btn" data-premium><span>${t('Daha fazla gör')}</span></button></div>` : ''}</section>`;
   }
   let movesRun = 0;
@@ -723,8 +724,9 @@
       } catch (e) { html = ''; }
     }
     // Verisi olmayan kontrat: geçmiş kontratsa ücretli geçmiş veri sayfasına giden buton
-    if (!html) html = `<section class="moves">${movesHead(c)}${c === active ? `<p class="empty">${t('Henüz hareket verisi yok.')}</p>`
-      : `<div class="moves-acts"><button type="button" class="moves-btn" data-hist><span>${t('Geçmiş veriyi çek')}</span></button></div>`}</section>`;
+    // Kartlar 0 değerle görünür, en altta geçmiş veri butonu (veri çekilince ne görüleceği belli olsun)
+    if (!html) html = c === active ? `<section class="moves">${movesHead(c)}<p class="empty">${t('Henüz hareket verisi yok.')}</p></section>`
+      : movesHtml(c, { blank: true, calls: [], countries: 0, ports: 0, port: 0, anch: 0, sea: 0, ccList: [], portList: [], wx: null, cut: false });
     if (!box.isConnected || run !== movesRun) return;
     box.innerHTML = html;
     box.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => showSheet(t('Kontratlar'), `<ul class="pick-list">${cs.map(x => `<li><button type="button" data-id="${esc(x.id)}" class="${x === c ? 'on' : ''}"><b>${esc(x.vesselName || '–')}</b><small>${fmt(x.startDate)} – ${x.endDate ? fmt(x.endDate) : t('devam ediyor')}</small></button></li>`).join('')}</ul>`,
