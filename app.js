@@ -1054,6 +1054,16 @@
     const e = parseDate(c.endDate), now = today(), end = e && e < now ? e : now;
     return end < s ? 0 : c.wage / 30 * (daysBetween(s, end) + 1);
   }
+  // Ücretsiz: tek kontrat (aktif olan, yoksa en yenisi). Diğer kontratlar aylık küçük bir ücretle açılır.
+  const finPlus = () => !!(db.settings && db.settings.finPlus);
+  function finFreeId() { const cs = sorted('contract'); const a = cs.find(c => !c.endDate || parseDate(c.endDate) >= today()) || cs[0]; return a ? a.id : ''; }
+  const finOpen = id => finPlus() || id === finFreeId();
+  function finPlusSheet(after) {
+    showSheet(t('Birden fazla kontrat'), `<p class="fp-price">${LANG === 'en' ? '€0.99' : '0,99 €'} <small>/ ${LANG === 'en' ? 'month' : 'ay'}</small></p>
+      <div class="actions"><button type="button" class="btn wide" id="fpGo">${t('Abone ol')}</button></div>`, sheet => {
+      sheet.querySelector('#fpGo').onclick = () => { db.settings.finPlus = true; save(); hideSheet(after); };
+    }, true);
+  }
   const fin = { tab: 'gun', y: new Date().getFullYear(), m: new Date().getMonth() };
   // Gelir = yatan ödemeler, gider = harcamalar; para birimine göre ayrı toplanır
   function finItems() {
@@ -1107,6 +1117,7 @@
       const rows = cs.map(c => {
         const cur = c.wageCurrency || 'USD', er = earned(c);
         const paid = pays.filter(p => p.contractId === c.id && (p.currency || 'USD') === cur).reduce((a, p) => a + (p.amount || 0), 0);
+        if (!finOpen(c.id)) return `<a class="fk-r locked" href="#/finans" data-lock="1"><span><b>${esc(c.vesselName || '–')}</b><small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small></span><span class="fin-r">${icon('lock')}</span></a>`;
         if (c.wage) { tot[cur] = tot[cur] || { in: 0, out: 0, due: 0 }; tot[cur].in += er; tot[cur].out += paid; tot[cur].due += Math.max(0, er - paid); }
         return `<a class="fk-r" href="#/finans" data-wage="${esc(c.id)}"><span><b>${esc(c.vesselName || '–')}</b><small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small></span>`
           + (c.wage ? `<span class="fin-r"><b>${money2(Math.max(0, er - paid), cur)}</b><small>${money2(paid, cur)} / ${money2(er, cur)}</small></span>` : `<span class="fin-r"><small>${t('Ücret girilmedi')}</small></span>`) + `</a>`;
@@ -1126,6 +1137,7 @@
       financePage();
     });
     $app.querySelectorAll('[data-mon]').forEach(a => a.onclick = e => { e.preventDefault(); fin.m = +a.dataset.mon; fin.tab = 'gun'; financePage(); });
+    $app.querySelectorAll('[data-lock]').forEach(a => a.onclick = e => { e.preventDefault(); finPlusSheet(() => financePage()); });
     $app.querySelectorAll('[data-wage]').forEach(a => a.onclick = e => { e.preventDefault(); wageSheet(db.sections.contract.find(c => c.id === a.dataset.wage)); });
     $app.querySelectorAll('.fd-r').forEach(a => a.onclick = e => { e.preventDefault(); const sk = a.dataset.k === 'in' ? 'payment' : 'expense'; finSheet(a.dataset.k, db.sections[sk].find(r => r.id === a.dataset.id)); });
     const fa = document.getElementById('finAdd'); if (fa) fa.onclick = () => finSheet('in');
@@ -1137,16 +1149,16 @@
     const CATS = ['Sertifika', 'Sağlık', 'Vize', 'Yol', 'Ajans', 'Diğer'];
     const st = {
       kind, date: rec ? rec.date : new Date().toISOString().slice(0, 10), amount: rec ? rec.amount : '', note: rec ? rec.note || '' : '',
-      contractId: rec && rec.contractId || (act && act.id) || '', category: rec && rec.category || '',
+      contractId: rec && rec.contractId || finFreeId(), category: rec && rec.category || '',
       currency: rec ? rec.currency || 'USD' : (act && act.wageCurrency) || 'USD'
     };
-    const chips = (list, val, attr) => list.map(([v, l]) => `<button type="button" class="chip${v === val ? ' on' : ''}" data-${attr}="${esc(v)}">${esc(l)}</button>`).join('');
+    const chips = (list, val, attr) => list.map(([v, l, lk]) => `<button type="button" class="chip${v === val ? ' on' : ''}${lk ? ' lk' : ''}" data-${attr}="${esc(v)}">${lk ? icon('lock') : ''}${esc(l)}</button>`).join('');
     const render = sheet => {
       sheet.querySelector('#finForm').innerHTML = `
         <div class="fk-seg">${rec ? '' : `<button type="button" data-kind="in" class="${st.kind === 'in' ? 'on in' : ''}">${t('Gelir')}</button><button type="button" data-kind="out" class="${st.kind === 'out' ? 'on out' : ''}">${t('Gider')}</button>`}</div>
         <label class="fl"><span>${t('Tarih')}</span><input type="date" id="fDate" value="${esc(st.date)}"></label>
         ${st.kind === 'in'
-          ? `<div class="fl"><span>${t('Kontrat')}</span><div class="chips">${chips(cs.map(c => [c.id, c.vesselName || '–']), st.contractId, 'con')}</div></div>`
+          ? `<div class="fl"><span>${t('Kontrat')}</span><div class="chips">${chips(cs.map(c => [c.id, c.vesselName || '–', !finOpen(c.id)]), st.contractId, 'con')}</div></div>`
           : `<div class="fl"><span>${t('Kalem')}</span><div class="chips">${chips(CATS.map(c => [c, t(c)]), st.category, 'cat')}</div></div>`}
         <label class="fl"><span>${t('Tutar')}</span><input type="number" id="fAmt" min="0" step="0.01" inputmode="decimal" value="${st.amount ?? ''}"></label>
         <div class="fl"><span>${t('Para birimi')}</span><div class="chips">${chips(['USD', 'EUR', 'TRY', 'GBP'].map(c => [c, c]), st.currency, 'cur')}</div></div>
@@ -1159,6 +1171,7 @@
       sheet.onclick = e => {
         const b = e.target.closest('button'); if (!b) return;
         if (b.dataset.kind) { keep(sheet); st.kind = b.dataset.kind; render(sheet); }
+        else if (b.dataset.con && !finOpen(b.dataset.con)) { keep(sheet); finPlusSheet(() => finSheet(st.kind, rec)); }
         else if (b.dataset.con) { keep(sheet); st.contractId = b.dataset.con; const c = cs.find(x => x.id === st.contractId); if (c && c.wageCurrency) st.currency = c.wageCurrency; render(sheet); }
         else if (b.dataset.cat) { keep(sheet); st.category = b.dataset.cat; render(sheet); }
         else if (b.dataset.cur) { keep(sheet); st.currency = b.dataset.cur; render(sheet); }
@@ -1684,7 +1697,7 @@
       ${accountPanel()}
       <button type="button" class="lang-btn" id="applang" aria-haspopup="dialog"><span>${t('Uygulama dili')}</span><b>${CV_LANGS[LANG]}</b>${icon('back')}</button>
       ${installPanel}
-      <div class="panel"><label class="field toggle" for="s_pr"><span>${t('Premium (test)')}</span><input type="checkbox" role="switch" id="s_pr" ${isPremium() ? 'checked' : ''}><i aria-hidden="true"></i></label></div>
+      <div class="panel"><label class="field toggle" for="s_pr"><span>${t('Premium (test)')}</span><input type="checkbox" role="switch" id="s_pr" ${isPremium() ? 'checked' : ''}><i aria-hidden="true"></i></label><label class="field toggle" for="s_fp"><span>${t('Birden fazla kontrat (test)')}</span><input type="checkbox" role="switch" id="s_fp" ${finPlus() ? 'checked' : ''}><i aria-hidden="true"></i></label></div>
       <div class="panel">
         <h3>${t('Hatırlatma')}</h3>
         <form id="sf" class="form">
@@ -1714,6 +1727,7 @@
     const si = document.getElementById('signin');
     if (si) si.onclick = () => go('giris');
     document.getElementById('s_pr').onchange = e => { db.settings.premium = e.target.checked; save(); };
+    document.getElementById('s_fp').onchange = e => { db.settings.finPlus = e.target.checked; save(); };
     document.getElementById('sf').onsubmit = e => { e.preventDefault(); const v = Number(document.getElementById('s_rd').value); if (v > 0) { db.settings.remindDays = v; save(); toast(t('Kaydedildi')); } };
     document.getElementById('exp').onclick = () => {
       const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });

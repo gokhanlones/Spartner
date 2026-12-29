@@ -499,3 +499,9 @@ a.move.call { padding-right: 0; }
 .chip { font: inherit; font-size: 14px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); cursor: pointer; }
 .chip.on { border-color: var(--navy); color: var(--navy); font-weight: 600; box-shadow: inset 0 0 0 1px var(--navy); }
 .sheet .actions { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+.fk-r.locked b, .fk-r.locked small { color: var(--soft); }
+.fk-r.locked .fin-r svg { color: var(--muted); width: 20px; height: 20px; }
+.chip.lk { color: var(--soft); display: inline-flex; align-items: center; gap: 5px; }
+.chip.lk svg { width: 14px; height: 14px; }
+.fp-price { text-align: center; font-size: 34px; font-weight: 700; color: var(--navy); margin: 18px 0 6px; }
+.fp-price small { font-size: 16px; font-weight: 500; color: var(--muted); }
