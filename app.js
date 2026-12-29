@@ -271,7 +271,7 @@
   // Toplam deniz hizmeti tek satıra sığana kadar yazı küçülür
   function fitLine(el) {
     if (!el) return;
-    let size = 30;
+    let size = 24;
     el.style.fontSize = size + 'px';
     while (el.scrollWidth > el.clientWidth && size > 14) el.style.fontSize = (--size) + 'px';
   }
