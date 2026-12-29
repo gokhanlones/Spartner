@@ -4,14 +4,10 @@
   "vessel": "ELIF BAYRAK",
   "source": "MyShipTracking",
   "from": "2026-12-07T19:04:37Z",
-  "to": "2026-12-28T16:02:16Z",
-  "points": 771,
+  "to": "2026-12-29T11:09:26Z",
+  "points": 936,
   "complete": true,
   "gaps": [
-    {
-      "from": "2026-12-08T16:02:16Z",
-      "to": "2026-12-09T11:16:58Z"
-    },
     {
       "from": "2026-12-09T11:38:40Z",
       "to": "2026-12-10T07:26:05Z"
@@ -51,8 +47,8 @@
       "arr": "2026-12-18T18:50:20Z",
       "dep": "2026-12-23T16:18:03Z",
       "kind": "anchor",
-      "lat": 17.482,
-      "lng": -63.003,
+      "lat": 17.486,
+      "lng": -63.006,
       "near": "ST EUSTATIUS",
       "cc": "BQ"
     },
@@ -68,7 +64,7 @@
     },
     {
       "port": "FORT DE FRANCE",
-      "arr": "2026-12-28T02:59:13Z",
+      "arr": "2026-12-28T02:56:53Z",
       "dep": "2026-12-28T09:51:58Z",
       "kind": "anchor",
       "cc": "MQ",
@@ -79,7 +75,18 @@
     {
       "port": "FORT DE FRANCE",
       "arr": "2026-12-28T11:33:07Z",
-      "unloco": "MQFDF"
+      "dep": "2026-12-29T02:04:16Z",
+      "unloco": "MQFDF",
+      "lat": 14.563,
+      "lng": -61.102,
+      "cc": "MQ"
     }
-  ]
+  ],
+  "next": {
+    "place": "DEGRAD DES CANNES",
+    "unloco": "GFDDC",
+    "dest": "MQFDF>GFDDC",
+    "eta": "2027-01-01T12:00:00Z",
+    "lng": -60.749423
+  }
 }
