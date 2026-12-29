@@ -19,6 +19,7 @@
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     back: '<path d="M15 18l-6-6 6-6"/>',
+    fwd: '<path d="M9 18l6-6-6-6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -1043,7 +1044,9 @@
   }
 
   // ---------- Finans (yalnızca telefonda) ----------
-  const money = (n, cur) => `${Math.round(n).toLocaleString(LANG === 'en' ? 'en-US' : 'tr-TR')} ${cur}`;
+  const LOC = () => (LANG === 'en' ? 'en-US' : 'tr-TR');
+  const money = (n, cur) => `${Math.round(n).toLocaleString(LOC())} ${cur}`;
+  const money2 = (n, cur) => `${(n || 0).toLocaleString(LOC(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${cur ? ' ' + cur : ''}`;
   // Hak ediş: aylık ücret / 30 × geçen gün (devam eden kontratta bugüne kadar)
   function earned(c) {
     if (!c.wage) return 0;
@@ -1051,34 +1054,133 @@
     const e = parseDate(c.endDate), now = today(), end = e && e < now ? e : now;
     return end < s ? 0 : c.wage / 30 * (daysBetween(s, end) + 1);
   }
+  const fin = { tab: 'gun', y: new Date().getFullYear(), m: new Date().getMonth() };
+  // Gelir = yatan ödemeler, gider = harcamalar; para birimine göre ayrı toplanır
+  function finItems() {
+    const vn = id => { const c = db.sections.contract.find(x => x.id === id); return c ? c.vesselName || '' : ''; };
+    return [
+      ...db.sections.payment.map(p => ({ kind: 'in', rec: p, date: p.date || '', amount: p.amount || 0, cur: p.currency || 'USD', title: t('Maaş'), sub: vn(p.contractId) || p.note || '' })),
+      ...db.sections.expense.map(x => ({ kind: 'out', rec: x, date: x.date || '', amount: x.amount || 0, cur: x.currency || 'USD', title: x.category || t('Diğer'), sub: x.note || '' }))
+    ];
+  }
+  function sumBy(items) {
+    const s = {}; items.forEach(i => { s[i.cur] = s[i.cur] || { in: 0, out: 0 }; s[i.cur][i.kind] += i.amount; }); return s;
+  }
+  const curLines = (s, f, cls) => { const k = Object.keys(s); return k.length ? k.map(c => `<b class="${cls}">${money2(f(s[c]), c)}</b>`).join('') : `<b class="${cls}">${money2(0)}</b>`; };
+  function totRow(s, labels) {
+    labels = labels || [t('Gelir'), t('Gider'), t('Toplam')];
+    return `<div class="fin-tot"><div><small>${labels[0]}</small>${curLines(s, v => v.in, 'in')}</div><div><small>${labels[1]}</small>${curLines(s, v => v.out, 'out')}</div><div><small>${labels[2]}</small>${curLines(s, v => v.in - v.out, '')}</div></div>`;
+  }
   function financePage() {
     setHeader(t('Finans'), true);
-    const cs = sorted('contract'), pays = db.sections.payment, exps = db.sections.expense;
-    const tot = {}; const add = (cur, k, v) => { tot[cur] = tot[cur] || { e: 0, p: 0, x: 0 }; tot[cur][k] += v; };
-    const rows = cs.map(c => {
-      const cur = c.wageCurrency || 'USD', er = earned(c);
-      const paid = pays.filter(p => p.contractId === c.id && (p.currency || 'USD') === cur).reduce((a, p) => a + (p.amount || 0), 0);
-      if (c.wage) { add(cur, 'e', er); add(cur, 'p', paid); }
-      return { c, cur, er, paid };
-    });
-    exps.forEach(x => add(x.currency || 'USD', 'x', x.amount || 0));
-    const curs = Object.keys(tot);
-    const cell = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
-    const sum = curs.length ? curs.map(cur => `<div class="fin-sum">${cell(t('Hak ediş'), money(tot[cur].e, cur))}${cell(t('Yatan'), money(tot[cur].p, cur))}${cell(t('Kalan'), money(Math.max(0, tot[cur].e - tot[cur].p), cur))}</div>`).join('')
-      : `<div class="fin-sum">${cell(t('Hak ediş'), '0')}${cell(t('Yatan'), '0')}${cell(t('Kalan'), '0')}</div>`;
-    // Kontrata dokununca aylık ücret girilir; ücret yalnızca finansta tutulur, CV ile ilgisi yok
-    const list = rows.map(({ c, cur, er, paid }) => `<a class="row" href="#/finans" data-wage="${esc(c.id)}"><span><b>${esc(c.vesselName || '–')}</b><small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small></span>`
-      + (c.wage ? `<span class="fin-r"><b>${money(Math.max(0, er - paid), cur)}</b><small>${money(paid, cur)} / ${money(er, cur)}</small></span>` : `<span class="fin-r"><small>${t('Ücret girilmedi')}</small></span>`) + `</a>`).join('');
-    const xTot = curs.filter(cur => tot[cur].x).map(cur => money(tot[cur].x, cur)).join(' · ') || '0';
-    $app.innerHTML = `${sum}
-      <div class="list">
-        <a class="row" href="#/s/payment"><span><b>${t('Yatan ödemeler')}</b><small>${pays.length ? t('{n} kayıt', { n: pays.length }) : t('Henüz kayıt yok')}</small></span><span class="chev">›</span></a>
-        <a class="row" href="#/s/expense"><span><b>${t('Harcamalar')}</b><small>${xTot}</small></span><span class="chev">›</span></a>
-      </div>
-      <h3 class="fin-h">${t('Kontratlar')}</h3>
-      <div class="list">${list || `<p class="empty">${t('Henüz kayıt yok.')}</p>`}</div>`;
+    const months = LANG === 'en' ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] : ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+    const days = LANG === 'en' ? ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] : ['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'];
+    const all = finItems();
+    const tabs = [['gun', t('Gün')], ['ay', t('Ay')], ['kontrat', t('Kontrat')]];
+    let nav = '', body = '';
+    if (fin.tab === 'gun') {
+      const key = `${fin.y}-${String(fin.m + 1).padStart(2, '0')}`;
+      const items = all.filter(i => i.date.slice(0, 7) === key).sort((a, b) => b.date.localeCompare(a.date));
+      nav = `${months[fin.m]} ${fin.y}`;
+      const byDay = {}; items.forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
+      body = totRow(sumBy(items)) + (Object.keys(byDay).length ? Object.keys(byDay).map(d => {
+        const dd = parseDate(d), s = sumBy(byDay[d]);
+        const inS = Object.keys(s).filter(c => s[c].in).map(c => money2(s[c].in, c)).join('<br>');
+        const outS = Object.keys(s).filter(c => s[c].out).map(c => money2(s[c].out, c)).join('<br>');
+        return `<section class="fd"><div class="fd-h"><b>${String(dd.getDate()).padStart(2, '0')}</b><i>${days[dd.getDay()]}</i><small>${String(dd.getMonth() + 1).padStart(2, '0')}.${dd.getFullYear()}</small><span class="in">${inS}</span><span class="out">${outS}</span></div>`
+          + byDay[d].map(i => `<a class="fd-r" href="#/finans" data-k="${i.kind}" data-id="${esc(i.rec.id)}"><span class="fd-c">${esc(i.title)}</span><span class="fd-n">${esc(i.sub)}</span><b class="${i.kind}">${money2(i.amount, i.cur)}</b></a>`).join('') + `</section>`;
+      }).join('') : `<p class="fin-empty">${t('Veri yok.')}</p>`);
+    } else if (fin.tab === 'ay') {
+      nav = String(fin.y);
+      const yearItems = all.filter(i => i.date.slice(0, 4) === String(fin.y));
+      const rows = [];
+      for (let m = 11; m >= 0; m--) {
+        const key = `${fin.y}-${String(m + 1).padStart(2, '0')}`;
+        const it = yearItems.filter(i => i.date.slice(0, 7) === key); if (!it.length) continue;
+        const s = sumBy(it), cs = Object.keys(s);
+        rows.push(`<a class="fm-r" href="#/finans" data-mon="${m}"><b>${months[m]}</b><span class="in">${cs.map(c => money2(s[c].in, c)).join('<br>')}</span><span class="out">${cs.map(c => money2(s[c].out, c)).join('<br>')}<small>${cs.map(c => money2(s[c].in - s[c].out, c)).join('<br>')}</small></span></a>`);
+      }
+      body = totRow(sumBy(yearItems)) + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
+    } else {
+      const cs = sorted('contract'), pays = db.sections.payment;
+      const tot = {};
+      const rows = cs.map(c => {
+        const cur = c.wageCurrency || 'USD', er = earned(c);
+        const paid = pays.filter(p => p.contractId === c.id && (p.currency || 'USD') === cur).reduce((a, p) => a + (p.amount || 0), 0);
+        if (c.wage) { tot[cur] = tot[cur] || { in: 0, out: 0 }; tot[cur].in += er; tot[cur].out += paid; }
+        return `<a class="fk-r" href="#/finans" data-wage="${esc(c.id)}"><span><b>${esc(c.vesselName || '–')}</b><small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small></span>`
+          + (c.wage ? `<span class="fin-r"><b>${money2(Math.max(0, er - paid), cur)}</b><small>${money2(paid, cur)} / ${money2(er, cur)}</small></span>` : `<span class="fin-r"><small>${t('Ücret girilmedi')}</small></span>`) + `</a>`;
+      });
+      // Kontrat sekmesinde: hak ediş / yatan / kalan
+      const k = Object.keys(tot);
+      body = `<div class="fin-tot"><div><small>${t('Hak ediş')}</small>${curLines(tot, v => v.in, 'in')}</div><div><small>${t('Yatan')}</small>${curLines(tot, v => v.out, 'in')}</div><div><small>${t('Kalan')}</small>${curLines(tot, v => Math.max(0, v.in - v.out), 'out')}</div></div>`
+        + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
+    }
+    $app.innerHTML = `<div class="fin-top">${nav ? `<div class="fin-nav"><button type="button" class="fin-arr" data-step="-1" aria-label="‹">${icon('back')}</button><b>${nav}</b><button type="button" class="fin-arr" data-step="1" aria-label="›">${icon('fwd')}</button></div>` : ''}
+      <div class="fin-tabs">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${fin.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      ${body}${fin.tab !== 'kontrat' ? `<button type="button" class="fab" id="finAdd" aria-label="${t('Yeni kayıt')}">${icon('plus')}</button>` : ''}`;
 
+    $app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { fin.tab = b.dataset.tab; financePage(); });
+    $app.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
+      const st = +b.dataset.step;
+      if (fin.tab === 'ay') fin.y += st; else { fin.m += st; if (fin.m < 0) { fin.m = 11; fin.y--; } if (fin.m > 11) { fin.m = 0; fin.y++; } }
+      financePage();
+    });
+    $app.querySelectorAll('[data-mon]').forEach(a => a.onclick = e => { e.preventDefault(); fin.m = +a.dataset.mon; fin.tab = 'gun'; financePage(); });
     $app.querySelectorAll('[data-wage]').forEach(a => a.onclick = e => { e.preventDefault(); wageSheet(db.sections.contract.find(c => c.id === a.dataset.wage)); });
+    $app.querySelectorAll('.fd-r').forEach(a => a.onclick = e => { e.preventDefault(); const sk = a.dataset.k === 'in' ? 'payment' : 'expense'; finSheet(a.dataset.k, db.sections[sk].find(r => r.id === a.dataset.id)); });
+    const fa = document.getElementById('finAdd'); if (fa) fa.onclick = () => finSheet('in');
+  }
+  // Gelir / gider ekleme: etiket solda, değer sağda; kontrat, kategori ve para birimi düğmeyle seçilir
+  function finSheet(kind, rec) {
+    const cs = sorted('contract').slice().reverse();
+    const act = cs.find(c => !c.endDate || parseDate(c.endDate) >= today()) || cs[0];
+    const CATS = ['Sertifika', 'Sağlık', 'Vize', 'Yol', 'Ajans', 'Diğer'];
+    const st = {
+      kind, date: rec ? rec.date : new Date().toISOString().slice(0, 10), amount: rec ? rec.amount : '', note: rec ? rec.note || '' : '',
+      contractId: rec && rec.contractId || (act && act.id) || '', category: rec && rec.category || '',
+      currency: rec ? rec.currency || 'USD' : (act && act.wageCurrency) || 'USD'
+    };
+    const chips = (list, val, attr) => list.map(([v, l]) => `<button type="button" class="chip${v === val ? ' on' : ''}" data-${attr}="${esc(v)}">${esc(l)}</button>`).join('');
+    const render = sheet => {
+      sheet.querySelector('#finForm').innerHTML = `
+        <div class="fk-seg">${rec ? '' : `<button type="button" data-kind="in" class="${st.kind === 'in' ? 'on in' : ''}">${t('Gelir')}</button><button type="button" data-kind="out" class="${st.kind === 'out' ? 'on out' : ''}">${t('Gider')}</button>`}</div>
+        <label class="fl"><span>${t('Tarih')}</span><input type="date" id="fDate" value="${esc(st.date)}"></label>
+        ${st.kind === 'in'
+          ? `<div class="fl"><span>${t('Kontrat')}</span><div class="chips">${chips(cs.map(c => [c.id, c.vesselName || '–']), st.contractId, 'con')}</div></div>`
+          : `<div class="fl"><span>${t('Kalem')}</span><div class="chips">${chips(CATS.map(c => [c, t(c)]), st.category, 'cat')}</div></div>`}
+        <label class="fl"><span>${t('Tutar')}</span><input type="number" id="fAmt" min="0" step="0.01" inputmode="decimal" value="${st.amount ?? ''}"></label>
+        <div class="fl"><span>${t('Para birimi')}</span><div class="chips">${chips(['USD', 'EUR', 'TRY', 'GBP'].map(c => [c, c]), st.currency, 'cur')}</div></div>
+        <label class="fl"><span>${t('Not')}</span><input type="text" id="fNote" value="${esc(st.note)}"></label>
+        <div class="actions"><button type="button" class="btn wide" id="fOk">${t('Kaydet')}</button>${rec ? `<button type="button" class="btn ghost wide" id="fDel">${t('Sil')}</button>` : ''}</div>`;
+    };
+    const keep = sheet => { st.date = sheet.querySelector('#fDate').value; st.amount = sheet.querySelector('#fAmt').value; st.note = sheet.querySelector('#fNote').value; };
+    showSheet(rec ? (kind === 'in' ? t('Gelir') : t('Gider')) : t('Yeni kayıt'), `<div id="finForm"></div>`, sheet => {
+      render(sheet);
+      sheet.onclick = e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.kind) { keep(sheet); st.kind = b.dataset.kind; render(sheet); }
+        else if (b.dataset.con) { keep(sheet); st.contractId = b.dataset.con; const c = cs.find(x => x.id === st.contractId); if (c && c.wageCurrency) st.currency = c.wageCurrency; render(sheet); }
+        else if (b.dataset.cat) { keep(sheet); st.category = b.dataset.cat; render(sheet); }
+        else if (b.dataset.cur) { keep(sheet); st.currency = b.dataset.cur; render(sheet); }
+        else if (b.id === 'fDel') {
+          const sk = kind === 'in' ? 'payment' : 'expense';
+          db.sections[sk] = db.sections[sk].filter(r => r.id !== rec.id); save(); hideSheet(() => financePage());
+        } else if (b.id === 'fOk') {
+          keep(sheet);
+          const amt = Number(st.amount);
+          const miss = [!st.date && t('Tarih'), (st.kind === 'in' ? !st.contractId && t('Kontrat') : !st.category && t('Kalem')), !amt && t('Tutar')].filter(Boolean);
+          if (miss.length) { toast(t('Doldurulması gereken alan: {f}', { f: miss.join(', ') })); return; }
+          const sk = st.kind === 'in' ? 'payment' : 'expense';
+          const out = rec ? rec : { id: uid(), createdAt: Date.now() };
+          Object.assign(out, { date: st.date, amount: amt, currency: st.currency, note: st.note });
+          if (st.kind === 'in') out.contractId = st.contractId; else out.category = st.category;
+          if (!rec) db.sections[sk].push(out);
+          const [y, m] = st.date.split('-'); fin.y = +y; fin.m = +m - 1; if (fin.tab === 'kontrat') fin.tab = 'gun';
+          save(); hideSheet(() => financePage());
+        }
+      };
+    }, true);
   }
   function wageSheet(c) {
     if (!c) return;
