@@ -33,9 +33,11 @@ body.is-home .container { padding-top: 0; }
 .who-t { display: flex; flex-direction: column; min-width: 0; }
 .who-t small { margin-top: 2px; font-size: 12px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .who-t b { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sea { margin: 28px 0 0; font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.sea { margin: 28px 0 0; white-space: nowrap; overflow: hidden; font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .sea span { color: var(--soft); font-weight: 600; }
 .hero-sub { margin: 8px 0 0; font-size: 13px; color: var(--soft); }
+.hero-sub + .hero-sub { margin-top: 2px; }
+.hero-sub:empty { display: none; }
 .float-card { margin: -40px 0 0; background: var(--card); border-radius: 18px; box-shadow: 0 10px 30px rgba(11,31,58,.12); padding: 16px; display: flex; flex-direction: column; gap: 12px; position: relative; }
 .fc-head { display: flex; justify-content: flex-end; align-items: center; margin-bottom: -6px; }
 .fc-head a { font-size: 13px; font-weight: 600; }

@@ -219,7 +219,6 @@
     const a = alerts();
     const seaDays = totalSeaDays();
     const contracts = sorted('contract');
-    const vessels = new Set(contracts.map(c => c.vesselName).filter(Boolean)).size;
     const u = auth().user;
     const displayName = p ? p.name + ' ' + p.surname : (u && u.name) || '';
     const initials = displayName ? displayName.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() : '';
@@ -238,8 +237,9 @@
           </a>
           <a href="#/bildirimler" class="icon-btn dark" aria-label="${a.length ? t('Hatırlatmalar, {n} uyarı', { n: a.length }) : t('Hatırlatmalar')}">${icon('bell')}${a.length ? `<span class="count">${a.length}</span>` : ''}</a>
         </div>
-        ${contracts.length ? `<p class="sea">${esc(big)}${rest ? ` <span>${esc(rest)}</span>` : ''}</p>
-        <p class="hero-sub">${t('{c} sözleşme · {v} gemi', { c: contracts.length, v: vessels })}${last && last.rank ? ' · ' + esc(last.rank) : ''}</p>` : ''}
+        ${contracts.length ? `<p class="sea" id="seaLine">${esc(big)}${rest ? ` <span>${esc(rest)}</span>` : ''}</p>
+        <p class="hero-sub">${t('{n} sözleşme', { n: contracts.length })}</p>
+        <p class="hero-sub" id="heroPlaces"></p>` : ''}
       </section>
       <section class="float-card">
         ${a.length ? `<div class="fc-head"><a href="#/bildirimler">${t('Tümü')}</a></div>` : ''}
@@ -264,7 +264,32 @@
       </section>
     `;
     wirePeek();
+    fitLine(document.getElementById('seaLine'));
+    homePlaces(document.getElementById('heroPlaces'));
     renderMoves(document.getElementById('mv'));
+  }
+  // Toplam deniz hizmeti tek satıra sığana kadar yazı küçülür
+  function fitLine(el) {
+    if (!el) return;
+    let size = 30;
+    el.style.fontSize = size + 'px';
+    while (el.scrollWidth > el.clientWidth && size > 14) el.style.fontSize = (--size) + 'px';
+  }
+  // Ana sayfa: tüm kontratlardaki ülke ve liman adedi (Koleksiyon'daki Tümü ile aynı sayım, tam veri)
+  async function homePlaces(el) {
+    if (!el) return;
+    const cc = new Set(), ports = new Set();
+    await Promise.all(movesContracts().map(async c => {
+      const imo = String(c.imoNumber || '').replace(/\D/g, '');
+      if (imo.length !== 7) return;
+      try {
+        const r = await fetch('moves/' + imo + '.json', { cache: 'no-cache' });
+        if (!r.ok) return;
+        const m = movesFor(c, await r.json(), true);
+        if (m) { m.ccList.forEach(([k]) => cc.add(k)); m.portList.forEach(([k]) => ports.add(k)); }
+      } catch (e) { /* veri yoksa sayılmaz */ }
+    }));
+    if (el.isConnected) el.textContent = t('{c} ülke · {p} liman', { c: cc.size, p: ports.size });
   }
   // Ana sayfada alttan ucu görünen Hareketler sayfası: yukarı çekince üst çubuğun altına kadar açılır, çarpıyla iner
   function wirePeek() {
