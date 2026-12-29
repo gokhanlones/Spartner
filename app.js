@@ -257,8 +257,8 @@
         ${tile('#/analiz', 'chart', t('Analiz'), t('Gemi tipi, rütbe'))}
       </div>
       <div class="peek-space"></div>
-      <section class="peek" id="peek" aria-label="${t('Hareketler')}">
-        <div class="peek-head" id="peekHead"><span class="peek-grip"></span><h3>${t('Hareketler')}</h3>
+      <section class="peek" id="peek" aria-label="${t('Koleksiyon')}">
+        <div class="peek-head" id="peekHead"><span class="peek-grip"></span><h3>${t('Koleksiyon')}</h3>
           <button type="button" class="peek-x" id="peekX" aria-label="${t('Kapat')}">${icon('x')}</button></div>
         <div class="peek-body" id="mv"></div>
       </section>
@@ -830,7 +830,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   function movesPage() {
-    setHeader(t('Hareketler'));
+    setHeader(t('Koleksiyon'));
     $app.innerHTML = '<div id="mv"></div>';
     renderMoves(document.getElementById('mv'));
   }
