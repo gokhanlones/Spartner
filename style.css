@@ -441,3 +441,12 @@ a.move.call { padding-right: 0; }
 /* Tümü: Detay'da her kontratın başında gemi adı */
 .moves-sep { margin: 14px 0 2px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--gold-ink); text-align: center; }
 .moves-list .moves-sep:first-child { margin-top: 0; border-top: 0; }
+/* Finans */
+.fin-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--navy); color: #fff; border-radius: var(--radius); padding: 16px 14px; margin-bottom: 12px; }
+.fin-sum div { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.fin-sum small { color: var(--soft); font-size: 12px; }
+.fin-sum b { font-size: 16px; font-weight: 600; white-space: nowrap; }
+.fin-r { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.fin-r b { font-size: 15px; }
+.fin-h { margin: 18px 0 8px; font-size: 15px; }
+.tiles .tile:last-child:nth-child(odd) { grid-column: span 2; }
