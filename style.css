@@ -436,3 +436,6 @@ a.move.call { padding-right: 0; }
 .hist-sw input:checked + i { background: var(--navy); }
 .hist-sw input:checked + i::after { transform: translateX(16px); }
 .hist-sw input:focus-visible + i { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* Tümü: Detay'da her kontratın başında gemi adı */
+.moves-sep { margin: 14px 0 2px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--gold-ink); text-align: center; }
+.moves-list .moves-sep:first-child { margin-top: 0; border-top: 0; }
