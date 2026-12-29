@@ -328,15 +328,23 @@
   }
   const euro = v => (LANG === 'en' ? '€' + v.toFixed(2) : '€' + v.toFixed(2).replace('.', ','));
   function historySheet() {
-    const rows = historyRows(), days = rows.reduce((a, r) => a + r.days, 0);
-    const price = days * HIST_CREDITS_PER_DAY * HIST_CREDIT_EUR * HIST_MARGIN;
-    const list = rows.length ? `<ul class="hist-list">${rows.map(r => `<li><span><b>${esc(r.c.vesselName || '–')}</b><small>${fmt(r.c.startDate)} – ${fmt(r.c.endDate)}</small></span>`
-      + (r.days ? `<span class="pill ok">${t('Veri var')}</span>${r.part ? `<small class="hist-why">${t('{d} sonrası', { d: fmt(HIST_FROM) })}</small>` : ''}` : `<span class="pill">${t('Veri yok')}</span><small class="hist-why">${esc(r.why)}</small>`) + `</li>`).join('')}</ul>` : `<p class="empty">${t('Biten kontrat yok.')}</p>`;
+    const rows = historyRows();
+    const total = () => rows.reduce((a, r) => a + (r.days && r.on !== false ? r.days : 0), 0) * HIST_CREDITS_PER_DAY * HIST_CREDIT_EUR * HIST_MARGIN;
+    const any = rows.some(r => r.days);
+    const list = rows.length ? `<ul class="hist-list">${rows.map((r, i) => `<li><span><b>${esc(r.c.vesselName || '–')}</b><small>${fmt(r.c.startDate)} – ${fmt(r.c.endDate)}</small></span>`
+      + (r.days ? `<span class="pill ok">${t('Veri var')}</span><label class="hist-sw"><input type="checkbox" role="switch" data-i="${i}" checked aria-label="${esc(r.c.vesselName || '')}"><i aria-hidden="true"></i></label>${r.part ? `<small class="hist-why">${t('{d} sonrası', { d: fmt(HIST_FROM) })}</small>` : ''}`
+        : `<span class="pill">${t('Veri yok')}</span><span></span><small class="hist-why">${esc(r.why)}</small>`) + `</li>`).join('')}</ul>` : `<p class="empty">${t('Biten kontrat yok.')}</p>`;
     showSheet(t('Geçmiş veriler'), `<p class="hist-note">${t('Tüm kontratlarını eksiksiz gir, fiyat buna göre hesaplanır.')}</p>${list}
-      ${days ? `<div class="hist-total"><span>${t('Toplam')}</span><b>${euro(price)}</b></div><div class="actions"><button type="button" class="btn wide" id="histGo">${t('Kabul et')}</button></div>` : ''}`, sheet => {
-      const go = sheet.querySelector('#histGo'); if (go) go.onclick = () => hideSheet(() => toast(t('Önizleme: veriler henüz getirilmiyor')));
+      ${any ? `<div class="hist-total"><span>${t('Toplam')}</span><b id="histSum">${euro(total())}</b></div><div class="actions"><button type="button" class="btn wide" id="histGo">${t('Kabul et')}</button></div>` : ''}`, sheet => {
+      const go = sheet.querySelector('#histGo');
+      sheet.querySelectorAll('[data-i]').forEach(x => x.onchange = () => {
+        rows[x.dataset.i].on = x.checked;
+        const v = total(); sheet.querySelector('#histSum').textContent = euro(v); go.disabled = !v;
+      });
+      if (go) go.onclick = () => hideSheet(() => toast(t('Önizleme: veriler henüz getirilmiyor')));
     }, true);
   }
+
 
   function sorted(sk) {
     const sec = SECTIONS[sk];
