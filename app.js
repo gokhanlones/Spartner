@@ -661,6 +661,8 @@
     const neg = v => String(v).replace('-', '−');
     const fmtWh = v => Number(v).toLocaleString(LANG === 'en' ? 'en' : 'tr', { maximumFractionDigits: 1 });
     const range = (f, fmt, unit) => mx[f] == null ? (m.blank ? `0 / 0${unit}` : '–') : `${fmt(mn[f])} / ${fmt(mx[f])}${unit}`;
+    // Dalga ve rüzgârda yalnızca en yüksek değer
+    const top = (f, fmt, unit) => mx[f] == null ? (m.blank ? `0${unit}` : '–') : `${fmt(mx[f])}${unit}`;
     // Ülke ve Liman kartına dokununca liste açılır
     const regionName = cc => { try { return new Intl.DisplayNames([LANG === 'en' ? 'en' : 'tr'], { type: 'region' }).of(String(cc).toUpperCase()) || cc; } catch (e) { return cc; } };
     const listOf = (rows, name) => encodeURIComponent(JSON.stringify(rows.map(([k, n]) => [name(k), n]).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))));
@@ -668,7 +670,7 @@
     const tiles = `<div class="sum-row sum-wide">${cell('globe', String(m.countries), t('Ülke'), t('Ülke')).replace('<span ', `<span role="button" tabindex="0" data-list="${ccRows}" data-title="${t('Ülke')}" `)}${cell('pin', String(m.ports), t('Liman'), t('Liman')).replace('<span ', `<span role="button" tabindex="0" data-list="${portRows}" data-title="${t('Liman')}" `)}</div>`
       + `<div class="sum-row">${cell('flag', hoursText(m.port), t('Karada'), t('Karada'), dur(m.port))}${cell('anchor', hoursText(m.anch), t('Demirde'), t('Demir'), dur(m.anch))}${cell('propeller', hoursText(m.sea), t('Denizde'), t('Seyir'), dur(m.sea))}</div>`
       + (m.blank || mx.wh != null || mx.t != null || mx.ws != null
-        ? `<div class="sum-row">${cell('ripple', range('wh', fmtWh, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', range('t', v => neg(Math.round(v)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', range('ws', v => Math.round(v), ' kn'), t('Rüzgâr'), 'Min / Max')}</div>`
+        ? `<div class="sum-row">${cell('ripple', top('wh', fmtWh, ' m'), t('Dalga'), 'Max')}${cell('temp', range('t', v => neg(Math.round(v)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', top('ws', v => Math.round(v), ' kn'), t('Rüzgâr'), 'Max')}</div>`
         : '');
     // Her uğrak bir satır: ortada yer adı ve altında ikonu, altında solda varış, sağda kalkış, ortada kalış süresi; en yenisi üstte
     const ev = [];
@@ -714,8 +716,9 @@
       }
       if (!v.wh.length && !v.ws.length && !v.t.length) return `<div class="move-gap"><span>${label}</span></div>`;
       const rng = (k, fn, unit) => v[k].length ? `${fn(Math.min(...v[k]))} / ${fn(Math.max(...v[k]))}${unit}` : '–';
+      const hi = (k, fn, unit) => v[k].length ? `${fn(Math.max(...v[k]))}${unit}` : '–';
       // Her değer kendi kartında: en düşük ve en yüksek değerler farklı saatlerde olmuş olabilir
-      return `<div class="move-gap"><button type="button" data-wx aria-expanded="false">${label}</button></div><div class="move-wx"><div class="sum-row">${cell('ripple', rng('wh', num, ' m'), t('Dalga'), 'Min / Max')}${cell('temp', rng('t', x => neg(Math.round(x)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', rng('ws', x => Math.round(x), ' kn'), t('Rüzgâr'), 'Min / Max')}</div></div>`;
+      return `<div class="move-gap"><button type="button" data-wx aria-expanded="false">${label}</button></div><div class="move-wx"><div class="sum-row">${cell('ripple', hi('wh', num, ' m'), t('Dalga'), 'Max')}${cell('temp', rng('t', x => neg(Math.round(x)), '°C'), t('Sıcaklık'), 'Min / Max')}${cell('wind', hi('ws', x => Math.round(x), ' kn'), t('Rüzgâr'), 'Max')}</div></div>`;
     }
     return `<section class="moves">
       ${movesHead(rec, !m.cut && !m.blank && !m.names && isPremium() ? `<button type="button" class="moves-share" data-share="${esc(rec.id)}" aria-label="${t('Paylaş')}">${icon('share')}</button>` : '')}
