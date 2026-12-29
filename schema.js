@@ -207,8 +207,6 @@
         { k: 'yearBuild', label: 'İnşa yılı', type: 'text' },
         { k: 'placeBuild', label: 'İnşa yeri', type: 'text' },
         { k: 'netTonnage', label: 'Net tonaj', type: 'text' },
-        { k: 'wage', label: 'Aylık ücret', type: 'number' },
-        { k: 'wageCurrency', label: 'Para birimi', type: 'select', opts: CUR, def: 'USD' },
         cv,
         { k: 'remindDays', label: 'Hatırlatma (gün önce)', type: 'number', defFromSettings: true }
       ]
