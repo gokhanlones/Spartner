@@ -183,7 +183,7 @@
   const TABS = [
     { href: '', icon: 'home', label: t('Ana sayfa'), match: p => p === '' },
     { href: 'cv', icon: 'cv', label: 'CV', match: p => p === 'cv' || p === 'onyazi' },
-    { href: 'g/sozlesme', icon: 'ship', label: t('Hizmet'), match: p => /^g\/sozlesme|^s\/(contract|reference|note)$/.test(p) },
+    { href: 'analiz', icon: 'chart', label: t('Analiz'), match: p => /^analiz$/.test(p) },
     { href: 'ayarlar', icon: 'gear', label: t('Ayarlar'), match: p => p === 'ayarlar' }
   ];
   function setHeader(title, showBack) {
@@ -256,7 +256,6 @@
         ${tile('#/g/genel', 'user', t('Profil'), genelCount ? t('Kişisel, eğitim, dil') : t('Henüz eklenmedi'))}
         ${tile('#/g/belgeler', 'doc', t('Belgeler'), docCount ? t('{n} belge', { n: docCount }) + (docWarn ? t(' · {n} uyarı', { n: docWarn }) : '') : t('Henüz belge yok'))}
         ${tile('#/g/sozlesme', 'ship', t('Deniz hizmeti'), last ? t('Son: {v}', { v: last.vesselName }) : t('Henüz sözleşme yok'))}
-        ${tile('#/analiz', 'chart', t('Analiz'), t('Gemi tipi, rütbe'))}
         ${tile('#/finans', 'wallet', t('Finans'), t('Maaş, harcama'))}
       </div>
       <div class="peek-space"></div>
