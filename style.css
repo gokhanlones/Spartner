@@ -79,6 +79,8 @@ body.is-home .container { padding-top: 0; }
 .row > span:first-child { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .row b { font-weight: 600; }
 .row small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+.row .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.row .pills .pill { font-size: 11px; padding: 3px 9px; }
 .row.col { flex-direction: column; align-items: stretch; }
 .row pre { white-space: pre-wrap; font-family: inherit; font-size: 14px; margin: 6px 0; max-height: 160px; overflow: auto; background: var(--sand); padding: 10px; border-radius: 10px; }
 .chev { color: #9aa3ad; font-size: 22px; line-height: 1; }
