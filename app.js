@@ -1107,13 +1107,12 @@
       const rows = cs.map(c => {
         const cur = c.wageCurrency || 'USD', er = earned(c);
         const paid = pays.filter(p => p.contractId === c.id && (p.currency || 'USD') === cur).reduce((a, p) => a + (p.amount || 0), 0);
-        if (c.wage) { tot[cur] = tot[cur] || { in: 0, out: 0 }; tot[cur].in += er; tot[cur].out += paid; }
+        if (c.wage) { tot[cur] = tot[cur] || { in: 0, out: 0, due: 0 }; tot[cur].in += er; tot[cur].out += paid; tot[cur].due += Math.max(0, er - paid); }
         return `<a class="fk-r" href="#/finans" data-wage="${esc(c.id)}"><span><b>${esc(c.vesselName || '–')}</b><small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small></span>`
           + (c.wage ? `<span class="fin-r"><b>${money2(Math.max(0, er - paid), cur)}</b><small>${money2(paid, cur)} / ${money2(er, cur)}</small></span>` : `<span class="fin-r"><small>${t('Ücret girilmedi')}</small></span>`) + `</a>`;
       });
       // Kontrat sekmesinde: hak ediş / yatan / kalan
-      const k = Object.keys(tot);
-      body = `<div class="fin-tot"><div><small>${t('Hak ediş')}</small>${curLines(tot, v => v.in, 'in')}</div><div><small>${t('Yatan')}</small>${curLines(tot, v => v.out, 'in')}</div><div><small>${t('Kalan')}</small>${curLines(tot, v => Math.max(0, v.in - v.out), 'out')}</div></div>`
+      body = `<div class="fin-tot"><div><small>${t('Hak ediş')}</small>${curLines(tot, v => v.in, 'in')}</div><div><small>${t('Yatan')}</small>${curLines(tot, v => v.out, 'in')}</div><div><small>${t('Kalan')}</small>${curLines(tot, v => v.due, 'out')}</div></div>`
         + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
     }
     $app.innerHTML = `<div class="fin-top">${nav ? `<div class="fin-nav"><button type="button" class="fin-arr" data-step="-1" aria-label="‹">${icon('back')}</button><b>${nav}</b><button type="button" class="fin-arr" data-step="1" aria-label="›">${icon('fwd')}</button></div>` : ''}
@@ -1133,7 +1132,7 @@
   }
   // Gelir / gider ekleme: etiket solda, değer sağda; kontrat, kategori ve para birimi düğmeyle seçilir
   function finSheet(kind, rec) {
-    const cs = sorted('contract').slice().reverse();
+    const cs = sorted('contract');
     const act = cs.find(c => !c.endDate || parseDate(c.endDate) >= today()) || cs[0];
     const CATS = ['Sertifika', 'Sağlık', 'Vize', 'Yol', 'Ajans', 'Diğer'];
     const st = {
