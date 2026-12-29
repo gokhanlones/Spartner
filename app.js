@@ -543,7 +543,8 @@
     let port = 0, anch = 0, unk = 0;
     calls.forEach(c => { if (isAnchor(c)) anch += c.e - c.s; else port += c.e - c.s; });
     (data.gaps || []).forEach(g => { const a = Math.max(Date.parse(g.from) || 0, from), b = Math.min(Date.parse(g.to) || 0, to); if (b > a) unk += b - a; });
-    const cc = new Set(calls.map(c => c.cc).filter(Boolean));
+    // Ülke sayısı: yalnızca limana girilen ülkeler (sadece demirde kalınan ülke sayılmaz)
+    const cc = new Set(calls.filter(c => !isAnchor(c)).map(c => c.cc).filter(Boolean));
     // Liman sayısı: demir yerleri hariç, farklı liman adları
     const ports = new Set(calls.filter(c => !isAnchor(c) && c.port).map(c => c.port + '|' + c.cc));
     // Deniz süresi ilk kayıtlı olaydan başlar; ondan önceki kayıtsız günler hiçbir yere sayılmaz
@@ -554,9 +555,9 @@
     const next = n && n.place && !isNaN(eta) && last.d !== null && last.d <= to && eta > last.d && (!ce || eta <= ce.getTime() + 30 * day)
       ? { place: n.place, cc: n.unloco ? String(n.unloco).slice(0, 2) : '', t: eta, lng: (calls.find(c => (c.port === n.place || c.near === n.place) && c.lng != null) || {}).lng ?? (n.unloco ? ccLng(String(n.unloco).slice(0, 2)) : null) ?? (typeof n.lng === 'number' ? n.lng : null) }
       : null;
-    // Ülke ve liman listesi: her biri bir kez, yanında kaç kez gidildiği (art arda aynı yer tek gidiş sayılır)
-    const visits = keyOf => { const out = new Map(); let prev = null; calls.forEach(c => { const k = keyOf(c); if (!k) { prev = null; return; } if (k !== prev) out.set(k, (out.get(k) || 0) + 1); prev = k; }); return [...out]; };
-    const ccList = visits(c => c.cc || null), portList = visits(c => (!isAnchor(c) && c.port) ? c.port + '|' + c.cc : null);
+    // Ülke ve liman listesi: yalnızca limana girişler; her biri bir kez, yanında kaç kez gidildiği (art arda aynı yer tek gidiş sayılır)
+    const visits = keyOf => { const out = new Map(); let prev = null; calls.filter(c => !isAnchor(c)).forEach(c => { const k = keyOf(c); if (!k) { prev = null; return; } if (k !== prev) out.set(k, (out.get(k) || 0) + 1); prev = k; }); return [...out]; };
+    const ccList = visits(c => c.cc || null), portList = visits(c => c.port ? c.port + '|' + c.cc : null);
     return { calls, from, to, port, anch, sea: Math.max(0, to - start - port - anch), cut: from > from0, countries: cc.size, ports: ports.size, ccList, portList, next };
   }
   // Haritada aranacak metin: yer adı ve ülke (örn. "Degrad Des Cannes, French Guiana"); "anchorage" gibi ekler başka yerlere götürebiliyor
