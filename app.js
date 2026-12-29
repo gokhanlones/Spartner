@@ -327,7 +327,9 @@
           const st = expiryState(sec, r);
           const dateInfo = sk === 'contract' ? `${fmt(r.startDate)} – ${r.endDate ? fmt(r.endDate) : 'devam ediyor'} · ${durationText(contractDays(r))}` : (sec.dateKey ? fmt(r[sec.dateKey]) : '');
           const sub = [sec.sub ? sec.sub(r) : '', dateInfo].filter(Boolean).join(' · ');
-          return `<a class="row" href="#/s/${sk}/${r.id}"><span><b>${esc(sec.summary(r) || t('(adsız)'))}</b><small>${esc(sub)}</small></span>${st && sk !== 'contract' ? `<span class="pill ${st.cls}">${esc(st.text)}</span>` : ''}${r.isIncludedInCv === false ? `<span class="pill">${t('CV dışı')}</span>` : ''}<span class="chev">›</span></a>`;
+          // Başlık tam genişlikte; durum etiketleri altında, küçük ve sola dayalı
+          const pills = (st && sk !== 'contract' ? `<span class="pill ${st.cls}">${esc(st.text)}</span>` : '') + (r.isIncludedInCv === false ? `<span class="pill">${t('CV dışı')}</span>` : '');
+          return `<a class="row" href="#/s/${sk}/${r.id}"><span><b>${esc(sec.summary(r) || t('(adsız)'))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${pills ? `<span class="pills">${pills}</span>` : ''}</span><span class="chev">›</span></a>`;
         }).join('') : `<p class="empty">${t('Henüz kayıt yok.')}</p>`}
       </div>
       <a class="fab" href="#/s/${sk}/new" aria-label="${t('Yeni kayıt')}">${icon('plus')}</a>`;
@@ -963,7 +965,7 @@
   function alertsPage() {
     setHeader(t('Hatırlatmalar'), true);
     const a = alerts();
-    $app.innerHTML = a.length ? `<div class="list">${a.map(x => `<a class="row" href="#/s/${x.key}/${x.rec.id}"><span><b>${esc(x.sec.summary(x.rec))}</b><small>${esc(x.sec.title)} · ${esc(x.sec.expiryLabel || t('Bitiş'))}: ${fmt(x.rec[x.sec.expiry])}</small></span><span class="pill ${x.st.cls}">${esc(x.st.text)}</span><span class="chev">›</span></a>`).join('')}</div>`
+    $app.innerHTML = a.length ? `<div class="list">${a.map(x => `<a class="row" href="#/s/${x.key}/${x.rec.id}"><span><b>${esc(x.sec.summary(x.rec))}</b><small>${esc(x.sec.title)} · ${esc(x.sec.expiryLabel || t('Bitiş'))}: ${fmt(x.rec[x.sec.expiry])}</small><span class="pills"><span class="pill ${x.st.cls}">${esc(x.st.text)}</span></span></span><span class="chev">›</span></a>`).join('')}</div>`
       : `<p class="empty">${t('Yaklaşan ya da süresi geçmiş belge yok.')}</p>`;
   }
 
