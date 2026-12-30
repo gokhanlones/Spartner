@@ -1387,7 +1387,7 @@
     }
     $app.innerHTML = `<div class="fin-top">${nav ? `<div class="fin-nav"><button type="button" class="fin-arr" data-step="-1" aria-label="‹">${icon('back')}</button><b>${nav}</b><button type="button" class="fin-arr" data-step="1" aria-label="›">${icon('fwd')}</button></div>` : ''}
       <div class="fin-tabs">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${fin.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-      ${body}${!['kontrat', 'hesap'].includes(fin.tab) && sc && !locked ? `<button type="button" class="fab" id="finAdd" aria-label="${t('Yeni kayıt')}">${icon('plus')}</button>` : ''}`;
+      ${body}${!['kontrat', 'hesap', 'grafik'].includes(fin.tab) && sc && !locked ? `<button type="button" class="fab" id="finAdd" aria-label="${t('Yeni kayıt')}">${icon('plus')}</button>` : ''}`;
 
     $app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { fin.tab = b.dataset.tab; fin.pcat = ''; financePage(); });
     $app.querySelectorAll('[data-pcat]').forEach(b => b.onclick = () => { fin.pcat = b.dataset.pcat; financePage(); });
