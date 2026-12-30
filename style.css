@@ -552,3 +552,11 @@ a.move.call { padding-right: 0; }
 .fk-c.locked b, .fk-c.locked small { color: var(--soft); }
 .fk-lock { margin-top: 6px; color: var(--muted); }
 .fk-lock svg { width: 20px; height: 20px; }
+/* Finans: bekleyen kayıtlar, dönem aralığı, başka para birimiyle ödenen gider */
+.fin-per { display: block; font-size: 11px; font-weight: 400; color: var(--muted); text-align: center; }
+.fd-pt { font-size: 14px !important; font-weight: 600; }
+.fd-r.pend { grid-template-columns: 90px 1fr auto auto; cursor: pointer; }
+.pend-ok { width: 32px; height: 32px; }
+.pend-ok svg { width: 18px; height: 18px; color: #1f8a70; }
+.fd-r b small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; text-align: right; }
+
