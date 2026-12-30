@@ -1191,7 +1191,7 @@
     if (!vs.length) return '';
     const max = Math.max(...vs.map(x => x.v)) || 1, H = 120, top = 18, gw = 64, bw = 28, W = Math.max(vs.length * gw, 300);
     const short = n => n.length > 9 ? n.slice(0, 8) + '…' : n;
-    const kfmt = v => v >= 1e6 ? (v / 1e6).toFixed(1).replace('.', ',') + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'k' : String(Math.round(v));
+    const d1 = x => (Math.round(x * 10) / 10).toString().replace('.', ','), kfmt = v => v >= 1e6 ? d1(v / 1e6) + 'M' : v >= 1e4 ? Math.round(v / 1e3) + 'k' : v >= 1e3 ? d1(v / 1e3) + 'k' : String(Math.round(v));
     const g = vs.map((x, i) => {
       const cx = i * gw + gw / 2, h = x.v / max * H;
       return `<rect x="${cx - bw / 2}" y="${top + H - h}" width="${bw}" height="${h}" rx="3" fill="${col}"/><text x="${cx}" y="${top + H - h - 4}" class="fb-v">${kfmt(x.v)}</text>`
