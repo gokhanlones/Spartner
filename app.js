@@ -283,7 +283,7 @@
   $back.addEventListener('click', () => document.getElementById('picker') ? closePicker() : document.getElementById('sheet') ? closeSheet() : (history.length > 1 ? history.back() : go('')));
   const TABS = [
     { href: '', icon: 'home', label: t('Ana sayfa'), match: p => p === '' },
-    { href: 'ayarlar', icon: 'gear', label: t('Ayarlar'), match: p => p === 'ayarlar' }
+
   ];
   function setHeader(title, showBack) {
     const path = location.hash.replace(/^#\/?/, '');
@@ -293,7 +293,7 @@
     document.body.classList.toggle('is-auth', path === 'giris');
     const tabPath = path.replace(/^(s\/\w+)\/[\w-]+$/, '$1'); // ekleme/düzenleme sayfası, bağlı olduğu listenin sekmesini gösterir
     $tabbar.hidden = path === 'giris';
-    $tabbar.innerHTML = TABS.map(t => { const on = t.match(tabPath); return `<a href="#/${t.href}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''} >${icon(t.icon)}<span>${t.label}</span></a>`; }).join('');
+    $tabbar.innerHTML = TABS.map(t => { const on = t.match(tabPath); return `<a href="#/${t.href}" class="tab-home${on ? ' on' : ''}"${on ? ' aria-current="page"' : ''} aria-label="${t.label}">${icon(t.icon)}</a>`; }).join('');
   }
 
   // ---------- Ekranlar ----------
@@ -338,7 +338,7 @@
             ${u && u.photo ? `<img class="mark photo" src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="mark">${initials ? esc(initials) : icon('anchor')}</span>`}
             <span class="who-t"><b>${displayName ? esc(displayName) : 'Maritime Career'}</b>${suff ? `<small>${esc(suff)}</small>` : ''}</span>
           </a>
-          <a href="#/bildirimler" class="icon-btn dark" aria-label="${nAl ? t('Hatırlatmalar, {n} uyarı', { n: nAl }) : t('Hatırlatmalar')}">${icon('bell')}${nAl ? `<span class="count">${nAl}</span>` : ''}</a>
+          <span class="hero-acts"><a href="#/ayarlar" class="icon-btn dark" aria-label="${t('Ayarlar')}">${icon('gear')}</a><a href="#/bildirimler" class="icon-btn dark" aria-label="${nAl ? t('Hatırlatmalar, {n} uyarı', { n: nAl }) : t('Hatırlatmalar')}">${icon('bell')}${nAl ? `<span class="count">${nAl}</span>` : ''}</a></span>
         </div>
         ${contracts.length ? `<p class="sea" id="seaLine">${esc(big)}${rest ? ` <span>${esc(rest)}</span>` : ''}</p><p class="sea-days">${esc(daysText(seaDays))}</p>
         <p class="hero-sub">${t('{n} sözleşme', { n: contracts.length })}<span id="heroPlaces"></span></p>` : ''}
