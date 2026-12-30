@@ -541,3 +541,16 @@ a.move.call { padding-right: 0; }
 .cat-row input:focus { outline: none; border-bottom: 1px solid var(--navy); }
 .cat-row .icon-btn { width: 36px; height: 36px; }
 .cat-row .icon-btn svg { width: 18px; height: 18px; color: var(--muted); }
+/* Finans > Kontrat: gemi adı ve tarih ortada, altında solda gelir, sağda gider */
+.fk-c { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 0 -16px; background: #fff; border-bottom: 1px solid var(--line); padding: 12px 16px; color: var(--ink); }
+.fk-c > b { font-size: 16px; }
+.fk-c > small { color: var(--muted); font-size: 13px; }
+.fk-io { display: flex; justify-content: space-between; width: 100%; margin-top: 8px; }
+.fk-io > span { display: flex; flex-direction: column; }
+.fk-io > span:first-child { align-items: flex-start; text-align: left; }
+.fk-io > span:last-child { align-items: flex-end; text-align: right; }
+.fk-io small { color: var(--muted); font-size: 12px; }
+.fk-io b { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.fk-c.locked b, .fk-c.locked small { color: var(--soft); }
+.fk-lock { margin-top: 6px; color: var(--muted); }
+.fk-lock svg { width: 20px; height: 20px; }
