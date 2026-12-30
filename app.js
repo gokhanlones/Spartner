@@ -1275,7 +1275,18 @@
     });
     return o;
   }
-  function finAccs(upTo) { return finStore().accounts.filter(a => a.type !== 'card' || !upTo || !accOpened(a) || accOpened(a) <= upTo); }
+  // items verilirse: seçili kontratta hareketi olan hesaplar ve hiç hareketi olmayan (yeni) hesaplar; yalnız başka kontratlarda kullanılan hesaplar gizlenir
+  function finAccs(upTo, items) {
+    let accs = finStore().accounts.filter(a => a.type !== 'card' || !upTo || !accOpened(a) || accOpened(a) <= upTo);
+    if (items) {
+      const fs = finStore(), used = new Set();
+      [...db.sections.payment, ...db.sections.expense].forEach(r => r.accountId && used.add(r.accountId));
+      fs.transfers.forEach(r => { used.add(r.from); used.add(r.to); });
+      const here = accs.filter(a => !used.has(a.id) || items.some(i => touches(i, a.id)));
+      if (here.length) accs = here;
+    }
+    return accs;
+  }
   function finCur(accs) { const a = accs.find(x => x.id === fin.acc) || accs[0]; fin.acc = a ? a.id : ''; return a; }
   function accCards(accs, sumOf) {
     const dots = id => accs.length > 1 ? `<div class="fin-dots">${accs.map(x => `<i class="${x.id === id ? 'on' : ''}"></i>`).join('')}</div>` : '';
@@ -1309,7 +1320,7 @@
     } else if (fin.tab === 'gun') {
       const key = `${fin.y}-${String(fin.m + 1).padStart(2, '0')}`, cut = sc.cutDay;
       const upTo = isoD(cut ? dayOf(fin.y, fin.m, cut) : new Date(fin.y, fin.m + 1, 0));
-      const accs = finAccs(upTo), ca = finCur(accs), on = i => !ca || touches(i, ca.id);
+      const accs = finAccs(upTo, all), ca = finCur(accs), on = i => !ca || touches(i, ca.id);
       const perItems = all.filter(i => pkey(i.date, cut) === key);
       const items = perItems.filter(on).sort((a, b) => b.date.localeCompare(a.date));
       nav = `${months[fin.m]} ${fin.y}${cut ? `<small class="fin-per">${pRange(fin.y, fin.m, cut)}</small>` : ''}`;
@@ -1333,7 +1344,7 @@
       const key = `${fin.y}-${String(fin.m + 1).padStart(2, '0')}`;
       fin.pkind = fin.pkind || 'out';
       const cut = sc.cutDay, upTo = isoD(cut ? dayOf(fin.y, fin.m, cut) : new Date(fin.y, fin.m + 1, 0));
-      const accs = finAccs(upTo), ca = finCur(accs);
+      const accs = finAccs(upTo, all), ca = finCur(accs);
       const perItems = all.filter(i => pkey(i.date, cut) === key);
       // Transfer: gönderen hesabın giderinde, alan hesabın gelirinde "Transfer" dilimi olarak görünür
       const trs = !ca ? [] : perItems.filter(i => i.kind === 'tr' && (fin.pkind === 'out' ? i.rec.from === ca.id : i.rec.to === ca.id)).map(i => {
@@ -1363,7 +1374,7 @@
         + `<button type="button" class="btn ghost wide fin-addacc" id="accAdd">${t('Hesap ekle')}</button>`;
     } else if (fin.tab === 'ay') {
       nav = String(fin.y);
-      const accs = finAccs(`${fin.y}-12-31`), ca = finCur(accs);
+      const accs = finAccs(`${fin.y}-12-31`, all), ca = finCur(accs);
       const yearItems = all.filter(i => pkey(i.date, sc.cutDay).slice(0, 4) === String(fin.y));
       const rows = [];
       for (let m = 11; m >= 0; m--) {
