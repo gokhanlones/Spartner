@@ -1049,12 +1049,21 @@
   const LOC = () => (LANG === 'en' ? 'en-US' : 'tr-TR');
   const money = (n, cur) => `${Math.round(n).toLocaleString(LOC())} ${cur}`;
   const money2 = (n, cur) => `${(n || 0).toLocaleString(LOC(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${cur ? ' ' + cur : ''}`;
-  // Hak ediş: aylık ücret / 30 × geçen gün (devam eden kontratta bugüne kadar)
+  // Hak ediş: aylık ücret × çalışılan ay (devam eden kontratta bugüne kadar)
   function earned(c) {
     if (!c.wage) return 0;
     const s = parseDate(c.startDate); if (!s) return 0;
     const e = parseDate(c.endDate), now = today(), end = e && e < now ? e : now;
-    return end < s ? 0 : c.wage / 30 * (daysBetween(s, end) + 1);
+    if (end < s) return 0;
+    // Ay ay: tam ay = 1 maaş, eksik ay = çalışılan gün / o ayın gün sayısı
+    let months = 0, y = s.getFullYear(), m = s.getMonth();
+    while (y < end.getFullYear() || (y === end.getFullYear() && m <= end.getMonth())) {
+      const first = new Date(y, m, 1), last = new Date(y, m + 1, 0), dim = last.getDate();
+      const a = s > first ? s : first, b = end < last ? end : last;
+      months += (daysBetween(a, b) + 1) / dim;
+      if (++m > 11) { m = 0; y++; }
+    }
+    return c.wage * months;
   }
   // Ücretsiz: tek kontrat (aktif olan, yoksa en yenisi). Diğer kontratlar aylık küçük bir ücretle açılır.
   const finPlus = () => !!(db.settings && db.settings.finPlus);
