@@ -1233,7 +1233,7 @@
         const pd = c.payDay ? `<small>${t('Maaş günü')}: ${t('her ayın {d}. günü', { d: c.payDay })}</small>` : '';
         const col = (k, cls) => (cs.length ? cs : ['USD']).map(x => `<b class="${cls}">${money2(s[x] ? s[x][k] : 0, x)}</b>`).join('');
         return `<a class="fk-c" href="#/finans" data-payday="${esc(c.id)}"><b>${esc(c.vesselName || '–')}</b>${dates}${pd}`
-          + `<span class="fk-io"><span><small>${t('Gelir')}</small>${col('in', 'in')}</span><span><small>${t('Gider')}</small>${col('out', 'out')}</span></span></a>`;
+          + `<span class="fk-io"><span><small>${t('Gelir')}</small>${col('in', 'in')}</span><span><small>${t('Gider')}</small>${col('out', 'out')}</span><span><small>${t('Toplam')}</small>${(cs.length ? cs : ['USD']).map(x => `<b>${money2(s[x] ? s[x].in - s[x].out : 0, x)}</b>`).join('')}</span></span></a>`;
       });
       body = totRow(sumBy(openItems)) + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
     }
