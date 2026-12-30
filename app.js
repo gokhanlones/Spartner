@@ -1446,7 +1446,7 @@
   function finSheet(kind, rec, pre) {
     const sc = selContract(), fs = finStore();
     pre = pre || {};
-    const defAcc = pre.acc || (rec && (rec.accountId || rec.from)) || (fs.accounts.find(a => a.cur === (sc && sc.wageCurrency)) || fs.accounts[0]).id;
+    const defAcc = pre.acc || (rec && (rec.accountId || rec.from)) || (fin.acc && accOf(fin.acc) ? fin.acc : '') || (fs.accounts.find(a => a.cur === (sc && sc.wageCurrency)) || fs.accounts[0]).id;
     const rc = rec && rec.recurId ? fs.recurring.find(r => r.id === rec.recurId) : null;
     const st = {
       kind, date: pre.date || (rec ? rec.date : isoD(today())), amount: pre.amount ?? (rec ? (rec.paidCur ? rec.paidAmount : rec.amount) : ''), note: pre.note ?? (rec ? rec.note || '' : ''),
