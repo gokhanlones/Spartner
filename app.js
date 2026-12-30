@@ -28,7 +28,7 @@
     down: '<path d="M6 9l6 6 6-6"/>',
     cv: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
-    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+    gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
     anchor: '<circle cx="12" cy="5" r="2.5"/><path d="M12 7.5V21M5 13a7 7 0 0 0 14 0M8 11h8"/>',
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
@@ -283,7 +283,7 @@
   $back.addEventListener('click', () => document.getElementById('picker') ? closePicker() : document.getElementById('sheet') ? closeSheet() : (history.length > 1 ? history.back() : go('')));
   const TABS = [
     { href: '', icon: 'home', label: t('Ana sayfa'), match: p => p === '' },
-    { href: 'ayarlar', icon: 'gear', label: t('Ayarlar'), match: p => p === 'ayarlar' }
+
   ];
   function setHeader(title, showBack) {
     const path = location.hash.replace(/^#\/?/, '');
@@ -293,7 +293,7 @@
     document.body.classList.toggle('is-auth', path === 'giris');
     const tabPath = path.replace(/^(s\/\w+)\/[\w-]+$/, '$1'); // ekleme/düzenleme sayfası, bağlı olduğu listenin sekmesini gösterir
     $tabbar.hidden = path === 'giris';
-    $tabbar.innerHTML = TABS.map(t => { const on = t.match(tabPath); return `<a href="#/${t.href}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''} >${icon(t.icon)}<span>${t.label}</span></a>`; }).join('');
+    $tabbar.innerHTML = TABS.map(t => { const on = t.match(tabPath); return `<a href="#/${t.href}" class="tab-home${on ? ' on' : ''}"${on ? ' aria-current="page"' : ''} aria-label="${t.label}">${icon(t.icon)}</a>`; }).join('');
   }
 
   // ---------- Ekranlar ----------
@@ -338,7 +338,7 @@
             ${u && u.photo ? `<img class="mark photo" src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="mark">${initials ? esc(initials) : icon('anchor')}</span>`}
             <span class="who-t"><b>${displayName ? esc(displayName) : 'Maritime Career'}</b>${suff ? `<small>${esc(suff)}</small>` : ''}</span>
           </a>
-          <a href="#/bildirimler" class="icon-btn dark" aria-label="${nAl ? t('Hatırlatmalar, {n} uyarı', { n: nAl }) : t('Hatırlatmalar')}">${icon('bell')}${nAl ? `<span class="count">${nAl}</span>` : ''}</a>
+          <span class="hero-acts"><a href="#/ayarlar" class="icon-btn dark" aria-label="${t('Ayarlar')}">${icon('gear')}</a><a href="#/bildirimler" class="icon-btn dark" aria-label="${nAl ? t('Hatırlatmalar, {n} uyarı', { n: nAl }) : t('Hatırlatmalar')}">${icon('bell')}${nAl ? `<span class="count">${nAl}</span>` : ''}</a></span>
         </div>
         ${contracts.length ? `<p class="sea" id="seaLine">${esc(big)}${rest ? ` <span>${esc(rest)}</span>` : ''}</p><p class="sea-days">${esc(daysText(seaDays))}</p>
         <p class="hero-sub">${t('{n} sözleşme', { n: contracts.length })}<span id="heroPlaces"></span></p>` : ''}
