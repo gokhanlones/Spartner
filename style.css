@@ -479,7 +479,7 @@ a.move.call { padding-right: 0; }
 .fd-n { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fd-r b { font-weight: 500; font-size: 13px; white-space: nowrap; }
 .fm-r { display: grid; grid-template-columns: 48px 1fr 1fr 1fr; gap: 6px; align-items: start; margin: 0 -16px; background: #fff; border-bottom: 1px solid var(--line); padding: 12px 16px; color: var(--ink); }
-.fm-r > b { font-size: 18px; }
+.fm-r > b { font-size: 13px; font-weight: 400; }
 .fm-r span { text-align: center; font-size: 13px; }
 .fm-r small { display: block; color: var(--muted); }
 .fk-r { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0 -16px; background: #fff; border-bottom: 1px solid var(--line); padding: 12px 16px; color: var(--ink); }
