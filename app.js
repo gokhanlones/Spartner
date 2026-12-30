@@ -1420,8 +1420,7 @@
         if (!finOpen(c.id)) rows.push(`<a class="fk-c locked" href="#/finans" data-lock="${esc(c.id)}"><b>${esc(c.vesselName || '–')}</b>${dates}<span class="fk-lock">${icon('lock')}</span></a>`);
         else {
           const its = finItems(c, true); openItems.push(...its);
-          const pdTxt = [c.wage ? `${t('Maaş')} ${money2(Number(c.wage), c.wageCurrency || 'USD')}` : '', c.payDay ? `${t('Maaş günü')} ${c.payDay}` : '', c.cutDay ? `${t('Hesap kesim')} ${c.cutDay}` : ''].filter(Boolean).join(' · ');
-          rows.push(`<a class="fk-c" href="#/finans" data-payday="${esc(c.id)}"><b>${esc(c.vesselName || '–')}</b>${dates}${pdTxt ? `<small>${pdTxt}</small>` : ''}<span class="fk-io">${io(its)}</span></a>` + (ca ? finChart(its, ca, c.id) : ''));
+          rows.push(`<div class="fk-c"><b>${esc(c.vesselName || '–')}</b>${dates}<span class="fk-io">${io(its)}</span></div>` + (ca ? finChart(its, ca, c.id) : ''));
         }
         const older = cs[k + 1];
         if (c.startDate) rows.push(free(older ? (older.endDate ? shift(older.endDate, 1) : '9999') : '0000', shift(c.startDate, -1)));
@@ -1445,7 +1444,6 @@
     });
     $app.querySelectorAll('[data-mon]').forEach(a => a.onclick = e => { e.preventDefault(); fin.m = +a.dataset.mon; fin.tab = 'gun'; financePage(); });
     $app.querySelectorAll('[data-lock]').forEach(a => a.onclick = e => { e.preventDefault(); finPlusSheet(a.dataset.lock, () => financePage()); });
-    $app.querySelectorAll('[data-payday]').forEach(a => a.onclick = e => { e.preventDefault(); payDaySheet(db.sections.contract.find(c => c.id === a.dataset.payday)); });
     $app.querySelectorAll('[data-pi]').forEach(a => a.onclick = e => {
       const ok = e.target.closest('[data-pok]'), p = fin.pend[+a.dataset.pi];
       if (ok) pendConfirm(p); else finSheet(p.kind, null, pendPre(p));
