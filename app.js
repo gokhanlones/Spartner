@@ -1277,12 +1277,12 @@
   }
   function finAccs(upTo) { return finStore().accounts.filter(a => a.type !== 'card' || !upTo || !accOpened(a) || accOpened(a) <= upTo); }
   function finCur(accs) { const a = accs.find(x => x.id === fin.acc) || accs[0]; fin.acc = a ? a.id : ''; return a; }
-  const accMoney = (v, a) => a.type === 'card' ? `<span class="fin-ck">${icon('card')}</span>${money2(v, a.cur)}` : money2(v, a.cur);
   function accCards(accs, sumOf) {
     const dots = id => accs.length > 1 ? `<div class="fin-dots">${accs.map(x => `<i class="${x.id === id ? 'on' : ''}"></i>`).join('')}</div>` : '';
     const cards = accs.map(a => {
       const v = sumOf(a), lim = a.type === 'card' && a.limit ? Number(a.limit) : null;
-      return `<div class="fin-card" data-cacc="${esc(a.id)}"><b class="fc-name">${esc(a.name)}</b><div class="fin-tot"><div><small>${t('Gelir')}</small><b class="in">${accMoney(lim != null ? lim : v.in, a)}</b></div><div><small>${t('Gider')}</small><b class="out">${accMoney(v.out, a)}</b></div><div><small>${t('Toplam')}</small><b>${accMoney(lim != null ? lim + accBal(a.id) : v.in - v.out, a)}</b></div></div>${dots(a.id)}</div>`;
+      const ic = a.type === 'card' ? `<span class="fin-ck">${icon('card')}</span>` : '';
+      return `<div class="fin-card" data-cacc="${esc(a.id)}"><b class="fc-name">${esc(a.name)}</b><div class="fin-tot"><div><small>${ic}${t('Gelir')}</small><b class="in">${money2(lim != null ? lim : v.in, a.cur)}</b></div><div><small>${ic}${t('Gider')}</small><b class="out">${money2(v.out, a.cur)}</b></div><div><small>${ic}${t('Toplam')}</small><b>${money2(lim != null ? lim + accBal(a.id) : v.in - v.out, a.cur)}</b></div></div>${dots(a.id)}</div>`;
     }).join('');
     return `<div class="fin-cards" id="finCards">${cards}</div>`;
   }
