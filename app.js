@@ -1354,7 +1354,7 @@
       const accs = finAccs(upTo).filter(a => shown.has(a.id)), ca = finCur(accs), on = i => !ca || touches(i, ca.id);
       const items = perItems.filter(on).sort((a, b) => b.date.localeCompare(a.date));
       nav = `${months[fin.m]} ${fin.y}${cut ? `<small class="fin-per">${pRange(fin.y, fin.m, cut)}</small>` : ''}`;
-      const pend = finPending(sc, key).filter(p => !ca || pendPre(p).acc === ca.id);
+      const nowKey = pkey(isoD(today()), cut), pend = finPending(sc, key).filter(p => (p.kind !== 'in' || key === nowKey) && (!ca || pendPre(p).acc === ca.id));
       const pendHtml = pend.length ? `<section class="fd fd-pend"><div class="fd-h"><b class="fd-pt">${t('Bekleyen')}</b></div>` + pend.map((p, i) => `<div class="fd-r pend" data-pi="${i}"><span class="fd-c">${esc(t(p.title))}</span><span class="fd-n">${fmt(p.date)}</span><b class="${p.kind}">${money2(p.amount, p.cur)}</b><button type="button" class="icon-btn pend-ok" data-pok="${i}" aria-label="${t('Onayla')}">${icon('check')}</button></div>`).join('') + `</section>` : '';
       fin.pend = pend;
       const byDay = {}; items.forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
