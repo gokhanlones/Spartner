@@ -1259,11 +1259,17 @@
   // Toplam satırındaki tutar: kart satırları kart ikonuyla gösterilir
   const mk = (v, k) => { if (!k.startsWith('card:')) return money2(v, k); const a = accOf(k.slice(5)); return `<span class="fin-ck">${icon('card')}</span>${money2(v, a ? a.cur : 'USD')}`; };
   const curLines = (s, f, cls) => { const k = Object.keys(s); return k.length ? k.map(c => `<b class="${cls}">${mk(f(s[c], c), c)}</b>`).join('') : `<b class="${cls}">${money2(0)}</b>`; };
-  function totRow(s, labels) {
+  // Hesabın açıldığı gün: kayıtlı değilse kimliğindeki zamandan bulunur
+  function accOpened(a) {
+    if (a.opened) return a.opened;
+    const ms = parseInt(String(a.id || '').slice(0, 8), 36);
+    return ms > 1.5e12 && ms < 4.1e12 ? isoD(new Date(ms)) : '';
+  }
+  function totRow(s, labels, upTo) {
     labels = labels || [t('Gelir'), t('Gider'), t('Toplam')];
     // Kart satırı: Gelir yerine limit, Toplam yerine kullanılabilir limit (limit − kart borcu)
     s = Object.assign({}, s);
-    finStore().accounts.filter(a => a.type === 'card' && a.limit).forEach(a => { if (!s['card:' + a.id]) s['card:' + a.id] = { in: 0, out: 0 }; });
+    finStore().accounts.filter(a => a.type === 'card' && a.limit && (!upTo || !accOpened(a) || accOpened(a) <= upTo)).forEach(a => { if (!s['card:' + a.id]) s['card:' + a.id] = { in: 0, out: 0 }; });
     const lim = k => { const a = k.startsWith('card:') && accOf(k.slice(5)); return a && a.limit ? a : null; };
     return `<div class="fin-tot"><div><small>${labels[0]}</small>${curLines(s, (v, k) => lim(k) ? Number(lim(k).limit) : v.in, 'in')}</div><div><small>${labels[1]}</small>${curLines(s, v => v.out, 'out')}</div><div><small>${labels[2]}</small>${curLines(s, (v, k) => lim(k) ? Number(lim(k).limit) + accBal(lim(k).id) : v.in - v.out, '')}</div></div>`;
   }
@@ -1298,7 +1304,7 @@
       // Devir: önceki dönemlerden kalan nakit bakiye bu döneme taşınır (artıysa gelire, eksiyse gidere)
       const sum = sumBy(items), prev = sumBy(all.filter(i => pkey(i.date, cut) < key));
       Object.keys(prev).filter(k => !k.startsWith('card:')).forEach(k => { const net = prev[k].in - prev[k].out; if (Math.abs(net) < 0.005) return; sum[k] = sum[k] || { in: 0, out: 0 }; if (net > 0) sum[k].in += net; else sum[k].out -= net; });
-      body = totRow(sum) + pendHtml + (Object.keys(byDay).length ? Object.keys(byDay).map(d => {
+      body = totRow(sum, null, isoD(cut ? dayOf(fin.y, fin.m, cut) : new Date(fin.y, fin.m + 1, 0))) + pendHtml + (Object.keys(byDay).length ? Object.keys(byDay).map(d => {
         const dd = parseDate(d), s = sumBy(byDay[d]);
         const inS = Object.keys(s).filter(c => s[c].in).map(c => money2(s[c].in, c.startsWith('card:') ? (accOf(c.slice(5)) || {}).cur : c)).join('<br>');
         const outS = Object.keys(s).filter(c => s[c].out).map(c => money2(s[c].out, c.startsWith('card:') ? (accOf(c.slice(5)) || {}).cur : c)).join('<br>');
@@ -1340,7 +1346,7 @@
         const s = sumBy(it), cs = Object.keys(s);
         rows.push(`<a class="fm-r" href="#/finans" data-mon="${m}"><b>${months[m]}</b><span class="in">${cs.map(c => mk(s[c].in, c)).join('<br>')}</span><span class="out">${cs.map(c => mk(s[c].out, c)).join('<br>')}</span><span>${cs.map(c => mk(s[c].in - s[c].out, c)).join('<br>')}</span></a>`);
       }
-      body = totRow(sumBy(yearItems)) + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
+      body = totRow(sumBy(yearItems), null, `${fin.y}-12-31`) + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
     } else {
       // Kontrat sekmesi: açık kontratların gelir ve gider toplamları
       const openItems = [];
@@ -1570,7 +1576,7 @@
         if (!name) { toast(t('Doldurulması gereken alan: {f}', { f: t('Ad') })); return; }
         const v = id => { const el = sheet.querySelector(id); return el ? el.value : ''; };
         const extra = typ === 'card' ? { type: 'card', limit: v('#accLim') ? Number(v('#accLim')) : null, cutDay: v('#accCut') ? Number(v('#accCut')) : null, dueDay: v('#accDue') ? Number(v('#accDue')) : null } : { type: 'bank', limit: null, cutDay: null, dueDay: null };
-        if (acc) Object.assign(acc, { name, cur }, extra); else fs.accounts.push(Object.assign({ id: uid(), name, cur }, extra));
+        if (acc) Object.assign(acc, { name, cur }, extra); else fs.accounts.push(Object.assign({ id: uid(), name, cur, opened: isoD(today()) }, extra));
         save(); hideSheet(after);
       };
       const del = sheet.querySelector('#accDel');
