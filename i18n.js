@@ -60,7 +60,7 @@
     'Hesap': 'Account', '{p} ile giriş': 'Signed in with {p}', 'Çıkış yap': 'Sign out', 'Giriş yapılmamış.': 'Not signed in.', 'Çıkış yapıldı': 'Signed out',
     'Telefona kur': 'Install on phone', 'Ana ekrana ekle': 'Add to home screen', 'Tarayıcı menüsünden <b>Ana ekrana ekle</b>.': 'Use <b>Add to home screen</b> in the browser menu.',
     'Hatırlatma': 'Reminders', 'Varsayılan hatırlatma (gün)': 'Default reminder (days)', 'Yedek': 'Backup', 'Yedeği indir (JSON)': 'Download backup (JSON)',
-    'Yedekten geri yükle': 'Restore from backup', 'Veri': 'Data', 'Tüm verileri sil': 'Delete all data',
+    'Yedekten geri yükle': 'Restore from backup', 'Finans dosyası yükle': 'Load finance file', 'Bu dosya geçerli bir Finans dosyası gibi görünmüyor.': 'This does not look like a valid finance file.', 'Mevcut Finans kayıtları silinip yerine bu dosyadakiler konsun mu?': 'Replace current finance records with the ones in this file?', 'Finans kayıtları yüklendi': 'Finance records loaded', 'Veri': 'Data', 'Tüm verileri sil': 'Delete all data',
     'Mevcut verilerin yerine bu yedek yüklensin mi?': 'Replace your current data with this backup?', 'Yedek yüklendi': 'Backup restored',
     'Bu dosya geçerli bir yedek gibi görünmüyor.': 'This file doesn’t look like a valid backup.',
     'Tüm kayıtlar bu tarayıcıdan silinecek. Emin misin?': 'All records will be deleted from this browser. Are you sure?', 'Tüm veriler silindi': 'All data deleted',

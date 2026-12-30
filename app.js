@@ -2181,7 +2181,7 @@
       </div>
       <div class="panel">
         <h3>${t('Yedek')}</h3>
-        <div class="actions"><button class="btn" id="exp">${t('Yedeği indir (JSON)')}</button><label class="btn ghost file">${t('Yedekten geri yükle')}<input type="file" id="imp" accept="application/json,.json" hidden></label></div>
+        <div class="actions"><button class="btn" id="exp">${t('Yedeği indir (JSON)')}</button><label class="btn ghost file">${t('Yedekten geri yükle')}<input type="file" id="imp" accept="application/json,.json" hidden></label><label class="btn ghost file">${t('Finans dosyası yükle')}<input type="file" id="fimp" accept="application/json,.json" hidden></label></div>
       </div>
       <div class="panel">
         <h3>${t('Veri')}</h3>
@@ -2221,7 +2221,36 @@
       };
       rd.readAsText(f);
     };
+    // Finans dosyası: yalnızca Finans kayıtlarını değiştirir; CV, kontratlar ve diğer veriler olduğu gibi kalır
+    document.getElementById('fimp').onchange = e => {
+      const f = e.target.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        let d;
+        try { d = JSON.parse(rd.result); if (!d || d.type !== 'maritimeCareer.finans' || !Array.isArray(d.accounts)) throw new Error('format'); }
+        catch (err) { toast(t('Bu dosya geçerli bir Finans dosyası gibi görünmüyor.')); return; }
+        if (!confirm(t('Mevcut Finans kayıtları silinip yerine bu dosyadakiler konsun mu?'))) return;
+        finImport(d); save(); toast(t('Finans kayıtları yüklendi')); go('finans');
+      };
+      rd.readAsText(f);
+    };
     document.getElementById('wipe').onclick = () => { if (confirm(t('Tüm kayıtlar bu tarayıcıdan silinecek. Emin misin?'))) { db = emptyDb(); save(); toast(t('Tüm veriler silindi')); go(''); } };
+  }
+
+  // Kayıtlar tarihine göre kontrata bağlanır; iki kontrat arasındaki kayıt bir önceki kontrata düşer
+  function finImport(d) {
+    const cs = db.sections.contract.slice().sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
+    const cid = date => { const c = contractFor(date) || cs.filter(c => (c.startDate || '') <= date).pop() || cs[0]; return c ? c.id : ''; };
+    const now = Date.now(), fix = r => Object.assign({}, r, { createdAt: now, contractId: cid(r.date || '') });
+    db.sections.payment = (d.payment || []).map(fix);
+    db.sections.expense = (d.expense || []).map(fix);
+    db.fin = { accounts: d.accounts.map(a => Object.assign({}, a)), transfers: (d.transfers || []).map(fix), recurring: [] };
+    const merge = (cur, add) => (add || []).forEach(a => {
+      const c = cur.find(x => x.name === a.name);
+      if (c) (a.subs || []).forEach(s => { if (!c.subs.includes(s)) c.subs.push(s); }); else cur.push({ name: a.name, subs: (a.subs || []).slice() });
+    });
+    merge(finCats('out'), d.outCats); merge(finCats('in'), d.inCats);
+    fin.acc = '';
   }
 
   // ---------- Eski örnek verinin temizlenmesi (bir kerelik) ----------
