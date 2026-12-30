@@ -368,10 +368,10 @@ body.peek-open { overflow: hidden; }
 .prem-plan.on { border: 2px solid var(--gold); padding: 11px 7px; }
 /* İki olay arasında geçen süre, ayırıcı çizginin üstünde */
 .move-gap { position: relative; z-index: 1; height: 0; border-top: 1px solid #e3e5e8; }
-.move-gap span { position: absolute; right: 0; top: -8px; display: inline-block; padding: 0 0 0 8px; background: #fff; font-size: 10px; line-height: 16px; color: var(--muted); }
+.move-gap span { position: absolute; right: 0; top: -8px; display: inline-block; padding: 0 0 0 8px; background: var(--sand); font-size: 10px; line-height: 16px; color: var(--muted); }
 .move-gap + .move { border-top: 0; }
 /* Saatlik hava durumu: süre etiketine dokununca açılır */
-.move-gap button { position: absolute; right: 0; top: -14px; z-index: 1; padding: 6px 0 6px 12px; border: 0; background: #fff; font: inherit; font-size: 10px; line-height: 16px; color: var(--gold-ink); cursor: pointer; }
+.move-gap button { position: absolute; right: 0; top: -14px; z-index: 1; padding: 6px 0 6px 12px; border: 0; background: var(--sand); font: inherit; font-size: 10px; line-height: 16px; color: var(--gold-ink); cursor: pointer; }
 .move-gap button::after { content: ' ▾'; }
 .move-gap button[aria-expanded="true"]::after { content: ' ▴'; }
 .move-wx { display: none; padding: 24px 0 12px; }
