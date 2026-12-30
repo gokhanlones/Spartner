@@ -1416,7 +1416,7 @@
     $app.querySelectorAll('.fd-r:not(.pend)').forEach(a => a.onclick = e => { e.preventDefault(); const k = a.dataset.k, list = k === 'tr' ? finStore().transfers : db.sections[k === 'in' ? 'payment' : 'expense']; finSheet(k, list.find(r => r.id === a.dataset.id)); });
     $app.querySelectorAll('[data-acc]').forEach(a => a.onclick = e => { e.preventDefault(); accSheet(() => financePage(), accOf(a.dataset.acc)); });
     const aa = document.getElementById('accAdd'); if (aa) aa.onclick = () => accSheet(() => financePage());
-    const fa = document.getElementById('finAdd'); if (fa) fa.onclick = () => finSheet('out');
+    const fa = document.getElementById('finAdd'); if (fa) fa.onclick = () => finSheet('out', null, fin.acc && accOf(fin.acc) ? { acc: fin.acc, lock: true } : null);
     const fc = document.getElementById('finCards');
     if (fc) {
       const cards = [...fc.children], idx = Math.max(0, cards.findIndex(c => c.dataset.cacc === fin.acc));
@@ -1466,7 +1466,9 @@
       pcur: pre.pcur || (rec && rec.paidCur) || '', rep: !!rc, repCount: rc && rc.count ? String(rc.count) : '', inst: 1
     };
     const chips = (list, val, attr) => list.map(([v, l]) => `<button type="button" class="chip${v === val ? ' on' : ''}" data-${attr}="${esc(v)}">${esc(l)}</button>`).join('');
-    const accChips = (val, attr) => chips(fs.accounts.map(a => [a.id, a.name === a.cur ? sym(a.cur) : `${a.name} · ${sym(a.cur)}`]), val, attr);
+    // Öndeki hesap kartından açıldıysa hesap o karta kilitli; transferde alıcı listesinde gönderen hesap yok
+    const lock = pre.lock && !rec ? pre.acc : '';
+    const accChips = (val, attr) => chips(fs.accounts.filter(a => attr === 'acc' && lock ? a.id === lock : !(attr === 'to' && lock && a.id === lock)).map(a => [a.id, a.name === a.cur ? sym(a.cur) : `${a.name} · ${sym(a.cur)}`]), val, attr);
     const addBox = w => st.adding === w ? `<span class="chip-add"><input type="text" id="fNew" placeholder="${w === 'cat' ? t('Kategori') : t('Alt kategori')}"><button type="button" class="chip on" id="fNewOk">${t('Ekle')}</button></span>` : `<button type="button" class="chip plus" data-add="${w}">+</button>`;
     const render = sheet => {
       const fa = accOf(st.acc), ta = accOf(st.to), diff = fa && ta && fa.cur !== ta.cur;
@@ -1480,7 +1482,7 @@
           ${ta ? `<p class="fin-res">${res ? money2(res, ta.cur) : ''}</p>` : ''}`;
       } else {
         const cats = finCats(st.kind), cat = cats.find(c => c.name === st.category);
-        mid = `<div class="fl"><span>${t('Hesap')}</span><div class="chips">${accChips(st.acc, 'acc')}<button type="button" class="chip plus" data-newacc="1">+</button></div></div>
+        mid = `<div class="fl"><span>${t('Hesap')}</span><div class="chips">${accChips(st.acc, 'acc')}${lock ? '' : '<button type="button" class="chip plus" data-newacc="1">+</button>'}</div></div>
           <div class="fl"><span>${t('Kategori')}</span><div class="chips">${chips(cats.map(c => [c.name, t(c.name)]), st.category, 'cat')}${addBox('cat')}<button type="button" class="chip plus" data-catedit="1" aria-label="${t('Düzenle')}">${icon('edit')}</button></div></div>
           ${cat ? `<div class="fl"><span>${t('Alt kategori')}</span><div class="chips">${chips(cat.subs.map(x => [x, x]), st.sub, 'sub')}${addBox('sub')}</div></div>` : ''}`;
         if (st.kind === 'out') {
