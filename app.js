@@ -1068,11 +1068,14 @@
   // Ücretsiz: tek kontrat (aktif olan, yoksa en yenisi). Diğer kontratlar aylık küçük bir ücretle açılır.
   const finPlus = () => !!(db.settings && db.settings.finPlus);
   function finFreeId() { const cs = sorted('contract'); const a = cs.find(c => !c.endDate || parseDate(c.endDate) >= today()) || cs[0]; return a ? a.id : ''; }
-  const finOpen = id => finPlus() || id === finFreeId();
-  function finPlusSheet(after) {
-    showSheet(t('Birden fazla kontrat'), `<p class="fp-price">${LANG === 'en' ? '€0.99' : '0,99 €'} <small>/ ${LANG === 'en' ? 'month' : 'ay'}</small></p>
-      <div class="actions"><button type="button" class="btn wide" id="fpGo">${t('Abone ol')}</button></div>`, sheet => {
-      sheet.querySelector('#fpGo').onclick = () => { db.settings.finPlus = true; save(); hideSheet(after); };
+  // İlk kontrat ücretsiz; diğer her kontratın Finans'ı tek seferlik 0,99 € ile açılır
+  const finPaid = () => (db.settings && db.settings.finPaid) || [];
+  const finOpen = id => finPlus() || id === finFreeId() || finPaid().includes(id);
+  function finPlusSheet(id, after) {
+    const c = db.sections.contract.find(x => x.id === id);
+    showSheet((c && c.vesselName) || t('Kontrat'), `<p class="fp-price">${LANG === 'en' ? '€0.99' : '0,99 €'} <small>${t('tek seferlik')}</small></p>
+      <div class="actions"><button type="button" class="btn wide" id="fpGo">${t('Satın al')}</button></div>`, sheet => {
+      sheet.querySelector('#fpGo').onclick = () => { db.settings.finPaid = [...new Set([...finPaid(), id])]; save(); hideSheet(after); };
     }, true);
   }
   // Hesaplar (dolar, lira, euro...) ve hesaplar arası transferler; kullanıcı hesabı kendisi açar
@@ -1143,7 +1146,7 @@
     let nav = '', body = '';
     if (fin.tab !== 'kontrat' && (!sc || locked)) {
       body = !sc ? `<p class="fin-empty">${t('Veri yok.')}</p>`
-        : `<div class="fin-lock">${icon('lock')}<b>${esc(sc.vesselName || '–')}</b><button type="button" class="btn" data-lock="1">${LANG === 'en' ? '€0.99' : '0,99 €'} / ${LANG === 'en' ? 'month' : 'ay'}</button></div>`;
+        : `<div class="fin-lock">${icon('lock')}<b>${esc(sc.vesselName || '–')}</b><button type="button" class="btn" data-lock="${esc(sc.id)}">${LANG === 'en' ? '€0.99' : '0,99 €'}</button></div>`;
     } else if (fin.tab === 'gun') {
       const key = `${fin.y}-${String(fin.m + 1).padStart(2, '0')}`;
       const items = all.filter(i => i.date.slice(0, 7) === key).sort((a, b) => b.date.localeCompare(a.date));
@@ -1198,7 +1201,7 @@
       const rows = cs.map(c => {
         const cur = c.wageCurrency || 'USD', er = earned(c);
         const paid = pays.filter(p => p.contractId === c.id && (p.currency || 'USD') === cur).reduce((a, p) => a + (p.amount || 0), 0);
-        if (!finOpen(c.id)) return `<a class="fk-r locked" href="#/finans" data-lock="1"><span><b>${esc(c.vesselName || '–')}</b><small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small></span><span class="fin-r">${icon('lock')}</span></a>`;
+        if (!finOpen(c.id)) return `<a class="fk-r locked" href="#/finans" data-lock="${esc(c.id)}"><span><b>${esc(c.vesselName || '–')}</b><small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small></span><span class="fin-r">${icon('lock')}</span></a>`;
         if (c.wage) { tot[cur] = tot[cur] || { in: 0, out: 0, due: 0 }; tot[cur].in += er; tot[cur].out += paid; tot[cur].due += Math.max(0, er - paid); }
         return `<a class="fk-r" href="#/finans" data-wage="${esc(c.id)}"><span><b>${esc(c.vesselName || '–')}</b><small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small></span>`
           + (c.wage ? `<span class="fin-r"><b>${money2(Math.max(0, er - paid), cur)}</b><small>${money2(paid, cur)} / ${money2(er, cur)}</small></span>` : `<span class="fin-r"><small>${t('Ücret girilmedi')}</small></span>`) + `</a>`;
@@ -1221,7 +1224,7 @@
       financePage();
     });
     $app.querySelectorAll('[data-mon]').forEach(a => a.onclick = e => { e.preventDefault(); fin.m = +a.dataset.mon; fin.tab = 'gun'; financePage(); });
-    $app.querySelectorAll('[data-lock]').forEach(a => a.onclick = e => { e.preventDefault(); finPlusSheet(() => financePage()); });
+    $app.querySelectorAll('[data-lock]').forEach(a => a.onclick = e => { e.preventDefault(); finPlusSheet(a.dataset.lock, () => financePage()); });
     $app.querySelectorAll('[data-wage]').forEach(a => a.onclick = e => { e.preventDefault(); wageSheet(db.sections.contract.find(c => c.id === a.dataset.wage)); });
     $app.querySelectorAll('.fd-r').forEach(a => a.onclick = e => { e.preventDefault(); const k = a.dataset.k, list = k === 'tr' ? finStore().transfers : db.sections[k === 'in' ? 'payment' : 'expense']; finSheet(k, list.find(r => r.id === a.dataset.id)); });
     $app.querySelectorAll('[data-acc]').forEach(a => a.onclick = e => { e.preventDefault(); accSheet(() => financePage(), accOf(a.dataset.acc)); });
