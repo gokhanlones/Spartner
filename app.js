@@ -1282,7 +1282,7 @@
     const cards = accs.map(a => {
       const v = sumOf(a), lim = a.type === 'card' && a.limit ? Number(a.limit) : null;
       const ic = a.type === 'card' ? `<span class="fin-ck">${icon('card')}</span>` : '';
-      return `<div class="fin-card" data-cacc="${esc(a.id)}"><b class="fc-name">${esc(a.name)}</b><div class="fin-tot"><div><small>${ic}${t('Gelir')}</small><b class="in">${money2(lim != null ? lim : v.in, a.cur)}</b></div><div><small>${ic}${t('Gider')}</small><b class="out">${money2(v.out, a.cur)}</b></div><div><small>${ic}${t('Toplam')}</small><b>${money2(lim != null ? lim + accBal(a.id) : v.in - v.out, a.cur)}</b></div></div>${dots(a.id)}</div>`;
+      return `<div class="fin-card" data-cacc="${esc(a.id)}"><b class="fc-name">${ic}${esc(a.name)}</b><div class="fin-tot"><div><small>${t('Gelir')}</small><b class="in">${money2(lim != null ? lim : v.in, a.cur)}</b></div><div><small>${t('Gider')}</small><b class="out">${money2(v.out, a.cur)}</b></div><div><small>${t('Toplam')}</small><b>${money2(lim != null ? lim + accBal(a.id) : v.in - v.out, a.cur)}</b></div></div>${dots(a.id)}</div>`;
     }).join('');
     return `<div class="fin-cards" id="finCards">${cards}</div>`;
   }
