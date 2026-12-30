@@ -1068,7 +1068,7 @@
   // Hesaplar (dolar, lira, euro...) ve hesaplar arası transferler; kullanıcı hesabı kendisi açar
   function finStore() {
     db.fin = db.fin || {};
-    if (!db.fin.accounts || !db.fin.accounts.length) db.fin.accounts = [{ id: 'a-usd', name: 'Dolar', cur: 'USD' }];
+    if (!db.fin.accounts || !db.fin.accounts.length) db.fin.accounts = [{ id: 'a-usd', name: 'USD', cur: 'USD' }];
     db.fin.transfers = db.fin.transfers || [];
     return db.fin;
   }
@@ -1227,7 +1227,7 @@
       category: rec ? rec.category || (kind === 'in' ? 'Maaş' : '') : (kind === 'in' ? 'Maaş' : ''), sub: rec && rec.subcategory || '', adding: '', newText: ''
     };
     const chips = (list, val, attr) => list.map(([v, l]) => `<button type="button" class="chip${v === val ? ' on' : ''}" data-${attr}="${esc(v)}">${esc(l)}</button>`).join('');
-    const accChips = (val, attr) => chips(fs.accounts.map(a => [a.id, `${a.name} · ${a.cur}`]), val, attr);
+    const accChips = (val, attr) => chips(fs.accounts.map(a => [a.id, a.name === a.cur ? a.cur : `${a.name} · ${a.cur}`]), val, attr);
     const addBox = w => st.adding === w ? `<span class="chip-add"><input type="text" id="fNew" placeholder="${w === 'cat' ? t('Kategori') : t('Alt kategori')}"><button type="button" class="chip on" id="fNewOk">${t('Ekle')}</button></span>` : `<button type="button" class="chip plus" data-add="${w}">+</button>`;
     const render = sheet => {
       const fa = accOf(st.acc), ta = accOf(st.to), diff = fa && ta && fa.cur !== ta.cur;
