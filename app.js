@@ -1167,7 +1167,7 @@
       all.forEach(i => {
         const r = i.rec;
         if (i.kind === 'tr') { if (r.from in bal) bal[r.from] -= r.amount || 0; if (r.to in bal) bal[r.to] += r.toAmount || 0; }
-        else if (r.accountId in bal) bal[r.accountId] += i.kind === 'in' ? i.amount : -i.amount;
+        else { const id = r.accountId || (finStore().accounts.find(x => x.cur === i.cur) || {}).id; if (id in bal) bal[id] += i.kind === 'in' ? i.amount : -i.amount; }
       });
       body = finStore().accounts.map(a => `<div class="fk-r"><span><b>${esc(a.name)}</b><small>${a.cur}</small></span><span class="fin-r"><b class="${bal[a.id] < 0 ? 'out' : 'in'}">${money2(bal[a.id], a.cur)}</b></span></div>`).join('')
         + `<button type="button" class="btn ghost wide fin-addacc" id="accAdd">${t('Hesap ekle')}</button>`;
