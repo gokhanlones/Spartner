@@ -1362,7 +1362,7 @@
       const ok = e.target.closest('[data-pok]'), p = fin.pend[+a.dataset.pi];
       if (ok) pendConfirm(p); else finSheet(p.kind, null, pendPre(p));
     });
-    $app.querySelectorAll('.fd-r').forEach(a => a.onclick = e => { e.preventDefault(); const k = a.dataset.k, list = k === 'tr' ? finStore().transfers : db.sections[k === 'in' ? 'payment' : 'expense']; finSheet(k, list.find(r => r.id === a.dataset.id)); });
+    $app.querySelectorAll('.fd-r:not(.pend)').forEach(a => a.onclick = e => { e.preventDefault(); const k = a.dataset.k, list = k === 'tr' ? finStore().transfers : db.sections[k === 'in' ? 'payment' : 'expense']; finSheet(k, list.find(r => r.id === a.dataset.id)); });
     $app.querySelectorAll('[data-acc]').forEach(a => a.onclick = e => { e.preventDefault(); accSheet(() => financePage(), accOf(a.dataset.acc)); });
     const aa = document.getElementById('accAdd'); if (aa) aa.onclick = () => accSheet(() => financePage());
     const fa = document.getElementById('finAdd'); if (fa) fa.onclick = () => finSheet('out');
