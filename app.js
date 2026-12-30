@@ -1180,6 +1180,21 @@
     }).join('');
     return `<svg class="fin-pie" viewBox="0 0 120 120" aria-hidden="true">${arcs}<circle cx="60" cy="60" r="30" fill="#fff"/></svg>`;
   }
+  // Analiz: bir kontratın kendi dönemindeki gelir ya da gider dağılımı, öndeki hesaba göre; transferler "Transfer" dilimi
+  function finChart(items, ca, cid) {
+    const k = fin.pkind || 'out', pcat = fin.pcc === cid ? fin.pcat : '';
+    const trs = items.filter(i => i.kind === 'tr' && (k === 'out' ? i.rec.from === ca.id : i.rec.to === ca.id)).map(i => {
+      const other = accOf(k === 'out' ? i.rec.to : i.rec.from);
+      return { title: t('Transfer'), rec: { subcategory: other ? other.name : '' }, amount: k === 'out' ? i.amount : (i.toAmt != null && i.toAmt !== '' ? +i.toAmt : i.amount) };
+    });
+    const xs = items.filter(i => i.kind === k && accIdOf(i) === ca.id).concat(trs).filter(i => !pcat || i.title === pcat);
+    const g = {}; xs.forEach(i => { const n = pcat ? (i.rec.subcategory || t('Diğer')) : i.title; g[n] = (g[n] || 0) + i.amount; });
+    const parts = Object.entries(g).map(([n, v]) => ({ k: n, v })).sort((a, b) => b.v - a.v);
+    if (!parts.length) return '';
+    const tot = parts.reduce((a, p) => a + p.v, 0);
+    return `<div class="fin-chart">${pcat ? `<button type="button" class="fin-back" data-pcat="" data-pcc="${esc(cid)}">${icon('back')}${esc(pcat)}</button>` : ''}<div class="fin-pie-w">${pieSvg(parts)}<b class="fin-pie-tot ${k}">${money2(tot, ca.cur)}</b></div></div>
+      <div class="fin-legend">${parts.map((p, i) => `<button type="button" class="fl-r"${pcat ? '' : ` data-pcat="${esc(p.k)}" data-pcc="${esc(cid)}"`}><i style="background:${PIE[i % PIE.length]}"></i><span>${esc(p.k)}</span><small>${pct(Math.round(p.v / tot * 100))}</small><b>${money2(p.v, ca.cur)}</b></button>`).join('')}</div>`;
+  }
   const fin = { tab: 'gun', y: new Date().getFullYear(), m: new Date().getMonth() };
   // Geminin hesap kesim günü varsa ay, kesimden kesime sayılır (kesimden sonraki gün yeni döneme girer)
   function pkey(d, cut) {
@@ -1312,7 +1327,8 @@
     }
     const all = sc ? finItems(sc) : [];
     const locked = sc && !finOpen(sc.id);
-    const tabs = [['gun', t('Gün')], ['ay', t('Ay')], ['grafik', t('Grafik')], ['hesap', t('Hesap')], ['kontrat', t('Kontrat')]];
+    if (fin.tab === 'grafik') fin.tab = 'kontrat';
+    const tabs = [['gun', t('Gün')], ['ay', t('Ay')], ['hesap', t('Hesap')], ['kontrat', t('Analiz')]];
     let nav = '', body = '';
     if (fin.tab !== 'kontrat' && (!sc || locked)) {
       body = !sc ? `<p class="fin-empty">${t('Veri yok.')}</p>`
@@ -1339,29 +1355,6 @@
         return `<section class="fd"><div class="fd-h"><b>${String(dd.getDate()).padStart(2, '0')}</b><i>${days[dd.getDay()]}</i><small>${String(dd.getMonth() + 1).padStart(2, '0')}.${dd.getFullYear()}</small><span class="in">${inS}</span><span class="out">${outS}</span></div>`
           + byDay[d].map(i => `<a class="fd-r" href="#/finans" data-k="${i.kind}" data-id="${esc(i.rec.id)}"><span class="fd-c">${esc(i.title)}</span><span class="fd-n">${esc(i.sub)}</span><b class="${i.kind}">${i.kind === 'tr' ? `${money2(i.amount, i.cur)}<small>${money2(i.toAmt, i.toCur)}</small>` : i.paid ? `${money2(i.amount, i.cur)}<small>${i.paid}</small>` : money2(i.amount, i.cur)}</b></a>`).join('') + `</section>`;
       }).join('') : `<p class="fin-empty">${t('Veri yok.')}</p>`);
-    } else if (fin.tab === 'grafik') {
-      nav = `${months[fin.m]} ${fin.y}`;
-      const key = `${fin.y}-${String(fin.m + 1).padStart(2, '0')}`;
-      fin.pkind = fin.pkind || 'out';
-      const cut = sc.cutDay, upTo = isoD(cut ? dayOf(fin.y, fin.m, cut) : new Date(fin.y, fin.m + 1, 0));
-      const accs = finAccs(upTo, all), ca = finCur(accs);
-      const perItems = all.filter(i => pkey(i.date, cut) === key);
-      // Transfer: gönderen hesabın giderinde, alan hesabın gelirinde "Transfer" dilimi olarak görünür
-      const trs = !ca ? [] : perItems.filter(i => i.kind === 'tr' && (fin.pkind === 'out' ? i.rec.from === ca.id : i.rec.to === ca.id)).map(i => {
-        const other = accOf(fin.pkind === 'out' ? i.rec.to : i.rec.from);
-        return { kind: fin.pkind, rec: { subcategory: other ? other.name : '' }, cur: ca.cur, title: t('Transfer'), amount: fin.pkind === 'out' ? i.amount : (i.toAmt != null && i.toAmt !== '' ? +i.toAmt : i.amount) };
-      });
-      const xs = perItems.filter(i => i.kind === fin.pkind && (!ca || accIdOf(i) === ca.id)).concat(trs);
-      const curs = ca ? [ca.cur] : [...new Set(xs.map(i => i.cur))];
-      if (!curs.includes(fin.pcur)) fin.pcur = curs[0];
-      const mine = xs.filter(i => (ca || i.cur === fin.pcur) && (!fin.pcat || i.title === fin.pcat));
-      const g = {}; mine.forEach(i => { const k = fin.pcat ? (i.rec.subcategory || t('Diğer')) : i.title; g[k] = (g[k] || 0) + i.amount; });
-      const parts = Object.entries(g).map(([k, v]) => ({ k, v })).sort((a, b) => b.v - a.v);
-      const tot = parts.reduce((a, p) => a + p.v, 0);
-      body = (ca ? accCards(accs, a => accSum(perItems, a.id)) : '') + `<div class="fk-seg fin-pk"><button type="button" data-pkind="in" class="${fin.pkind === 'in' ? 'on in' : ''}">${t('Gelir')}</button><button type="button" data-pkind="out" class="${fin.pkind === 'out' ? 'on out' : ''}">${t('Gider')}</button></div>` + (!ca && curs.length > 1 ? `<div class="chips fin-curs">${curs.map(c => `<button type="button" class="chip${c === fin.pcur ? ' on' : ''}" data-pcur="${c}">${sym(c)}</button>`).join('')}</div>` : '')
-        + (parts.length ? `<div class="fin-chart">${fin.pcat ? `<button type="button" class="fin-back" data-pcat="">${icon('back')}${esc(fin.pcat)}</button>` : ''}<div class="fin-pie-w">${pieSvg(parts)}<b class="fin-pie-tot ${fin.pkind}">${money2(tot, fin.pcur)}</b></div></div>
-          <div class="fin-legend">${parts.map((p, i) => `<button type="button" class="fl-r"${fin.pcat ? '' : ` data-pcat="${esc(p.k)}"`}><i style="background:${PIE[i % PIE.length]}"></i><span>${esc(p.k)}</span><small>${pct(Math.round(p.v / tot * 100))}</small><b>${money2(p.v, fin.pcur)}</b></button>`).join('')}</div>`
-          : `<p class="fin-empty">${t('Veri yok.')}</p>`);
     } else if (fin.tab === 'hesap') {
       // Seçili kontrattaki hareketlere göre hesap bakiyeleri
       const bal = {}; finStore().accounts.forEach(a => bal[a.id] = 0);
@@ -1388,6 +1381,7 @@
     } else {
       // Kontrat sekmesi: açık kontratların gelir ve gider toplamları
       const openItems = [];
+      fin.pkind = fin.pkind || 'out';
       const accs = finAccs(), ca = finCur(accs);
       const rows = sorted('contract').map(c => {
         const dates = `<small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small>`;
@@ -1400,17 +1394,19 @@
         const v = ca ? accSum(its, ca.id) : null;
         const io = v ? `<span><small>${t('Gelir')}</small><b class="in">${money2(v.in, ca.cur)}</b></span><span><small>${t('Gider')}</small><b class="out">${money2(v.out, ca.cur)}</b></span><span><small>${t('Toplam')}</small><b>${money2(v.in - v.out, ca.cur)}</b></span>`
           : `<span><small>${t('Gelir')}</small>${col('in', 'in')}</span><span><small>${t('Gider')}</small>${col('out', 'out')}</span><span><small>${t('Toplam')}</small>${(cs.length ? cs : ['USD']).map(x => `<b>${mk(s[x] ? s[x].in - s[x].out : 0, x)}</b>`).join('')}</span>`;
-        return `<a class="fk-c" href="#/finans" data-payday="${esc(c.id)}"><b>${esc(c.vesselName || '–')}</b>${dates}${pd}<span class="fk-io">${io}</span></a>`;
+        return `<a class="fk-c" href="#/finans" data-payday="${esc(c.id)}"><b>${esc(c.vesselName || '–')}</b>${dates}${pd}<span class="fk-io">${io}</span></a>` + (ca ? finChart(its, ca, c.id) : '');
       });
-      body = (ca ? accCards(accs, a => accSum(openItems, a.id)) : totRow(sumBy(openItems))) + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
+      body = (ca ? accCards(accs, a => accSum(openItems, a.id)) : totRow(sumBy(openItems)))
+        + (ca ? `<div class="fk-seg fin-pk"><button type="button" data-pkind="in" class="${fin.pkind === 'in' ? 'on in' : ''}">${t('Gelir')}</button><button type="button" data-pkind="out" class="${fin.pkind === 'out' ? 'on out' : ''}">${t('Gider')}</button></div>` : '')
+        + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
     }
     $app.innerHTML = `<div class="fin-top">${nav ? `<div class="fin-nav"><button type="button" class="fin-arr" data-step="-1" aria-label="‹">${icon('back')}</button><b>${nav}</b><button type="button" class="fin-arr" data-step="1" aria-label="›">${icon('fwd')}</button></div>` : ''}
       <div class="fin-tabs">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${fin.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-      ${body}${!['kontrat', 'hesap', 'grafik'].includes(fin.tab) && sc && !locked ? `<button type="button" class="fab" id="finAdd" aria-label="${t('Yeni kayıt')}">${icon('plus')}</button>` : ''}`;
+      ${body}${!['kontrat', 'hesap'].includes(fin.tab) && sc && !locked ? `<button type="button" class="fab" id="finAdd" aria-label="${t('Yeni kayıt')}">${icon('plus')}</button>` : ''}`;
 
     $app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { fin.tab = b.dataset.tab; fin.pcat = ''; financePage(); });
-    $app.querySelectorAll('[data-pcat]').forEach(b => b.onclick = () => { fin.pcat = b.dataset.pcat; financePage(); });
-    $app.querySelectorAll('[data-pkind]').forEach(b => b.onclick = () => { fin.pkind = b.dataset.pkind; fin.pcat = ''; financePage(); });
+    $app.querySelectorAll('[data-pcat]').forEach(b => b.onclick = () => { fin.pcat = b.dataset.pcat; fin.pcc = b.dataset.pcc || ''; const y = window.scrollY; financePage(); window.scrollTo(0, y); });
+    $app.querySelectorAll('[data-pkind]').forEach(b => b.onclick = () => { fin.pkind = b.dataset.pkind; fin.pcat = ''; const y = window.scrollY; financePage(); window.scrollTo(0, y); });
     $app.querySelectorAll('[data-pcur]').forEach(b => b.onclick = () => { fin.pcur = b.dataset.pcur; financePage(); });
     $app.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
       const st = +b.dataset.step;
