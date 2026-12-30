@@ -573,3 +573,12 @@ a.move.call { padding-right: 0; }
 .an-hero > .dd { margin: -10px 0 14px; color: var(--soft); }
 .an-long .dd { grid-column: 2; text-align: right; }
 .cv .dd { font-size: 7.5pt; color: #6b7280; }
+
+.fin-cards { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 14px 0 12px; }
+.fin-cards::-webkit-scrollbar { display: none; }
+.fin-card { flex: 0 0 100%; scroll-snap-align: center; padding: 12px 0 0; text-align: center; background: #fff; border-radius: 14px; border: 1px solid var(--line); }
+.fin-card .fin-tot { margin: 0; border-bottom: 0; padding-top: 4px; background: transparent; }
+.fc-name { display: block; font-size: 13px; font-weight: 600; color: var(--ink); }
+.fin-dots { display: flex; justify-content: center; gap: 6px; padding: 2px 0 8px; }
+.fin-dots i { width: 6px; height: 6px; border-radius: 50%; background: #d6d0c3; }
+.fin-dots i.on { background: var(--navy); }
