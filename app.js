@@ -167,15 +167,17 @@
     return (((db.fin || {}).accounts) || []).map(a => ({ a, i: cardInfo(a) })).filter(x => x.i && x.i.due > 0 && x.i.dueDate && now >= x.i.dueDate);
   }
   // Tekrarlayan giderler: her ay aynı gün bekleyen kayıt olarak düşer
-  function recurPending() {
+  // Günü gelmiş tekrarlayan giderler; key verilirse o dönemin ileri tarihli olanları da eklenir
+  function recurPending(key, cut) {
     const now = isoD(today()), out = [];
     (((db.fin || {}).recurring) || []).forEach(r => {
       const st = parseDate(r.start); if (!st) return;
       for (let k = 1; k < 600; k++) {
         if (r.count && k >= r.count) break;
         const d = isoD(dayOf(st.getFullYear(), st.getMonth() + k, r.day || st.getDate()));
-        if (d > now) break;
-        if (!(r.handled || []).includes(d)) out.push({ r, date: d });
+        const fut = d > now;
+        if (fut && (!key || pkey(d, cut) > key)) break;
+        if ((!fut || pkey(d, cut) === key) && !(r.handled || []).includes(d)) out.push({ r, date: d });
       }
     });
     return out.sort((a, b) => a.date.localeCompare(b.date));
@@ -1203,13 +1205,13 @@
   }
   const contractFor = d => db.sections.contract.find(c => (c.startDate || '') <= d && (!c.endDate || c.endDate >= d));
   // Bekleyen kayıtlar: maaş günü gelmiş ama gelir girilmemiş maaş ve tekrarlayan giderler
-  function finPending(sc) {
+  function finPending(sc, key) {
     const out = [];
     if (sc && sc.wage && payAlerts().some(c => c.id === sc.id)) {
       const n = today();
       out.push({ kind: 'in', date: isoD(dayOf(n.getFullYear(), n.getMonth(), sc.payDay)), title: t('Maaş'), amount: Number(sc.wage), cur: sc.wageCurrency || 'USD', c: sc });
     }
-    recurPending().forEach(p => {
+    recurPending(key, sc && sc.cutDay).forEach(p => {
       const c = contractFor(p.date);
       if (sc && c && c.id !== sc.id) return;
       out.push({ kind: 'out', date: p.date, title: p.r.category || t('Diğer'), amount: p.r.amount, cur: p.r.currency, r: p.r });
@@ -1289,11 +1291,14 @@
       const key = `${fin.y}-${String(fin.m + 1).padStart(2, '0')}`, cut = sc.cutDay;
       const items = all.filter(i => pkey(i.date, cut) === key).sort((a, b) => b.date.localeCompare(a.date));
       nav = `${months[fin.m]} ${fin.y}${cut ? `<small class="fin-per">${pRange(fin.y, fin.m, cut)}</small>` : ''}`;
-      const pend = finPending(sc);
+      const pend = finPending(sc, key);
       const pendHtml = pend.length ? `<section class="fd fd-pend"><div class="fd-h"><b class="fd-pt">${t('Bekleyen')}</b></div>` + pend.map((p, i) => `<div class="fd-r pend" data-pi="${i}"><span class="fd-c">${esc(t(p.title))}</span><span class="fd-n">${fmt(p.date)}</span><b class="${p.kind}">${money2(p.amount, p.cur)}</b><button type="button" class="icon-btn pend-ok" data-pok="${i}" aria-label="${t('Onayla')}">${icon('check')}</button></div>`).join('') + `</section>` : '';
       fin.pend = pend;
       const byDay = {}; items.forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
-      body = totRow(sumBy(items)) + pendHtml + (Object.keys(byDay).length ? Object.keys(byDay).map(d => {
+      // Devir: önceki dönemlerden kalan nakit bakiye bu döneme taşınır (artıysa gelire, eksiyse gidere)
+      const sum = sumBy(items), prev = sumBy(all.filter(i => pkey(i.date, cut) < key));
+      Object.keys(prev).filter(k => !k.startsWith('card:')).forEach(k => { const net = prev[k].in - prev[k].out; if (Math.abs(net) < 0.005) return; sum[k] = sum[k] || { in: 0, out: 0 }; if (net > 0) sum[k].in += net; else sum[k].out -= net; });
+      body = totRow(sum) + pendHtml + (Object.keys(byDay).length ? Object.keys(byDay).map(d => {
         const dd = parseDate(d), s = sumBy(byDay[d]);
         const inS = Object.keys(s).filter(c => s[c].in).map(c => money2(s[c].in, c.startsWith('card:') ? (accOf(c.slice(5)) || {}).cur : c)).join('<br>');
         const outS = Object.keys(s).filter(c => s[c].out).map(c => money2(s[c].out, c.startsWith('card:') ? (accOf(c.slice(5)) || {}).cur : c)).join('<br>');
