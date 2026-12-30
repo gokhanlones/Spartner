@@ -266,7 +266,6 @@
   $back.addEventListener('click', () => document.getElementById('picker') ? closePicker() : document.getElementById('sheet') ? closeSheet() : (history.length > 1 ? history.back() : go('')));
   const TABS = [
     { href: '', icon: 'home', label: t('Ana sayfa'), match: p => p === '' },
-    { href: 'cv', icon: 'cv', label: 'CV', match: p => p === 'cv' || p === 'onyazi' },
     { href: 'ayarlar', icon: 'gear', label: t('Ayarlar'), match: p => p === 'ayarlar' }
   ];
   function setHeader(title, showBack) {
@@ -390,7 +389,8 @@
       const href = sec.single ? (items[0] ? `#/s/${sk}/${items[0].id}` : `#/s/${sk}/new`) : `#/s/${sk}`;
       const meta = sec.single ? (items[0] ? esc(sec.summary(items[0])) || t('Kayıtlı') : t('Eklenmedi')) : (items.length ? t('{n} kayıt', { n: items.length }) : t('Henüz kayıt yok'));
       return `<a class="row" href="${href}"><span><b>${esc(sec.title)}</b><small>${meta}</small></span>${warn ? `<span class="pill warn">${t('{n} uyarı', { n: warn })}</span>` : ''}<span class="chev">›</span></a>`;
-    }).join('')}</div>`;
+    }).join('')}</div>${gk === 'sozlesme' ? `<button type="button" class="btn wide cv-open" id="cvOpen">CV</button>` : ''}`;
+    const cb = document.getElementById('cvOpen'); if (cb) cb.onclick = cvSheet;
   }
   // Ücretli geçmiş veri (önizleme): biten kontratlar için veri var/yok ve tahmini fiyat; gerçek veri çekme yok
   const HIST_FROM = '2021-08-10';          // veri kaynağının geçmişi bu tarihe kadar gidiyor
@@ -1706,6 +1706,14 @@
   }
   function cvPage() {
     setHeader('CV', true);
+    cvView($app);
+  }
+  // CV önizlemesi alttan açılan sayfada (Deniz hizmeti sayfasındaki CV düğmesi)
+  function cvSheet() {
+    showSheet('CV', '<div id="cvBox"></div>', sheet => cvView(sheet.querySelector('#cvBox')), true);
+  }
+  function cvView(box) {
+    const again = box === $app ? cvPage : cvSheet;
     const lang = localStorage.getItem('mc.cvLang') || 'en';
     const L = CVL[lang];
     const p = inc('personal')[0], c = inc('contact')[0];
@@ -1720,7 +1728,7 @@
     inc('health').forEach(x => medRows.push([L.med, cvMask(x.docNumber, x.maskStatus, L), fmt(x.startDate), fmt(x.endDate)]));
     inc('vaccine').forEach(x => medRows.push([L.vac, cvMask(x.docNumber, x.maskStatus, L), fmt(x.startDate), fmt(x.endDate)]));
     const exp = (x, k) => x.isNonExpiring ? L.unlimited : fmt(x[k]);
-    $app.innerHTML = `
+    box.innerHTML = `
       <button type="button" class="lang-btn no-print" id="cvlang" aria-haspopup="dialog"><span>${t('CV dili')}</span><b>${CV_LANGS[lang]}</b>${icon('back')}</button>
       <div class="paper-wrap" id="paper-wrap"><div class="paper" id="paper"><article class="cv cv-pdf" id="cv" lang="${lang}">
         <header class="cv-head">${cvPhoto(p) ? `<img class="cv-photo" src="${esc(cvPhoto(p))}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer">` : ''}<div>
@@ -1750,7 +1758,7 @@
       `<button type="button" class="choice-row${k === lang ? ' on' : ''}" data-lang="${k}" aria-pressed="${k === lang}"><span>${v}</span>${k === lang ? icon('check') : ''}</button>`).join('')}</div>`, sheet => {
       sheet.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
         localStorage.setItem('mc.cvLang', b.dataset.lang);
-        hideSheet(() => cvPage());
+        hideSheet(again);
       });
     });
     fitPaper();
