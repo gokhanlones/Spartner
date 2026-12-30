@@ -122,8 +122,32 @@
     });
     return out.sort((a, b) => a.st.left - b.st.left);
   }
+  // Maaş günü: her ayın seçilen günü geldiyse ve o ay kontrata gelir girilmediyse uyarı
+  function payAlerts() {
+    const now = today(), ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    return (db.sections.contract || []).filter(c => {
+      if (!c.payDay) return false;
+      const st = parseDate(c.startDate), en = parseDate(c.endDate);
+      if (!st || st > now || (en && en < now)) return false;
+      if (now.getDate() < Math.min(Number(c.payDay), dim)) return false;
+      return !(db.sections.payment || []).some(p => p.contractId === c.id && String(p.date || '').slice(0, 7) === ym);
+    });
+  }
+  function payNotify() {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const now = today(), ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    db.settings = db.settings || {}; db.settings.payNotified = db.settings.payNotified || {};
+    payAlerts().forEach(c => {
+      if (db.settings.payNotified[c.id] === ym) return;
+      db.settings.payNotified[c.id] = ym;
+      localStorage.setItem(STORE_KEY, JSON.stringify(db));
+      const body = `${c.vesselName || ''} · ${t('Bu ay gelir girilmedi')}`;
+      navigator.serviceWorker && navigator.serviceWorker.ready ? navigator.serviceWorker.ready.then(r => r.showNotification('Maritime Career', { body, icon: 'icons/icon-192.png', tag: 'pay-' + c.id })).catch(() => {}) : new Notification('Maritime Career', { body });
+    });
+  }
   function updateBadge() {
-    const n = alerts().length;
+    const n = alerts().length + payAlerts().length;
     $badge.hidden = n === 0;
     document.getElementById('bell').setAttribute('aria-label', n ? t('Hatırlatmalar, {n} uyarı', { n }) : t('Hatırlatmalar'));
   }
@@ -221,7 +245,8 @@
   function home() {
     setHeader('Maritime Career', false);
     const p = db.sections.personal[0];
-    const a = alerts();
+    const a = alerts(), nAl = a.length + payAlerts().length;
+    setTimeout(payNotify, 0);
     const seaDays = totalSeaDays();
     const contracts = sorted('contract');
     const u = auth().user;
@@ -240,7 +265,7 @@
             ${u && u.photo ? `<img class="mark photo" src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : `<span class="mark">${initials ? esc(initials) : icon('anchor')}</span>`}
             <span class="who-t"><b>${displayName ? esc(displayName) : 'Maritime Career'}</b>${suff ? `<small>${esc(suff)}</small>` : ''}</span>
           </a>
-          <a href="#/bildirimler" class="icon-btn dark" aria-label="${a.length ? t('Hatırlatmalar, {n} uyarı', { n: a.length }) : t('Hatırlatmalar')}">${icon('bell')}${a.length ? `<span class="count">${a.length}</span>` : ''}</a>
+          <a href="#/bildirimler" class="icon-btn dark" aria-label="${nAl ? t('Hatırlatmalar, {n} uyarı', { n: nAl }) : t('Hatırlatmalar')}">${icon('bell')}${nAl ? `<span class="count">${nAl}</span>` : ''}</a>
         </div>
         ${contracts.length ? `<p class="sea" id="seaLine">${esc(big)}${rest ? ` <span>${esc(rest)}</span>` : ''}</p>
         <p class="hero-sub">${t('{n} sözleşme', { n: contracts.length })}<span id="heroPlaces"></span></p>` : ''}
@@ -1133,6 +1158,7 @@
     setHeader(t('Finans'), true);
     finCats();
     finFixFree();
+    setTimeout(payNotify, 0);
     const months = LANG === 'en' ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] : ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
     const days = LANG === 'en' ? ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] : ['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'];
     const sc = selContract();
@@ -1204,8 +1230,9 @@
         if (!finOpen(c.id)) return `<a class="fk-r locked" href="#/finans" data-lock="${esc(c.id)}"><span><b>${esc(c.vesselName || '–')}</b>${dates}</span><span class="fin-r">${icon('lock')}</span></a>`;
         const its = finItems(c); openItems.push(...its);
         const s = sumBy(its), cs = Object.keys(s);
-        return `<div class="fk-r"><span><b>${esc(c.vesselName || '–')}</b>${dates}</span>`
-          + (cs.length ? `<span class="fin-r">${cs.map(k => `<b class="in">${money2(s[k].in, k)}</b><b class="out">${money2(s[k].out, k)}</b>`).join('')}</span>` : '') + `</div>`;
+        const pd = c.payDay ? `<small>${t('Maaş günü')}: ${t('her ayın {d}. günü', { d: c.payDay })}</small>` : '';
+        return `<a class="fk-r" href="#/finans" data-payday="${esc(c.id)}"><span><b>${esc(c.vesselName || '–')}</b>${dates}${pd}</span>`
+          + (cs.length ? `<span class="fin-r">${cs.map(k => `<b class="in">${money2(s[k].in, k)}</b><b class="out">${money2(s[k].out, k)}</b>`).join('')}</span>` : '') + `</a>`;
       });
       body = totRow(sumBy(openItems)) + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
     }
@@ -1224,12 +1251,26 @@
     });
     $app.querySelectorAll('[data-mon]').forEach(a => a.onclick = e => { e.preventDefault(); fin.m = +a.dataset.mon; fin.tab = 'gun'; financePage(); });
     $app.querySelectorAll('[data-lock]').forEach(a => a.onclick = e => { e.preventDefault(); finPlusSheet(a.dataset.lock, () => financePage()); });
+    $app.querySelectorAll('[data-payday]').forEach(a => a.onclick = e => { e.preventDefault(); payDaySheet(db.sections.contract.find(c => c.id === a.dataset.payday)); });
     $app.querySelectorAll('.fd-r').forEach(a => a.onclick = e => { e.preventDefault(); const k = a.dataset.k, list = k === 'tr' ? finStore().transfers : db.sections[k === 'in' ? 'payment' : 'expense']; finSheet(k, list.find(r => r.id === a.dataset.id)); });
     $app.querySelectorAll('[data-acc]').forEach(a => a.onclick = e => { e.preventDefault(); accSheet(() => financePage(), accOf(a.dataset.acc)); });
     const aa = document.getElementById('accAdd'); if (aa) aa.onclick = () => accSheet(() => financePage());
     const fa = document.getElementById('finAdd'); if (fa) fa.onclick = () => finSheet('out');
   }
   // Gelir / gider / transfer: etiket solda, değer sağda; hesap, kategori ve alt kategori düğmeyle seçilir, yenisi + ile eklenir
+  function payDaySheet(c) {
+    if (!c) return;
+    const opts = Array.from({ length: 31 }, (_, i) => i + 1).map(d => `<option value="${d}"${Number(c.payDay) === d ? ' selected' : ''}>${d}</option>`).join('');
+    showSheet(t('Maaş günü'), `<label class="fl"><span>${t('Her ayın')}</span><select id="pdSel"><option value="">–</option>${opts}</select></label>
+      <div class="actions"><button type="button" class="btn wide" id="pdOk">${t('Kaydet')}</button></div>`, sheet => {
+      sheet.querySelector('#pdOk').onclick = () => {
+        const v = sheet.querySelector('#pdSel').value;
+        c.payDay = v ? Number(v) : null; save();
+        if (v && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+        hideSheet(() => financePage());
+      };
+    }, true);
+  }
   function finSheet(kind, rec) {
     const sc = selContract(), fs = finStore();
     const defAcc = (rec && (rec.accountId || rec.from)) || (fs.accounts.find(a => a.cur === (sc && sc.wageCurrency)) || fs.accounts[0]).id;
@@ -1437,8 +1478,9 @@
   // ---------- Bildirimler ----------
   function alertsPage() {
     setHeader(t('Hatırlatmalar'), true);
-    const a = alerts();
-    $app.innerHTML = a.length ? `<div class="list">${a.map(x => `<a class="row" href="#/s/${x.key}/${x.rec.id}"><span><b>${esc(x.sec.summary(x.rec))}</b><small>${esc(x.sec.title)} · ${esc(x.sec.expiryLabel || t('Bitiş'))}: ${fmt(x.rec[x.sec.expiry])}</small><span class="pills"><span class="pill ${x.st.cls}">${esc(x.st.text)}</span></span></span><span class="chev">›</span></a>`).join('')}</div>`
+    const a = alerts(), pa = payAlerts();
+    const payRows = pa.map(c => `<a class="row" href="#/finans"><span><b>${t('Bu ay gelir girilmedi')}</b><small>${esc(c.vesselName || '–')}</small></span><span class="chev">›</span></a>`).join('');
+    $app.innerHTML = a.length || pa.length ? `<div class="list">${payRows}${a.map(x => `<a class="row" href="#/s/${x.key}/${x.rec.id}"><span><b>${esc(x.sec.summary(x.rec))}</b><small>${esc(x.sec.title)} · ${esc(x.sec.expiryLabel || t('Bitiş'))}: ${fmt(x.rec[x.sec.expiry])}</small><span class="pills"><span class="pill ${x.st.cls}">${esc(x.st.text)}</span></span></span><span class="chev">›</span></a>`).join('')}</div>`
       : `<p class="empty">${t('Yaklaşan ya da süresi geçmiş belge yok.')}</p>`;
   }
 
