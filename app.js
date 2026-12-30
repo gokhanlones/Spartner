@@ -1197,12 +1197,17 @@
       }
       body = totRow(sumBy(yearItems)) + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
     } else {
+      // Kontrat sekmesi: açık kontratların gelir ve gider toplamları
+      const openItems = [];
       const rows = sorted('contract').map(c => {
         const dates = `<small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small>`;
         if (!finOpen(c.id)) return `<a class="fk-r locked" href="#/finans" data-lock="${esc(c.id)}"><span><b>${esc(c.vesselName || '–')}</b>${dates}</span><span class="fin-r">${icon('lock')}</span></a>`;
-        return `<div class="fk-r"><span><b>${esc(c.vesselName || '–')}</b>${dates}</span></div>`;
+        const its = finItems(c); openItems.push(...its);
+        const s = sumBy(its), cs = Object.keys(s);
+        return `<div class="fk-r"><span><b>${esc(c.vesselName || '–')}</b>${dates}</span>`
+          + (cs.length ? `<span class="fin-r">${cs.map(k => `<b class="in">${money2(s[k].in, k)}</b><b class="out">${money2(s[k].out, k)}</b>`).join('')}</span>` : '') + `</div>`;
       });
-      body = rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`;
+      body = totRow(sumBy(openItems)) + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
     }
     $app.innerHTML = `<div class="fin-top">${nav ? `<div class="fin-nav"><button type="button" class="fin-arr" data-step="-1" aria-label="‹">${icon('back')}</button><b>${nav}</b><button type="button" class="fin-arr" data-step="1" aria-label="›">${icon('fwd')}</button></div>` : ''}
       <div class="fin-tabs">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${fin.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
