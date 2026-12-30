@@ -1291,8 +1291,8 @@
       const byDay = {}; items.forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
       body = totRow(sumBy(items)) + pendHtml + (Object.keys(byDay).length ? Object.keys(byDay).map(d => {
         const dd = parseDate(d), s = sumBy(byDay[d]);
-        const inS = Object.keys(s).filter(c => s[c].in).map(c => mk(s[c].in, c)).join('<br>');
-        const outS = Object.keys(s).filter(c => s[c].out).map(c => mk(s[c].out, c)).join('<br>');
+        const inS = Object.keys(s).filter(c => s[c].in).map(c => money2(s[c].in, c.startsWith('card:') ? (accOf(c.slice(5)) || {}).cur : c)).join('<br>');
+        const outS = Object.keys(s).filter(c => s[c].out).map(c => money2(s[c].out, c.startsWith('card:') ? (accOf(c.slice(5)) || {}).cur : c)).join('<br>');
         return `<section class="fd"><div class="fd-h"><b>${String(dd.getDate()).padStart(2, '0')}</b><i>${days[dd.getDay()]}</i><small>${String(dd.getMonth() + 1).padStart(2, '0')}.${dd.getFullYear()}</small><span class="in">${inS}</span><span class="out">${outS}</span></div>`
           + byDay[d].map(i => `<a class="fd-r" href="#/finans" data-k="${i.kind}" data-id="${esc(i.rec.id)}"><span class="fd-c">${esc(i.title)}</span><span class="fd-n">${esc(i.sub)}</span><b class="${i.kind}">${i.kind === 'tr' ? `${money2(i.amount, i.cur)}<small>${money2(i.toAmt, i.toCur)}</small>` : i.paid ? `${money2(i.amount, i.cur)}<small>${i.paid}</small>` : money2(i.amount, i.cur)}</b></a>`).join('') + `</section>`;
       }).join('') : `<p class="fin-empty">${t('Veri yok.')}</p>`);
