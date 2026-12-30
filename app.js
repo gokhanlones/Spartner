@@ -1227,12 +1227,13 @@
       const openItems = [];
       const rows = sorted('contract').map(c => {
         const dates = `<small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small>`;
-        if (!finOpen(c.id)) return `<a class="fk-r locked" href="#/finans" data-lock="${esc(c.id)}"><span><b>${esc(c.vesselName || '–')}</b>${dates}</span><span class="fin-r">${icon('lock')}</span></a>`;
+        if (!finOpen(c.id)) return `<a class="fk-c locked" href="#/finans" data-lock="${esc(c.id)}"><b>${esc(c.vesselName || '–')}</b>${dates}<span class="fk-lock">${icon('lock')}</span></a>`;
         const its = finItems(c); openItems.push(...its);
         const s = sumBy(its), cs = Object.keys(s);
         const pd = c.payDay ? `<small>${t('Maaş günü')}: ${t('her ayın {d}. günü', { d: c.payDay })}</small>` : '';
-        return `<a class="fk-r" href="#/finans" data-payday="${esc(c.id)}"><span><b>${esc(c.vesselName || '–')}</b>${dates}${pd}</span>`
-          + (cs.length ? `<span class="fin-r">${cs.map(k => `<b class="in">${money2(s[k].in, k)}</b><b class="out">${money2(s[k].out, k)}</b>`).join('')}</span>` : '') + `</a>`;
+        const col = (k, cls) => (cs.length ? cs : ['USD']).map(x => `<b class="${cls}">${money2(s[x] ? s[x][k] : 0, x)}</b>`).join('');
+        return `<a class="fk-c" href="#/finans" data-payday="${esc(c.id)}"><b>${esc(c.vesselName || '–')}</b>${dates}${pd}`
+          + `<span class="fk-io"><span><small>${t('Gelir')}</small>${col('in', 'in')}</span><span><small>${t('Gider')}</small>${col('out', 'out')}</span></span></a>`;
       });
       body = totRow(sumBy(openItems)) + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
     }
