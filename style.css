@@ -494,6 +494,7 @@ a.move.call { padding-right: 0; }
 .fl > span { color: var(--muted); font-size: 15px; }
 .fl input { font: inherit; font-size: 16px; border: 0; background: none; padding: 8px 0; color: var(--ink); width: 100%; min-width: 0; }
 .fl input:focus { outline: none; }
+.fl select { font: inherit; font-size: 16px; border: 0; background: none; padding: 8px 0; color: var(--ink); width: 100%; min-width: 0; }
 .fl:focus-within { border-bottom-color: var(--navy); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
 .chip { font: inherit; font-size: 14px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); cursor: pointer; }
