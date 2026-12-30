@@ -514,6 +514,11 @@ a.move.call { padding-right: 0; }
 .chip-add { display: inline-flex; gap: 6px; align-items: center; }
 .chip-add input { font: inherit; font-size: 14px; border: 1px solid var(--navy); border-radius: 9px; padding: 6px 10px; width: 130px; }
 .fin-curs { justify-content: center; margin: 12px 0 0; }
+.fin-bars { overflow-x: auto; padding: 14px 16px 6px; background: #fff; margin-bottom: 10px; }
+.fin-bars svg { display: block; margin: 0 auto; }
+.fin-bars .fb-v { font-size: 9px; fill: #6b7280; text-anchor: middle; }
+.fin-bars .fb-n { font-size: 10px; fill: #0b1f3a; text-anchor: middle; }
+.fin-bars .fb-n.free { fill: #6b7280; }
 .fin-chart { position: relative; display: flex; flex-direction: column; align-items: center; padding: 18px 0 10px; }
 .fin-pie { width: 200px; height: 200px; }
 .fin-pie-w { position: relative; }

@@ -1184,6 +1184,21 @@
     }).join('');
     return `<svg class="fin-pie" viewBox="0 0 120 120" aria-hidden="true">${arcs}<circle cx="60" cy="60" r="30" fill="#fff"/></svg>`;
   }
+  // Analiz üstü çubuk grafik: her dönemin (gemi / Free) toplam geliri ve gideri, soldan sağa eskiden yeniye
+  function finBars(per, ca) {
+    const k = fin.pkind || 'out', col = k === 'in' ? '#2f6fd6' : '#d64545';
+    const vs = per.map(p => ({ name: p.name, free: p.free, v: accSum(p.its, ca.id)[k] })).filter(x => x.v);
+    if (!vs.length) return '';
+    const max = Math.max(...vs.map(x => x.v)) || 1, H = 120, top = 18, gw = 64, bw = 28, W = Math.max(vs.length * gw, 300);
+    const short = n => n.length > 9 ? n.slice(0, 8) + '…' : n;
+    const kfmt = v => v >= 1e6 ? (v / 1e6).toFixed(1).replace('.', ',') + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'k' : String(Math.round(v));
+    const g = vs.map((x, i) => {
+      const cx = i * gw + gw / 2, h = x.v / max * H;
+      return `<rect x="${cx - bw / 2}" y="${top + H - h}" width="${bw}" height="${h}" rx="3" fill="${col}"/><text x="${cx}" y="${top + H - h - 4}" class="fb-v">${kfmt(x.v)}</text>`
+        + `<text x="${cx}" y="${top + H + 16}" class="fb-n${x.free ? ' free' : ''}">${esc(short(x.name))}</text>`;
+    }).join('');
+    return `<div class="fin-bars"><svg viewBox="0 0 ${W} ${top + H + 24}" width="${W}" height="${top + H + 24}" aria-hidden="true"><line x1="0" x2="${W}" y1="${top + H}" y2="${top + H}" stroke="#e5e1d6"/>${g}</svg></div>`;
+  }
   // Analiz: bir kontratın kendi dönemindeki gelir ya da gider dağılımı, öndeki hesaba göre; transferler "Transfer" dilimi
   function finChart(items, ca, cid) {
     const k = fin.pkind || 'out', pcat = fin.pcc === cid ? fin.pcat : '';
@@ -1406,10 +1421,11 @@
         return `<span><small>${t('Gelir')}</small>${col('in', 'in')}</span><span><small>${t('Gider')}</small>${col('out', 'out')}</span><span><small>${t('Toplam')}</small>${cs.map(x => `<b>${mk(sm[x] ? sm[x].in - sm[x].out : 0, x)}</b>`).join('')}</span>`;
       };
       const shift = (d, n) => { const x = parseDate(d); x.setDate(x.getDate() + n); return isoD(x); };
+      const per = [];
       const free = (st, en) => {
         if (st > en) return '';
         const its = finItems({ startDate: st, endDate: en }, true); if (!its.length) return '';
-        openItems.push(...its);
+        openItems.push(...its); per.push({ name: t('Free'), its, free: true });
         const dates = `<small>${st > '0000' ? fmt(st) : ''} – ${en < '9999' ? fmt(en) : ''}</small>`;
         return `<div class="fk-c fk-free"><b>${t('Free')}</b>${dates}<span class="fk-io">${io(its)}</span></div>` + (ca ? finChart(its, ca, 'free-' + st) : '');
       };
@@ -1418,13 +1434,13 @@
       if (cs[0] && cs[0].endDate && cs[0].endDate < isoD(today())) rows.push(free(shift(cs[0].endDate, 1), isoD(today())));
       cs.forEach((c, k) => {
         const dates = `<small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small>`;
-        const its = finItems(c, true); openItems.push(...its);
+        const its = finItems(c, true); openItems.push(...its); if (its.length) per.push({ name: c.vesselName || '–', its });
         rows.push(`<div class="fk-c"><b>${esc(c.vesselName || '–')}</b>${dates}<span class="fk-io">${io(its)}</span></div>` + (ca ? finChart(its, ca, c.id) : ''));
         const older = cs[k + 1];
         if (c.startDate) rows.push(free(older ? (older.endDate ? shift(older.endDate, 1) : '9999') : '0000', shift(c.startDate, -1)));
       });
       body = (ca ? accCards(accs, a => accSum(openItems, a.id)) : totRow(sumBy(openItems)))
-        + (ca ? `<div class="fk-seg fin-pk"><button type="button" data-pkind="in" class="${fin.pkind === 'in' ? 'on in' : ''}">${t('Gelir')}</button><button type="button" data-pkind="out" class="${fin.pkind === 'out' ? 'on out' : ''}">${t('Gider')}</button></div>` : '')
+        + (ca ? `<div class="fk-seg fin-pk"><button type="button" data-pkind="in" class="${fin.pkind === 'in' ? 'on in' : ''}">${t('Gelir')}</button><button type="button" data-pkind="out" class="${fin.pkind === 'out' ? 'on out' : ''}">${t('Gider')}</button></div>` + finBars(per.slice().reverse(), ca) : '')
         + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
     }
     $app.innerHTML = `<div class="fin-top">${nav ? `<div class="fin-nav"><button type="button" class="fin-arr" data-step="-1" aria-label="‹">${icon('back')}</button><b>${nav}</b><button type="button" class="fin-arr" data-step="1" aria-label="›">${icon('fwd')}</button></div>` : ''}
