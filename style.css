@@ -550,6 +550,7 @@ a.move.call { padding-right: 0; }
 .fk-io small { color: var(--muted); font-size: 12px; }
 .fk-io b { font-size: 13px; font-weight: 600; white-space: nowrap; }
 .fk-c.locked b, .fk-c.locked small { color: var(--soft); }
+.fk-free { background: #fbfaf6; }
 .fk-lock { margin-top: 6px; color: var(--muted); }
 .fk-lock svg { width: 20px; height: 20px; }
 /* Finans: bekleyen kayıtlar, dönem aralığı, başka para birimiyle ödenen gider */
