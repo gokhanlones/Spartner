@@ -1048,7 +1048,9 @@
   // ---------- Finans (yalnızca telefonda) ----------
   const LOC = () => (LANG === 'en' ? 'en-US' : 'tr-TR');
   const money = (n, cur) => `${Math.round(n).toLocaleString(LOC())} ${cur}`;
-  const money2 = (n, cur) => `${(n || 0).toLocaleString(LOC(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${cur ? ' ' + cur : ''}`;
+  const CUR_SYM = { USD: '$', EUR: '€', TRY: '₺', GBP: '£' };
+  const sym = c => CUR_SYM[c] || c || '';
+  const money2 = (n, cur) => { n = n || 0; const v = Math.abs(n).toLocaleString(LOC(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return `${n < 0 ? '-' : ''}${sym(cur)}${v}`; };
   // Hak ediş: aylık ücret × çalışılan ay (devam eden kontratta bugüne kadar)
   function earned(c) {
     if (!c.wage) return 0;
@@ -1133,7 +1135,10 @@
     ];
   }
   function sumBy(items) {
-    const s = {}; items.forEach(i => { if (i.kind === 'tr') return; s[i.cur] = s[i.cur] || { in: 0, out: 0 }; s[i.cur][i.kind] += i.amount; }); return s;
+    // Transfer: gönderen hesabın para biriminde gider, alan hesabın para biriminde gelir sayılır
+    const s = {}, add = (cur, k, v) => { if (!cur) return; s[cur] = s[cur] || { in: 0, out: 0 }; s[cur][k] += v || 0; };
+    items.forEach(i => { if (i.kind === 'tr') { add(i.cur, 'out', i.amount); add(i.toCur || i.cur, 'in', i.toAmt != null && i.toAmt !== '' ? +i.toAmt : i.amount); } else add(i.cur, i.kind, i.amount); });
+    return s;
   }
   const curLines = (s, f, cls) => { const k = Object.keys(s); return k.length ? k.map(c => `<b class="${cls}">${money2(f(s[c]), c)}</b>`).join('') : `<b class="${cls}">${money2(0)}</b>`; };
   function totRow(s, labels) {
@@ -1182,7 +1187,7 @@
       const g = {}; mine.forEach(i => { const k = fin.pcat ? (i.rec.subcategory || t('Diğer')) : i.title; g[k] = (g[k] || 0) + i.amount; });
       const parts = Object.entries(g).map(([k, v]) => ({ k, v })).sort((a, b) => b.v - a.v);
       const tot = parts.reduce((a, p) => a + p.v, 0);
-      body = `<div class="fk-seg fin-pk"><button type="button" data-pkind="in" class="${fin.pkind === 'in' ? 'on in' : ''}">${t('Gelir')}</button><button type="button" data-pkind="out" class="${fin.pkind === 'out' ? 'on out' : ''}">${t('Gider')}</button></div>` + (curs.length > 1 ? `<div class="chips fin-curs">${curs.map(c => `<button type="button" class="chip${c === fin.pcur ? ' on' : ''}" data-pcur="${c}">${c}</button>`).join('')}</div>` : '')
+      body = `<div class="fk-seg fin-pk"><button type="button" data-pkind="in" class="${fin.pkind === 'in' ? 'on in' : ''}">${t('Gelir')}</button><button type="button" data-pkind="out" class="${fin.pkind === 'out' ? 'on out' : ''}">${t('Gider')}</button></div>` + (curs.length > 1 ? `<div class="chips fin-curs">${curs.map(c => `<button type="button" class="chip${c === fin.pcur ? ' on' : ''}" data-pcur="${c}">${sym(c)}</button>`).join('')}</div>` : '')
         + (parts.length ? `<div class="fin-chart">${fin.pcat ? `<button type="button" class="fin-back" data-pcat="">${icon('back')}${esc(fin.pcat)}</button>` : ''}<div class="fin-pie-w">${pieSvg(parts)}<b class="fin-pie-tot ${fin.pkind}">${money2(tot, fin.pcur)}</b></div></div>
           <div class="fin-legend">${parts.map((p, i) => `<button type="button" class="fl-r"${fin.pcat ? '' : ` data-pcat="${esc(p.k)}"`}><i style="background:${PIE[i % PIE.length]}"></i><span>${esc(p.k)}</span><small>${pct(Math.round(p.v / tot * 100))}</small><b>${money2(p.v, fin.pcur)}</b></button>`).join('')}</div>`
           : `<p class="fin-empty">${t('Veri yok.')}</p>`);
@@ -1194,7 +1199,7 @@
         if (i.kind === 'tr') { if (r.from in bal) bal[r.from] -= r.amount || 0; if (r.to in bal) bal[r.to] += r.toAmount || 0; }
         else { const id = r.accountId || (finStore().accounts.find(x => x.cur === i.cur) || {}).id; if (id in bal) bal[id] += i.kind === 'in' ? i.amount : -i.amount; }
       });
-      body = finStore().accounts.map(a => `<a class="fk-r" href="#/finans" data-acc="${esc(a.id)}"><span><b>${esc(a.name)}</b><small>${a.cur}</small></span><span class="fin-r"><b class="${bal[a.id] < 0 ? 'out' : 'in'}">${money2(bal[a.id], a.cur)}</b></span></a>`).join('')
+      body = finStore().accounts.map(a => `<a class="fk-r" href="#/finans" data-acc="${esc(a.id)}"><span><b>${esc(a.name)}</b><small>${sym(a.cur)}</small></span><span class="fin-r"><b class="${bal[a.id] < 0 ? 'out' : 'in'}">${money2(bal[a.id], a.cur)}</b></span></a>`).join('')
         + `<button type="button" class="btn ghost wide fin-addacc" id="accAdd">${t('Hesap ekle')}</button>`;
     } else if (fin.tab === 'ay') {
       nav = String(fin.y);
@@ -1241,7 +1246,7 @@
     $app.querySelectorAll('.fd-r').forEach(a => a.onclick = e => { e.preventDefault(); const k = a.dataset.k, list = k === 'tr' ? finStore().transfers : db.sections[k === 'in' ? 'payment' : 'expense']; finSheet(k, list.find(r => r.id === a.dataset.id)); });
     $app.querySelectorAll('[data-acc]').forEach(a => a.onclick = e => { e.preventDefault(); accSheet(() => financePage(), accOf(a.dataset.acc)); });
     const aa = document.getElementById('accAdd'); if (aa) aa.onclick = () => accSheet(() => financePage());
-    const fa = document.getElementById('finAdd'); if (fa) fa.onclick = () => finSheet('in');
+    const fa = document.getElementById('finAdd'); if (fa) fa.onclick = () => finSheet('out');
   }
   // Gelir / gider / transfer: etiket solda, değer sağda; hesap, kategori ve alt kategori düğmeyle seçilir, yenisi + ile eklenir
   function finSheet(kind, rec) {
@@ -1253,7 +1258,7 @@
       category: rec ? rec.category || (kind === 'in' ? 'Maaş' : '') : (kind === 'in' ? 'Maaş' : ''), sub: rec && rec.subcategory || '', adding: '', newText: ''
     };
     const chips = (list, val, attr) => list.map(([v, l]) => `<button type="button" class="chip${v === val ? ' on' : ''}" data-${attr}="${esc(v)}">${esc(l)}</button>`).join('');
-    const accChips = (val, attr) => chips(fs.accounts.map(a => [a.id, a.name === a.cur ? a.cur : `${a.name} · ${a.cur}`]), val, attr);
+    const accChips = (val, attr) => chips(fs.accounts.map(a => [a.id, a.name === a.cur ? sym(a.cur) : `${a.name} · ${sym(a.cur)}`]), val, attr);
     const addBox = w => st.adding === w ? `<span class="chip-add"><input type="text" id="fNew" placeholder="${w === 'cat' ? t('Kategori') : t('Alt kategori')}"><button type="button" class="chip on" id="fNewOk">${t('Ekle')}</button></span>` : `<button type="button" class="chip plus" data-add="${w}">+</button>`;
     const render = sheet => {
       const fa = accOf(st.acc), ta = accOf(st.to), diff = fa && ta && fa.cur !== ta.cur;
@@ -1262,15 +1267,15 @@
         const res = diff ? Number(st.amount) * Number(st.rate) : Number(st.amount);
         mid = `<div class="fl"><span>${t('Kimden')}</span><div class="chips">${accChips(st.acc, 'acc')}</div></div>
           <div class="fl"><span>${t('Kime')}</span><div class="chips">${accChips(st.to, 'to')}<button type="button" class="chip plus" data-newacc="1">+</button></div></div>
-          <label class="fl"><span>${t('Tutar')}${fa ? ` <small>${fa.cur}</small>` : ''}</span><input type="number" id="fAmt" min="0" step="0.01" inputmode="decimal" value="${st.amount ?? ''}"></label>
-          ${diff ? `<label class="fl"><span>${t('Kur')} <small>1 ${fa.cur} =</small></span><input type="number" id="fRate" min="0" step="0.0001" inputmode="decimal" value="${st.rate ?? ''}"></label>` : ''}
+          <label class="fl"><span>${t('Tutar')}${fa ? ` <small>${sym(fa.cur)}</small>` : ''}</span><input type="number" id="fAmt" min="0" step="0.01" inputmode="decimal" value="${st.amount ?? ''}"></label>
+          ${diff ? `<label class="fl"><span>${t('Kur')} <small>1 ${sym(fa.cur)} =</small></span><input type="number" id="fRate" min="0" step="0.0001" inputmode="decimal" value="${st.rate ?? ''}"></label>` : ''}
           ${ta ? `<p class="fin-res">${res ? money2(res, ta.cur) : ''}</p>` : ''}`;
       } else {
         const cats = finCats(st.kind), cat = cats.find(c => c.name === st.category);
         mid = `<div class="fl"><span>${t('Hesap')}</span><div class="chips">${accChips(st.acc, 'acc')}<button type="button" class="chip plus" data-newacc="1">+</button></div></div>
           <div class="fl"><span>${t('Kategori')}</span><div class="chips">${chips(cats.map(c => [c.name, t(c.name)]), st.category, 'cat')}${addBox('cat')}<button type="button" class="chip plus" data-catedit="1" aria-label="${t('Düzenle')}">${icon('edit')}</button></div></div>
           ${cat ? `<div class="fl"><span>${t('Alt kategori')}</span><div class="chips">${chips(cat.subs.map(x => [x, x]), st.sub, 'sub')}${addBox('sub')}</div></div>` : ''}
-          <label class="fl"><span>${t('Tutar')}${fa ? ` <small>${fa.cur}</small>` : ''}</span><input type="number" id="fAmt" min="0" step="0.01" inputmode="decimal" value="${st.amount ?? ''}"></label>`;
+          <label class="fl"><span>${t('Tutar')}${fa ? ` <small>${sym(fa.cur)}</small>` : ''}</span><input type="number" id="fAmt" min="0" step="0.01" inputmode="decimal" value="${st.amount ?? ''}"></label>`;
       }
       sheet.querySelector('#finForm').innerHTML = `
         <div class="fk-seg">${rec ? '' : [['in', t('Gelir')], ['out', t('Gider')], ['tr', t('Transfer')]].map(([k, l]) => `<button type="button" data-kind="${k}" class="${st.kind === k ? 'on ' + k : ''}">${l}</button>`).join('')}</div>
@@ -1339,7 +1344,7 @@
     let cur = acc ? acc.cur : 'USD';
     const fs = finStore();
     const used = acc && (db.sections.payment.some(r => r.accountId === acc.id) || db.sections.expense.some(r => r.accountId === acc.id) || fs.transfers.some(r => r.from === acc.id || r.to === acc.id));
-    const segs = () => ['USD', 'EUR', 'TRY', 'GBP'].map(x => `<button type="button" class="chip${x === cur ? ' on' : ''}" data-acur="${x}">${x}</button>`).join('');
+    const segs = () => ['USD', 'EUR', 'TRY', 'GBP'].map(x => `<button type="button" class="chip${x === cur ? ' on' : ''}" data-acur="${x}">${sym(x)}</button>`).join('');
     showSheet(acc ? t('Hesabı düzenle') : t('Hesap ekle'), `<label class="fl"><span>${t('Ad')}</span><input type="text" id="accName" value="${acc ? esc(acc.name) : ''}"></label>
       <div class="fl"><span>${t('Para birimi')}</span><div class="chips" id="accCur">${segs()}</div></div>
       <div class="actions"><button type="button" class="btn wide" id="accOk">${t('Kaydet')}</button>${acc ? `<button type="button" class="btn ghost wide" id="accDel">${t('Sil')}</button>` : ''}</div>`, sheet => {
@@ -1393,7 +1398,7 @@
   function wageSheet(c) {
     if (!c) return;
     let cur = c.wageCurrency || 'USD';
-    const segs = () => ['USD', 'EUR', 'TRY', 'GBP'].map(x => `<button type="button" class="seg${x === cur ? ' on' : ''}" data-cur="${x}">${x}</button>`).join('');
+    const segs = () => ['USD', 'EUR', 'TRY', 'GBP'].map(x => `<button type="button" class="seg${x === cur ? ' on' : ''}" data-cur="${x}">${sym(x)}</button>`).join('');
     showSheet(c.vesselName || t('Aylık ücret'), `<div class="field"><label for="wageIn">${t('Aylık ücret')}</label><input type="number" id="wageIn" min="0" inputmode="decimal" value="${c.wage ?? ''}"></div>
       <div class="segs" id="wageCur">${segs()}</div><div class="actions"><button type="button" class="btn wide" id="wageOk">${t('Kaydet')}</button></div>`, sheet => {
       const box = sheet.querySelector('#wageCur');
