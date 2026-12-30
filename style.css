@@ -515,7 +515,8 @@ a.move.call { padding-right: 0; }
 .fin-curs { justify-content: center; margin: 12px 0 0; }
 .fin-chart { position: relative; display: flex; flex-direction: column; align-items: center; padding: 18px 0 10px; }
 .fin-pie { width: 200px; height: 200px; }
-.fin-pie-tot { position: absolute; top: calc(18px + 100px); transform: translateY(-50%); font-size: 15px; font-weight: 600; }
+.fin-pie-w { position: relative; }
+.fin-pie-tot { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: 15px; font-weight: 600; }
 .fin-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--navy); cursor: pointer; padding: 0 0 8px; }
 .fin-back svg { width: 18px; height: 18px; }
 .fin-legend { margin: 0 -16px; background: #fff; border-top: 1px solid var(--line); }

@@ -1149,7 +1149,7 @@
       const parts = Object.entries(g).map(([k, v]) => ({ k, v })).sort((a, b) => b.v - a.v);
       const tot = parts.reduce((a, p) => a + p.v, 0);
       body = `<div class="fk-seg fin-pk"><button type="button" data-pkind="in" class="${fin.pkind === 'in' ? 'on in' : ''}">${t('Gelir')}</button><button type="button" data-pkind="out" class="${fin.pkind === 'out' ? 'on out' : ''}">${t('Gider')}</button></div>` + (curs.length > 1 ? `<div class="chips fin-curs">${curs.map(c => `<button type="button" class="chip${c === fin.pcur ? ' on' : ''}" data-pcur="${c}">${c}</button>`).join('')}</div>` : '')
-        + (parts.length ? `<div class="fin-chart">${fin.pcat ? `<button type="button" class="fin-back" data-pcat="">${icon('back')}${esc(fin.pcat)}</button>` : ''}${pieSvg(parts)}<b class="fin-pie-tot ${fin.pkind}">${money2(tot, fin.pcur)}</b></div>
+        + (parts.length ? `<div class="fin-chart">${fin.pcat ? `<button type="button" class="fin-back" data-pcat="">${icon('back')}${esc(fin.pcat)}</button>` : ''}<div class="fin-pie-w">${pieSvg(parts)}<b class="fin-pie-tot ${fin.pkind}">${money2(tot, fin.pcur)}</b></div></div>
           <div class="fin-legend">${parts.map((p, i) => `<button type="button" class="fl-r"${fin.pcat ? '' : ` data-pcat="${esc(p.k)}"`}><i style="background:${PIE[i % PIE.length]}"></i><span>${esc(p.k)}</span><small>${pct(Math.round(p.v / tot * 100))}</small><b>${money2(p.v, fin.pcur)}</b></button>`).join('')}</div>`
           : `<p class="fin-empty">${t('Veri yok.')}</p>`);
     } else if (fin.tab === 'ay') {
