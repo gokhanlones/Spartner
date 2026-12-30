@@ -1411,12 +1411,13 @@
     const fc = document.getElementById('finCards');
     if (fc) {
       const cards = [...fc.children], idx = Math.max(0, cards.findIndex(c => c.dataset.cacc === fin.acc));
-      fc.scrollLeft = idx * fc.clientWidth;
+      const step = () => cards[1] ? cards[1].offsetLeft - cards[0].offsetLeft : fc.clientWidth;
+      fc.scrollLeft = idx * step();
       let tm;
       fc.addEventListener('scroll', () => {
         clearTimeout(tm);
         tm = setTimeout(() => {
-          const c = cards[Math.round(fc.scrollLeft / fc.clientWidth)];
+          const c = cards[Math.round(fc.scrollLeft / step())];
           if (c && c.dataset.cacc !== fin.acc) { fin.acc = c.dataset.cacc; const y = window.scrollY; financePage(); window.scrollTo(0, y); }
         }, 140);
       }, { passive: true });
