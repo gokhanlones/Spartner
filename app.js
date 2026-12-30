@@ -1335,7 +1335,12 @@
       const cut = sc.cutDay, upTo = isoD(cut ? dayOf(fin.y, fin.m, cut) : new Date(fin.y, fin.m + 1, 0));
       const accs = finAccs(upTo), ca = finCur(accs);
       const perItems = all.filter(i => pkey(i.date, cut) === key);
-      const xs = perItems.filter(i => i.kind === fin.pkind && (!ca || accIdOf(i) === ca.id));
+      // Transfer: gönderen hesabın giderinde, alan hesabın gelirinde "Transfer" dilimi olarak görünür
+      const trs = !ca ? [] : perItems.filter(i => i.kind === 'tr' && (fin.pkind === 'out' ? i.rec.from === ca.id : i.rec.to === ca.id)).map(i => {
+        const other = accOf(fin.pkind === 'out' ? i.rec.to : i.rec.from);
+        return { kind: fin.pkind, rec: { subcategory: other ? other.name : '' }, cur: ca.cur, title: t('Transfer'), amount: fin.pkind === 'out' ? i.amount : (i.toAmt != null && i.toAmt !== '' ? +i.toAmt : i.amount) };
+      });
+      const xs = perItems.filter(i => i.kind === fin.pkind && (!ca || accIdOf(i) === ca.id)).concat(trs);
       const curs = ca ? [ca.cur] : [...new Set(xs.map(i => i.cur))];
       if (!curs.includes(fin.pcur)) fin.pcur = curs[0];
       const mine = xs.filter(i => (ca || i.cur === fin.pcur) && (!fin.pcat || i.title === fin.pcat));
