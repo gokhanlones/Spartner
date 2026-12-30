@@ -563,3 +563,6 @@ a.move.call { padding-right: 0; }
 
 .fin-ck { display: inline-flex; vertical-align: -2px; margin-right: 3px; color: var(--muted); }
 .fin-ck .i { width: 14px; height: 14px; }
+
+/* Ana sayfa: üst kısım ve belge kartı sabit, alttaki kartlar onun altından kayar */
+.home-fix { position: sticky; top: 0; z-index: 5; }

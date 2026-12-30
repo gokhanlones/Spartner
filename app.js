@@ -267,7 +267,6 @@
   const TABS = [
     { href: '', icon: 'home', label: t('Ana sayfa'), match: p => p === '' },
     { href: 'cv', icon: 'cv', label: 'CV', match: p => p === 'cv' || p === 'onyazi' },
-    { href: 'analiz', icon: 'chart', label: t('Analiz'), match: p => /^analiz$/.test(p) },
     { href: 'ayarlar', icon: 'gear', label: t('Ayarlar'), match: p => p === 'ayarlar' }
   ];
   function setHeader(title, showBack) {
@@ -316,6 +315,7 @@
     const last = contracts[0];
     const suff = latestSufficiency();
     $app.innerHTML = `
+      <div class="home-fix">
       <section class="hero">
         <div class="hero-top">
           <a href="#/g/genel" class="who" aria-label="${t('Profil')}">
@@ -336,23 +336,18 @@
             <span class="pill ${x.st.cls}">${x.st.cls === 'bad' ? t('{n} gün geçti', { n: Math.abs(x.st.left) }) : t('{n} gün', { n: x.st.left })}</span>
           </a>`).join('') : `<p class="muted small" style="margin:0">${docCount ? t('Tüm belgelerin geçerli.') : t('Henüz belge yok.')}</p>`}
       </section>
+      </div>
       <div class="tiles">
         ${tile('#/g/genel', 'user', t('Profil'), genelCount ? t('Kişisel, eğitim, dil') : t('Henüz eklenmedi'))}
         ${tile('#/g/belgeler', 'doc', t('Belgeler'), docCount ? t('{n} belge', { n: docCount }) + (docWarn ? t(' · {n} uyarı', { n: docWarn }) : '') : t('Henüz belge yok'))}
         ${tile('#/g/sozlesme', 'helmet', t('Deniz hizmeti'), last ? t('Son: {v}', { v: last.vesselName }) : t('Henüz sözleşme yok'))}
         ${tile('#/finans', 'wallet', t('Finans'), t('Maaş, harcama'))}
+        ${tile('#/analiz', 'chart', t('Analiz'), t('Rütbe, gemi tipi'))}
+        ${tile('#/hareketler', 'globe', t('Koleksiyon'), t('Ülke, liman'))}
       </div>
-      <div class="peek-space"></div>
-      <section class="peek" id="peek" aria-label="${t('Koleksiyon')}">
-        <div class="peek-head" id="peekHead"><span class="peek-grip"></span><h3>${t('Koleksiyon')}</h3>
-          <button type="button" class="peek-x" id="peekX" aria-label="${t('Kapat')}">${icon('x')}</button></div>
-        <div class="peek-body" id="mv"></div>
-      </section>
     `;
-    wirePeek();
     fitLine(document.getElementById('seaLine'));
     homePlaces(document.getElementById('heroPlaces'));
-    renderMoves(document.getElementById('mv'));
   }
   // Toplam deniz hizmeti tek satıra sığana kadar yazı küçülür
   function fitLine(el) {
@@ -376,28 +371,6 @@
       } catch (e) { /* veri yoksa sayılmaz */ }
     }));
     if (el.isConnected) el.textContent = ' · ' + t('{c} ülke · {p} liman', { c: cc.size, p: ports.size });
-  }
-  // Ana sayfada alttan ucu görünen Hareketler sayfası: yukarı çekince üst çubuğun altına kadar açılır, çarpıyla iner
-  function wirePeek() {
-    const pk = document.getElementById('peek'), head = document.getElementById('peekHead'), x = document.getElementById('peekX');
-    if (!pk) return;
-    const place = () => {
-      const top = document.querySelector('.topbar'), r = top ? top.getBoundingClientRect() : null;
-      pk.style.top = (r && r.height ? r.bottom : 0) + 'px';
-      pk.style.bottom = ($tabbar.hidden ? 0 : $tabbar.offsetHeight) + 'px';
-    };
-    place();
-    const setOpen = on => { place(); pk.classList.toggle('open', on); document.body.classList.toggle('peek-open', on); };
-    let y0 = null, moved = false;
-    head.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; moved = false; }, { passive: true });
-    head.addEventListener('touchmove', e => { if (y0 !== null && Math.abs(e.touches[0].clientY - y0) > 10) moved = true; }, { passive: true });
-    head.addEventListener('touchend', e => {
-      if (y0 === null) return;
-      const dy = e.changedTouches[0].clientY - y0; y0 = null;
-      if (dy < -30) setOpen(true); else if (dy > 30) setOpen(false);
-    });
-    head.addEventListener('click', e => { if (moved || e.target.closest('.peek-x')) return; setOpen(!pk.classList.contains('open')); });
-    x.addEventListener('click', e => { e.stopPropagation(); setOpen(false); });
   }
   function tile(href, ic, title, meta) {
     return `<a class="tile" href="${href}">${icon(ic)}<span><b>${esc(title)}</b><small>${esc(meta)}</small></span></a>`;
@@ -1055,7 +1028,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   function movesPage() {
-    setHeader(t('Koleksiyon'));
+    setHeader(t('Koleksiyon'), true);
     $app.innerHTML = '<div id="mv"></div>';
     renderMoves(document.getElementById('mv'));
   }
