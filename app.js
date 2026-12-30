@@ -1133,7 +1133,10 @@
     ];
   }
   function sumBy(items) {
-    const s = {}; items.forEach(i => { if (i.kind === 'tr') return; s[i.cur] = s[i.cur] || { in: 0, out: 0 }; s[i.cur][i.kind] += i.amount; }); return s;
+    // Transfer: gönderen hesabın para biriminde gider, alan hesabın para biriminde gelir sayılır
+    const s = {}, add = (cur, k, v) => { if (!cur) return; s[cur] = s[cur] || { in: 0, out: 0 }; s[cur][k] += v || 0; };
+    items.forEach(i => { if (i.kind === 'tr') { add(i.cur, 'out', i.amount); add(i.toCur || i.cur, 'in', i.toAmt != null && i.toAmt !== '' ? +i.toAmt : i.amount); } else add(i.cur, i.kind, i.amount); });
+    return s;
   }
   const curLines = (s, f, cls) => { const k = Object.keys(s); return k.length ? k.map(c => `<b class="${cls}">${money2(f(s[c]), c)}</b>`).join('') : `<b class="${cls}">${money2(0)}</b>`; };
   function totRow(s, labels) {
