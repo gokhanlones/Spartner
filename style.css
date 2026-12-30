@@ -253,7 +253,7 @@ tr.pg-gap td::before { content: ''; position: absolute; top: 0; bottom: 0; left:
 .cv dd { margin: 0; }
 
 /* Alt menü */
-.tabbar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 6px 8px calc(10px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); z-index: 11; }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 6px 8px calc(10px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); z-index: 11; }
 .tabbar[hidden] { display: none; }
 .tabbar a { min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 11px; font-weight: 500; }
 .tabbar a.on { color: var(--navy); font-weight: 700; }
