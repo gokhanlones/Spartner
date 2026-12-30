@@ -1067,7 +1067,18 @@
   }
   // Ücretsiz: tek kontrat (aktif olan, yoksa en yenisi). Diğer kontratlar aylık küçük bir ücretle açılır.
   const finPlus = () => !!(db.settings && db.settings.finPlus);
-  function finFreeId() { const cs = sorted('contract'); const a = cs.find(c => !c.endDate || parseDate(c.endDate) >= today()) || cs[0]; return a ? a.id : ''; }
+  // Ücretsiz kontrat: Finans ilk açıldığında seçili olan kontrat; bir kez sabitlenir, sonraki kontratlar ücretli
+  function finFreeId() {
+    const f = db.settings && db.settings.finFree;
+    if (f && db.sections.contract.some(c => c.id === f)) return f;
+    const cs = sorted('contract'); const a = cs.find(c => !c.endDate || parseDate(c.endDate) >= today()) || cs[0]; return a ? a.id : '';
+  }
+  function finFixFree() {
+    db.settings = db.settings || {};
+    const f = db.settings.finFree;
+    if (f && db.sections.contract.some(c => c.id === f)) return;
+    const id = finFreeId(); if (id) { db.settings.finFree = id; save(); }
+  }
   // İlk kontrat ücretsiz; diğer her kontratın Finans'ı tek seferlik 0,99 € ile açılır
   const finPaid = () => (db.settings && db.settings.finPaid) || [];
   const finOpen = id => finPlus() || id === finFreeId() || finPaid().includes(id);
@@ -1132,6 +1143,7 @@
   function financePage() {
     setHeader(t('Finans'), true);
     finCats();
+    finFixFree();
     const months = LANG === 'en' ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] : ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
     const days = LANG === 'en' ? ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] : ['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'];
     const sc = selContract();
