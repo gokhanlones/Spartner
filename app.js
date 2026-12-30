@@ -1219,7 +1219,7 @@
         const key = `${fin.y}-${String(m + 1).padStart(2, '0')}`;
         const it = yearItems.filter(i => i.date.slice(0, 7) === key); if (!it.length) continue;
         const s = sumBy(it), cs = Object.keys(s);
-        rows.push(`<a class="fm-r" href="#/finans" data-mon="${m}"><b>${months[m]}</b><span class="in">${cs.map(c => money2(s[c].in, c)).join('<br>')}</span><span class="out">${cs.map(c => money2(s[c].out, c)).join('<br>')}<small>${cs.map(c => money2(s[c].in - s[c].out, c)).join('<br>')}</small></span></a>`);
+        rows.push(`<a class="fm-r" href="#/finans" data-mon="${m}"><b>${months[m]}</b><span class="in">${cs.map(c => money2(s[c].in, c)).join('<br>')}</span><span class="out">${cs.map(c => money2(s[c].out, c)).join('<br>')}</span><span>${cs.map(c => money2(s[c].in - s[c].out, c)).join('<br>')}</span></a>`);
       }
       body = totRow(sumBy(yearItems)) + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
     } else {
