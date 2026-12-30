@@ -1065,6 +1065,14 @@
       sheet.querySelector('#fpGo').onclick = () => { db.settings.finPlus = true; save(); hideSheet(after); };
     }, true);
   }
+  // Hesaplar (dolar, lira, euro...) ve hesaplar arası transferler; kullanıcı hesabı kendisi açar
+  function finStore() {
+    db.fin = db.fin || {};
+    if (!db.fin.accounts || !db.fin.accounts.length) db.fin.accounts = [{ id: 'a-usd', name: 'Dolar', cur: 'USD' }];
+    db.fin.transfers = db.fin.transfers || [];
+    return db.fin;
+  }
+  const accOf = id => finStore().accounts.find(a => a.id === id);
   // Gider kategorileri ve alt kategorileri; kullanıcı istediği kadar ekler
   function finCats(kind) {
     if (kind === 'in') {
@@ -1096,11 +1104,12 @@
     const mine = x => x.contractId ? x.contractId === c.id : (x.date || '') >= s && (x.date || '') <= e;
     return [
       ...db.sections.payment.filter(p => p.contractId === c.id).map(p => ({ kind: 'in', rec: p, date: p.date || '', amount: p.amount || 0, cur: p.currency || 'USD', title: p.category || t('Maaş'), sub: [p.subcategory, p.note].filter(Boolean).join(' · ') })),
-      ...db.sections.expense.filter(mine).map(x => ({ kind: 'out', rec: x, date: x.date || '', amount: x.amount || 0, cur: x.currency || 'USD', title: x.category || t('Diğer'), sub: [x.subcategory, x.note].filter(Boolean).join(' · ') }))
+      ...db.sections.expense.filter(mine).map(x => ({ kind: 'out', rec: x, date: x.date || '', amount: x.amount || 0, cur: x.currency || 'USD', title: x.category || t('Diğer'), sub: [x.subcategory, x.note].filter(Boolean).join(' · ') })),
+      ...finStore().transfers.filter(r => r.contractId === c.id).map(r => { const fa = accOf(r.from), ta = accOf(r.to); return { kind: 'tr', rec: r, date: r.date || '', amount: r.amount || 0, cur: fa ? fa.cur : '', title: t('Transfer'), sub: [`${fa ? fa.name : '–'} → ${ta ? ta.name : '–'}`, r.note].filter(Boolean).join(' · '), toAmt: r.toAmount, toCur: ta ? ta.cur : '' }; })
     ];
   }
   function sumBy(items) {
-    const s = {}; items.forEach(i => { s[i.cur] = s[i.cur] || { in: 0, out: 0 }; s[i.cur][i.kind] += i.amount; }); return s;
+    const s = {}; items.forEach(i => { if (i.kind === 'tr') return; s[i.cur] = s[i.cur] || { in: 0, out: 0 }; s[i.cur][i.kind] += i.amount; }); return s;
   }
   const curLines = (s, f, cls) => { const k = Object.keys(s); return k.length ? k.map(c => `<b class="${cls}">${money2(f(s[c]), c)}</b>`).join('') : `<b class="${cls}">${money2(0)}</b>`; };
   function totRow(s, labels) {
@@ -1120,7 +1129,7 @@
     }
     const all = sc ? finItems(sc) : [];
     const locked = sc && !finOpen(sc.id);
-    const tabs = [['gun', t('Gün')], ['ay', t('Ay')], ['grafik', t('Grafik')], ['kontrat', t('Kontrat')]];
+    const tabs = [['gun', t('Gün')], ['ay', t('Ay')], ['grafik', t('Grafik')], ['hesap', t('Hesap')], ['kontrat', t('Kontrat')]];
     let nav = '', body = '';
     if (fin.tab !== 'kontrat' && (!sc || locked)) {
       body = !sc ? `<p class="fin-empty">${t('Veri yok.')}</p>`
@@ -1135,7 +1144,7 @@
         const inS = Object.keys(s).filter(c => s[c].in).map(c => money2(s[c].in, c)).join('<br>');
         const outS = Object.keys(s).filter(c => s[c].out).map(c => money2(s[c].out, c)).join('<br>');
         return `<section class="fd"><div class="fd-h"><b>${String(dd.getDate()).padStart(2, '0')}</b><i>${days[dd.getDay()]}</i><small>${String(dd.getMonth() + 1).padStart(2, '0')}.${dd.getFullYear()}</small><span class="in">${inS}</span><span class="out">${outS}</span></div>`
-          + byDay[d].map(i => `<a class="fd-r" href="#/finans" data-k="${i.kind}" data-id="${esc(i.rec.id)}"><span class="fd-c">${esc(i.title)}</span><span class="fd-n">${esc(i.sub)}</span><b class="${i.kind}">${money2(i.amount, i.cur)}</b></a>`).join('') + `</section>`;
+          + byDay[d].map(i => `<a class="fd-r" href="#/finans" data-k="${i.kind}" data-id="${esc(i.rec.id)}"><span class="fd-c">${esc(i.title)}</span><span class="fd-n">${esc(i.sub)}</span><b class="${i.kind}">${i.kind === 'tr' ? `${money2(i.amount, i.cur)}<small>${money2(i.toAmt, i.toCur)}</small>` : money2(i.amount, i.cur)}</b></a>`).join('') + `</section>`;
       }).join('') : `<p class="fin-empty">${t('Veri yok.')}</p>`);
     } else if (fin.tab === 'grafik') {
       nav = `${months[fin.m]} ${fin.y}`;
@@ -1152,6 +1161,16 @@
         + (parts.length ? `<div class="fin-chart">${fin.pcat ? `<button type="button" class="fin-back" data-pcat="">${icon('back')}${esc(fin.pcat)}</button>` : ''}<div class="fin-pie-w">${pieSvg(parts)}<b class="fin-pie-tot ${fin.pkind}">${money2(tot, fin.pcur)}</b></div></div>
           <div class="fin-legend">${parts.map((p, i) => `<button type="button" class="fl-r"${fin.pcat ? '' : ` data-pcat="${esc(p.k)}"`}><i style="background:${PIE[i % PIE.length]}"></i><span>${esc(p.k)}</span><small>${pct(Math.round(p.v / tot * 100))}</small><b>${money2(p.v, fin.pcur)}</b></button>`).join('')}</div>`
           : `<p class="fin-empty">${t('Veri yok.')}</p>`);
+    } else if (fin.tab === 'hesap') {
+      // Seçili kontrattaki hareketlere göre hesap bakiyeleri
+      const bal = {}; finStore().accounts.forEach(a => bal[a.id] = 0);
+      all.forEach(i => {
+        const r = i.rec;
+        if (i.kind === 'tr') { if (r.from in bal) bal[r.from] -= r.amount || 0; if (r.to in bal) bal[r.to] += r.toAmount || 0; }
+        else if (r.accountId in bal) bal[r.accountId] += i.kind === 'in' ? i.amount : -i.amount;
+      });
+      body = finStore().accounts.map(a => `<div class="fk-r"><span><b>${esc(a.name)}</b><small>${a.cur}</small></span><span class="fin-r"><b class="${bal[a.id] < 0 ? 'out' : 'in'}">${money2(bal[a.id], a.cur)}</b></span></div>`).join('')
+        + `<button type="button" class="btn ghost wide fin-addacc" id="accAdd">${t('Hesap ekle')}</button>`;
     } else if (fin.tab === 'ay') {
       nav = String(fin.y);
       const yearItems = all.filter(i => i.date.slice(0, 4) === String(fin.y));
@@ -1180,7 +1199,7 @@
     }
     $app.innerHTML = `<div class="fin-top">${nav ? `<div class="fin-nav"><button type="button" class="fin-arr" data-step="-1" aria-label="‹">${icon('back')}</button><b>${nav}</b><button type="button" class="fin-arr" data-step="1" aria-label="›">${icon('fwd')}</button></div>` : ''}
       <div class="fin-tabs">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${fin.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-      ${body}${fin.tab !== 'kontrat' && sc && !locked ? `<button type="button" class="fab" id="finAdd" aria-label="${t('Yeni kayıt')}">${icon('plus')}</button>` : ''}`;
+      ${body}${!['kontrat', 'hesap'].includes(fin.tab) && sc && !locked ? `<button type="button" class="fab" id="finAdd" aria-label="${t('Yeni kayıt')}">${icon('plus')}</button>` : ''}`;
 
     $app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { fin.tab = b.dataset.tab; fin.pcat = ''; financePage(); });
     $app.querySelectorAll('[data-pcat]').forEach(b => b.onclick = () => { fin.pcat = b.dataset.pcat; financePage(); });
@@ -1194,39 +1213,63 @@
     $app.querySelectorAll('[data-mon]').forEach(a => a.onclick = e => { e.preventDefault(); fin.m = +a.dataset.mon; fin.tab = 'gun'; financePage(); });
     $app.querySelectorAll('[data-lock]').forEach(a => a.onclick = e => { e.preventDefault(); finPlusSheet(() => financePage()); });
     $app.querySelectorAll('[data-wage]').forEach(a => a.onclick = e => { e.preventDefault(); wageSheet(db.sections.contract.find(c => c.id === a.dataset.wage)); });
-    $app.querySelectorAll('.fd-r').forEach(a => a.onclick = e => { e.preventDefault(); const sk = a.dataset.k === 'in' ? 'payment' : 'expense'; finSheet(a.dataset.k, db.sections[sk].find(r => r.id === a.dataset.id)); });
+    $app.querySelectorAll('.fd-r').forEach(a => a.onclick = e => { e.preventDefault(); const k = a.dataset.k, list = k === 'tr' ? finStore().transfers : db.sections[k === 'in' ? 'payment' : 'expense']; finSheet(k, list.find(r => r.id === a.dataset.id)); });
+    const aa = document.getElementById('accAdd'); if (aa) aa.onclick = () => accSheet(() => financePage());
     const fa = document.getElementById('finAdd'); if (fa) fa.onclick = () => finSheet('in');
   }
-  // Gelir / gider ekleme: etiket solda, değer sağda; kontrat, kategori ve para birimi düğmeyle seçilir
+  // Gelir / gider / transfer: etiket solda, değer sağda; hesap, kategori ve alt kategori düğmeyle seçilir, yenisi + ile eklenir
   function finSheet(kind, rec) {
-    const sc = selContract();
+    const sc = selContract(), fs = finStore();
+    const defAcc = (rec && (rec.accountId || rec.from)) || (fs.accounts.find(a => a.cur === (sc && sc.wageCurrency)) || fs.accounts[0]).id;
     const st = {
       kind, date: rec ? rec.date : new Date().toISOString().slice(0, 10), amount: rec ? rec.amount : '', note: rec ? rec.note || '' : '',
-      contractId: rec && rec.contractId || (sc && sc.id) || '', category: rec ? rec.category || (kind === 'in' ? 'Maaş' : '') : (kind === 'in' ? 'Maaş' : ''), sub: rec && rec.subcategory || '', adding: '',
-      currency: rec ? rec.currency || 'USD' : (sc && sc.wageCurrency) || 'USD'
+      contractId: rec && rec.contractId || (sc && sc.id) || '', acc: defAcc, to: rec && rec.to || '', rate: rec && rec.rate || '',
+      category: rec ? rec.category || (kind === 'in' ? 'Maaş' : '') : (kind === 'in' ? 'Maaş' : ''), sub: rec && rec.subcategory || '', adding: '', newText: ''
     };
-    const chips = (list, val, attr) => list.map(([v, l, lk]) => `<button type="button" class="chip${v === val ? ' on' : ''}${lk ? ' lk' : ''}" data-${attr}="${esc(v)}">${lk ? icon('lock') : ''}${esc(l)}</button>`).join('');
+    const chips = (list, val, attr) => list.map(([v, l]) => `<button type="button" class="chip${v === val ? ' on' : ''}" data-${attr}="${esc(v)}">${esc(l)}</button>`).join('');
+    const accChips = (val, attr) => chips(fs.accounts.map(a => [a.id, `${a.name} · ${a.cur}`]), val, attr);
+    const addBox = w => st.adding === w ? `<span class="chip-add"><input type="text" id="fNew" placeholder="${w === 'cat' ? t('Kategori') : t('Alt kategori')}"><button type="button" class="chip on" id="fNewOk">${t('Ekle')}</button></span>` : `<button type="button" class="chip plus" data-add="${w}">+</button>`;
     const render = sheet => {
+      const fa = accOf(st.acc), ta = accOf(st.to), diff = fa && ta && fa.cur !== ta.cur;
+      let mid;
+      if (st.kind === 'tr') {
+        const res = diff ? Number(st.amount) * Number(st.rate) : Number(st.amount);
+        mid = `<div class="fl"><span>${t('Kimden')}</span><div class="chips">${accChips(st.acc, 'acc')}</div></div>
+          <div class="fl"><span>${t('Kime')}</span><div class="chips">${accChips(st.to, 'to')}<button type="button" class="chip plus" data-newacc="1">+</button></div></div>
+          <label class="fl"><span>${t('Tutar')}${fa ? ` <small>${fa.cur}</small>` : ''}</span><input type="number" id="fAmt" min="0" step="0.01" inputmode="decimal" value="${st.amount ?? ''}"></label>
+          ${diff ? `<label class="fl"><span>${t('Kur')} <small>1 ${fa.cur} =</small></span><input type="number" id="fRate" min="0" step="0.0001" inputmode="decimal" value="${st.rate ?? ''}"></label>` : ''}
+          ${ta && res ? `<p class="fin-res">${money2(res, ta.cur)}</p>` : ''}`;
+      } else {
+        const cats = finCats(st.kind), cat = cats.find(c => c.name === st.category);
+        mid = `<div class="fl"><span>${t('Hesap')}</span><div class="chips">${accChips(st.acc, 'acc')}<button type="button" class="chip plus" data-newacc="1">+</button></div></div>
+          <div class="fl"><span>${t('Kategori')}</span><div class="chips">${chips(cats.map(c => [c.name, t(c.name)]), st.category, 'cat')}${addBox('cat')}</div></div>
+          ${cat ? `<div class="fl"><span>${t('Alt kategori')}</span><div class="chips">${chips(cat.subs.map(x => [x, x]), st.sub, 'sub')}${addBox('sub')}</div></div>` : ''}
+          <label class="fl"><span>${t('Tutar')}${fa ? ` <small>${fa.cur}</small>` : ''}</span><input type="number" id="fAmt" min="0" step="0.01" inputmode="decimal" value="${st.amount ?? ''}"></label>`;
+      }
       sheet.querySelector('#finForm').innerHTML = `
-        <div class="fk-seg">${rec ? '' : `<button type="button" data-kind="in" class="${st.kind === 'in' ? 'on in' : ''}">${t('Gelir')}</button><button type="button" data-kind="out" class="${st.kind === 'out' ? 'on out' : ''}">${t('Gider')}</button>`}</div>
+        <div class="fk-seg">${rec ? '' : [['in', t('Gelir')], ['out', t('Gider')], ['tr', t('Transfer')]].map(([k, l]) => `<button type="button" data-kind="${k}" class="${st.kind === k ? 'on ' + k : ''}">${l}</button>`).join('')}</div>
         <label class="fl"><span>${t('Tarih')}</span><input type="date" id="fDate" value="${esc(st.date)}"></label>
-        ${(() => {
-          const cats = finCats(st.kind), cat = cats.find(c => c.name === st.category);
-          const addBox = w => st.adding === w ? `<span class="chip-add"><input type="text" id="fNew" placeholder="${w === 'cat' ? t('Kategori') : t('Alt kategori')}"><button type="button" class="chip on" id="fNewOk">${t('Ekle')}</button></span>` : `<button type="button" class="chip plus" data-add="${w}">+</button>`;
-          return `<div class="fl"><span>${t('Kategori')}</span><div class="chips">${chips(cats.map(c => [c.name, t(c.name)]), st.category, 'cat')}${addBox('cat')}</div></div>`
-            + (cat ? `<div class="fl"><span>${t('Alt kategori')}</span><div class="chips">${chips(cat.subs.map(x => [x, x]), st.sub, 'sub')}${addBox('sub')}</div></div>` : '');
-        })()}
-        <label class="fl"><span>${t('Tutar')}</span><input type="number" id="fAmt" min="0" step="0.01" inputmode="decimal" value="${st.amount ?? ''}"></label>
-        <div class="fl"><span>${t('Para birimi')}</span><div class="chips">${chips(['USD', 'EUR', 'TRY', 'GBP'].map(c => [c, c]), st.currency, 'cur')}</div></div>
+        ${mid}
         <label class="fl"><span>${t('Not')}</span><input type="text" id="fNote" value="${esc(st.note)}"></label>
         <div class="actions"><button type="button" class="btn wide" id="fOk">${t('Kaydet')}</button>${rec ? `<button type="button" class="btn ghost wide" id="fDel">${t('Sil')}</button>` : ''}</div>`;
     };
-    const keep = sheet => { const nw = sheet.querySelector('#fNew'); if (nw) st.newText = nw.value; st.date = sheet.querySelector('#fDate').value; st.amount = sheet.querySelector('#fAmt').value; st.note = sheet.querySelector('#fNote').value; };
-    showSheet(rec ? (kind === 'in' ? t('Gelir') : t('Gider')) : t('Yeni kayıt'), `<div id="finForm"></div>`, sheet => {
+    const keep = sheet => {
+      const v = id => { const el = sheet.querySelector(id); return el ? el.value : null; };
+      if (v('#fNew') !== null) st.newText = v('#fNew');
+      st.date = v('#fDate'); st.note = v('#fNote');
+      if (v('#fAmt') !== null) st.amount = v('#fAmt');
+      if (v('#fRate') !== null) st.rate = v('#fRate');
+    };
+    const title = rec ? { in: t('Gelir'), out: t('Gider'), tr: t('Transfer') }[kind] : t('Yeni kayıt');
+    showSheet(title, `<div id="finForm"></div>`, sheet => {
       render(sheet);
+      sheet.addEventListener('input', e => { if (st.kind === 'tr' && (e.target.id === 'fAmt' || e.target.id === 'fRate')) { keep(sheet); const p = sheet.querySelector('.fin-res'); const fa = accOf(st.acc), ta = accOf(st.to); if (ta) { const res = fa && fa.cur !== ta.cur ? Number(st.amount) * Number(st.rate) : Number(st.amount); if (p) p.textContent = money2(res, ta.cur); else if (res) render(sheet); } } });
       sheet.onclick = e => {
         const b = e.target.closest('button'); if (!b) return;
         if (b.dataset.kind) { keep(sheet); if (st.kind !== b.dataset.kind) { st.category = b.dataset.kind === 'in' ? 'Maaş' : ''; st.sub = ''; } st.kind = b.dataset.kind; st.adding = ''; render(sheet); }
+        else if (b.dataset.acc) { keep(sheet); st.acc = b.dataset.acc; if (st.to === st.acc) st.to = ''; render(sheet); }
+        else if (b.dataset.to) { keep(sheet); if (b.dataset.to !== st.acc) st.to = b.dataset.to; render(sheet); }
+        else if (b.dataset.newacc) { accSheet(() => finSheet(st.kind, rec)); }
         else if (b.dataset.cat) { keep(sheet); if (st.category !== b.dataset.cat) st.sub = ''; st.category = b.dataset.cat; st.adding = ''; render(sheet); }
         else if (b.dataset.sub) { keep(sheet); st.sub = st.sub === b.dataset.sub ? '' : b.dataset.sub; st.adding = ''; render(sheet); }
         else if (b.dataset.add) { keep(sheet); st.adding = b.dataset.add; render(sheet); const nw = sheet.querySelector('#fNew'); if (nw) nw.focus(); }
@@ -1238,24 +1281,44 @@
             save();
           }
           st.adding = ''; st.newText = ''; render(sheet);
-        }
-        else if (b.dataset.cur) { keep(sheet); st.currency = b.dataset.cur; render(sheet); }
-        else if (b.id === 'fDel') {
-          const sk = kind === 'in' ? 'payment' : 'expense';
-          db.sections[sk] = db.sections[sk].filter(r => r.id !== rec.id); save(); hideSheet(() => financePage());
+        } else if (b.id === 'fDel') {
+          if (kind === 'tr') fs.transfers = fs.transfers.filter(r => r.id !== rec.id);
+          else { const sk = kind === 'in' ? 'payment' : 'expense'; db.sections[sk] = db.sections[sk].filter(r => r.id !== rec.id); }
+          save(); hideSheet(() => financePage());
         } else if (b.id === 'fOk') {
           keep(sheet);
-          const amt = Number(st.amount);
-          const miss = [!st.date && t('Tarih'), !st.category && t('Kategori'), !amt && t('Tutar')].filter(Boolean);
-          if (miss.length) { toast(t('Doldurulması gereken alan: {f}', { f: miss.join(', ') })); return; }
-          const sk = st.kind === 'in' ? 'payment' : 'expense';
+          const amt = Number(st.amount), fa = accOf(st.acc), ta = accOf(st.to), diff = fa && ta && fa.cur !== ta.cur;
+          const miss = st.kind === 'tr'
+            ? [!st.date && t('Tarih'), !st.to && t('Kime'), !amt && t('Tutar'), diff && !Number(st.rate) && t('Kur')]
+            : [!st.date && t('Tarih'), !st.category && t('Kategori'), !amt && t('Tutar')];
+          if (miss.filter(Boolean).length) { toast(t('Doldurulması gereken alan: {f}', { f: miss.filter(Boolean).join(', ') })); return; }
           const out = rec ? rec : { id: uid(), createdAt: Date.now() };
-          Object.assign(out, { date: st.date, amount: amt, currency: st.currency, note: st.note });
-          out.contractId = st.contractId; out.category = st.category; out.subcategory = st.sub || '';
-          if (!rec) db.sections[sk].push(out);
-          const [y, m] = st.date.split('-'); fin.y = +y; fin.m = +m - 1; if (fin.tab === 'kontrat') fin.tab = 'gun';
+          Object.assign(out, { date: st.date, amount: amt, note: st.note, contractId: st.contractId });
+          if (st.kind === 'tr') {
+            Object.assign(out, { from: st.acc, to: st.to, rate: diff ? Number(st.rate) : 1, toAmount: diff ? amt * Number(st.rate) : amt });
+            if (!rec) fs.transfers.push(out);
+          } else {
+            Object.assign(out, { accountId: st.acc, currency: fa ? fa.cur : 'USD', category: st.category, subcategory: st.sub || '' });
+            if (!rec) db.sections[st.kind === 'in' ? 'payment' : 'expense'].push(out);
+          }
+          const [y, m] = st.date.split('-'); fin.y = +y; fin.m = +m - 1; if (fin.tab === 'kontrat' || fin.tab === 'hesap') fin.tab = 'gun';
           save(); hideSheet(() => financePage());
         }
+      };
+    }, true);
+  }
+  function accSheet(after) {
+    let cur = 'USD';
+    const segs = () => ['USD', 'EUR', 'TRY', 'GBP'].map(x => `<button type="button" class="chip${x === cur ? ' on' : ''}" data-acur="${x}">${x}</button>`).join('');
+    showSheet(t('Hesap ekle'), `<label class="fl"><span>${t('Ad')}</span><input type="text" id="accName"></label>
+      <div class="fl"><span>${t('Para birimi')}</span><div class="chips" id="accCur">${segs()}</div></div>
+      <div class="actions"><button type="button" class="btn wide" id="accOk">${t('Kaydet')}</button></div>`, sheet => {
+      const box = sheet.querySelector('#accCur');
+      box.onclick = e => { const b = e.target.closest('[data-acur]'); if (b) { cur = b.dataset.acur; box.innerHTML = segs(); } };
+      sheet.querySelector('#accOk').onclick = () => {
+        const name = sheet.querySelector('#accName').value.trim();
+        if (!name) { toast(t('Doldurulması gereken alan: {f}', { f: t('Ad') })); return; }
+        finStore().accounts.push({ id: uid(), name, cur }); save(); hideSheet(after);
       };
     }, true);
   }
