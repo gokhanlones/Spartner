@@ -1238,7 +1238,7 @@
           <div class="fl"><span>${t('Kime')}</span><div class="chips">${accChips(st.to, 'to')}<button type="button" class="chip plus" data-newacc="1">+</button></div></div>
           <label class="fl"><span>${t('Tutar')}${fa ? ` <small>${fa.cur}</small>` : ''}</span><input type="number" id="fAmt" min="0" step="0.01" inputmode="decimal" value="${st.amount ?? ''}"></label>
           ${diff ? `<label class="fl"><span>${t('Kur')} <small>1 ${fa.cur} =</small></span><input type="number" id="fRate" min="0" step="0.0001" inputmode="decimal" value="${st.rate ?? ''}"></label>` : ''}
-          ${ta && res ? `<p class="fin-res">${money2(res, ta.cur)}</p>` : ''}`;
+          ${ta ? `<p class="fin-res">${res ? money2(res, ta.cur) : ''}</p>` : ''}`;
       } else {
         const cats = finCats(st.kind), cat = cats.find(c => c.name === st.category);
         mid = `<div class="fl"><span>${t('Hesap')}</span><div class="chips">${accChips(st.acc, 'acc')}<button type="button" class="chip plus" data-newacc="1">+</button></div></div>
@@ -1263,7 +1263,7 @@
     const title = rec ? { in: t('Gelir'), out: t('Gider'), tr: t('Transfer') }[kind] : t('Yeni kayıt');
     showSheet(title, `<div id="finForm"></div>`, sheet => {
       render(sheet);
-      sheet.addEventListener('input', e => { if (st.kind === 'tr' && (e.target.id === 'fAmt' || e.target.id === 'fRate')) { keep(sheet); const p = sheet.querySelector('.fin-res'); const fa = accOf(st.acc), ta = accOf(st.to); if (ta) { const res = fa && fa.cur !== ta.cur ? Number(st.amount) * Number(st.rate) : Number(st.amount); if (p) p.textContent = money2(res, ta.cur); else if (res) render(sheet); } } });
+      sheet.addEventListener('input', e => { if (st.kind === 'tr' && (e.target.id === 'fAmt' || e.target.id === 'fRate')) { keep(sheet); const p = sheet.querySelector('.fin-res'); const fa = accOf(st.acc), ta = accOf(st.to); if (ta) { const res = fa && fa.cur !== ta.cur ? Number(st.amount) * Number(st.rate) : Number(st.amount); if (p) p.textContent = res ? money2(res, ta.cur) : ''; } } });
       sheet.onclick = e => {
         const b = e.target.closest('button'); if (!b) return;
         if (b.dataset.kind) { keep(sheet); if (st.kind !== b.dataset.kind) { st.category = b.dataset.kind === 'in' ? 'Maaş' : ''; st.sub = ''; } st.kind = b.dataset.kind; st.adding = ''; render(sheet); }
