@@ -1510,11 +1510,15 @@
             const n = st.kind === 'out' && !rec && fa && fa.type === 'card' && st.inst > 1 ? st.inst : 1;
             if (n > 1) {
               // Kart taksiti: ana tutar aylara bölünür, her taksit alışveriş gününde sonraki aylara düşer
-              const gid = uid(), d0 = parseDate(st.date), per = v => Math.floor(v / n * 100) / 100;
+              // Kartın kesim günü varsa ilk taksit alışverişten sonraki ilk ekstreye, sonrakiler her ayın kesim gününe düşer
+              const gid = uid(), per = v => Math.floor(v / n * 100) / 100;
+              let d0 = parseDate(st.date);
+              if (fa.cutDay) { const c = dayOf(d0.getFullYear(), d0.getMonth(), fa.cutDay); d0 = d0 > c ? dayOf(d0.getFullYear(), d0.getMonth() + 1, fa.cutDay) : c; }
+              const day = fa.cutDay ? Number(fa.cutDay) : d0.getDate();
               for (let k = 0; k < n; k++) {
                 const last = k === n - 1, part = v => last ? Math.round((v - per(v) * (n - 1)) * 100) / 100 : per(v);
-                const ds = isoD(dayOf(d0.getFullYear(), d0.getMonth() + k, d0.getDate()));
-                const x = Object.assign({}, out, { id: k ? uid() : out.id, date: ds, amount: part(out.amount), contractId: (contractFor(ds) || {}).id || st.contractId, inst: { id: gid, k: k + 1, n, total: out.paidCur ? out.paidAmount : out.amount } });
+                const ds = isoD(dayOf(d0.getFullYear(), d0.getMonth() + k, day));
+                const x = Object.assign({}, out, { id: k ? uid() : out.id, date: ds, amount: part(out.amount), contractId: (contractFor(ds) || {}).id || st.contractId, inst: { id: gid, k: k + 1, n, total: out.paidCur ? out.paidAmount : out.amount, buy: st.date } });
                 if (out.paidCur) x.paidAmount = part(out.paidAmount);
                 db.sections.expense.push(x);
               }
