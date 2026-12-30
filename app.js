@@ -1256,10 +1256,14 @@
   }
   // Toplam satırındaki tutar: kart satırları kart ikonuyla gösterilir
   const mk = (v, k) => { if (!k.startsWith('card:')) return money2(v, k); const a = accOf(k.slice(5)); return `<span class="fin-ck">${icon('card')}</span>${money2(v, a ? a.cur : 'USD')}`; };
-  const curLines = (s, f, cls) => { const k = Object.keys(s); return k.length ? k.map(c => `<b class="${cls}">${mk(f(s[c]), c)}</b>`).join('') : `<b class="${cls}">${money2(0)}</b>`; };
+  const curLines = (s, f, cls) => { const k = Object.keys(s); return k.length ? k.map(c => `<b class="${cls}">${mk(f(s[c], c), c)}</b>`).join('') : `<b class="${cls}">${money2(0)}</b>`; };
   function totRow(s, labels) {
     labels = labels || [t('Gelir'), t('Gider'), t('Toplam')];
-    return `<div class="fin-tot"><div><small>${labels[0]}</small>${curLines(s, v => v.in, 'in')}</div><div><small>${labels[1]}</small>${curLines(s, v => v.out, 'out')}</div><div><small>${labels[2]}</small>${curLines(s, v => v.in - v.out, '')}</div></div>`;
+    // Kart satırı: Gelir yerine limit, Toplam yerine kullanılabilir limit (limit − kart borcu)
+    s = Object.assign({}, s);
+    finStore().accounts.filter(a => a.type === 'card' && a.limit).forEach(a => { if (!s['card:' + a.id]) s['card:' + a.id] = { in: 0, out: 0 }; });
+    const lim = k => { const a = k.startsWith('card:') && accOf(k.slice(5)); return a && a.limit ? a : null; };
+    return `<div class="fin-tot"><div><small>${labels[0]}</small>${curLines(s, (v, k) => lim(k) ? Number(lim(k).limit) : v.in, 'in')}</div><div><small>${labels[1]}</small>${curLines(s, v => v.out, 'out')}</div><div><small>${labels[2]}</small>${curLines(s, (v, k) => lim(k) ? Number(lim(k).limit) + accBal(lim(k).id) : v.in - v.out, '')}</div></div>`;
   }
   function financePage() {
     setHeader(t('Finans'), true);
