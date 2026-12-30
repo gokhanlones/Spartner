@@ -1255,6 +1255,13 @@
       ...finStore().transfers.filter(own).map(r => { const fa = accOf(r.from), ta = accOf(r.to); return { kind: 'tr', rec: r, date: r.date || '', amount: r.amount || 0, cur: fa ? fa.cur : '', title: t('Transfer'), sub: [`${fa ? fa.name : '–'} → ${ta ? ta.name : '–'}`, r.note].filter(Boolean).join(' · '), toAmt: r.toAmount, toCur: ta ? ta.cur : '' }; })
     ];
   }
+  // Bütün kayıtlar tarihe göre; Finans'ı kilitli kontratların dönemine düşenler hariç
+  function finAllItems() {
+    const locked = db.sections.contract.filter(c => !finOpen(c.id));
+    return finItems({ startDate: '0000', endDate: '9999' }, true).filter(i => !locked.some(c => (c.startDate || '') <= i.date && (!c.endDate || c.endDate >= i.date)));
+  }
+  // Ayın hesap kesim günü: o aya denk gelen kontratınki, yoksa seçili kontratınki
+  function cutFor(y, m, sc) { const c = contractFor(isoD(new Date(y, m, 15))); return c ? c.cutDay : (sc && sc.cutDay); }
   function sumBy(items) {
     // Transfer: gönderen hesabın para biriminde gider, alan hesabın para biriminde gelir sayılır
     // Kredi kartı hareketleri nakitten ayrı, kartın kendi satırında toplanır
@@ -1336,18 +1343,22 @@
       body = !sc ? `<p class="fin-empty">${t('Veri yok.')}</p>`
         : `<div class="fin-lock">${icon('lock')}<b>${esc(sc.vesselName || '–')}</b><button type="button" class="btn" data-lock="${esc(sc.id)}">${LANG === 'en' ? '€0.99' : '0,99 €'}</button></div>`;
     } else if (fin.tab === 'gun') {
-      const key = `${fin.y}-${String(fin.m + 1).padStart(2, '0')}`, cut = sc.cutDay;
+      // Gün ve Ay tarihe göre: gidilen ayın bütün kayıtları (kilitli kontrat dönemleri hariç), seçili kontrattan bağımsız
+      const dall = finAllItems(), key = `${fin.y}-${String(fin.m + 1).padStart(2, '0')}`, cut = cutFor(fin.y, fin.m, sc);
       const upTo = isoD(cut ? dayOf(fin.y, fin.m, cut) : new Date(fin.y, fin.m + 1, 0));
-      const accs = finAccs(upTo, all), ca = finCur(accs), on = i => !ca || touches(i, ca.id);
-      const perItems = all.filter(i => pkey(i.date, cut) === key);
+      const perItems = dall.filter(i => pkey(i.date, cut) === key), prevItems = dall.filter(i => pkey(i.date, cut) < key);
+      // Kartlar: bu dönemde hareketi olan ya da önceki dönemden bakiye devreden hesaplar
+      const carry = id => { const v = accSum(prevItems, id); return Math.abs(v.in - v.out) > 0.005; };
+      const shown = new Set(finAccs(upTo, perItems).map(a => a.id));
+      finStore().accounts.forEach(a => { if (a.type !== 'card' && carry(a.id)) shown.add(a.id); });
+      const accs = finAccs(upTo).filter(a => shown.has(a.id)), ca = finCur(accs), on = i => !ca || touches(i, ca.id);
       const items = perItems.filter(on).sort((a, b) => b.date.localeCompare(a.date));
       nav = `${months[fin.m]} ${fin.y}${cut ? `<small class="fin-per">${pRange(fin.y, fin.m, cut)}</small>` : ''}`;
-      const pend = finPending(sc, key).filter(p => !ca || pendPre(p).acc === ca.id);
+      const nowKey = pkey(isoD(today()), cut), pend = finPending(sc, key).filter(p => (p.kind !== 'in' || key === nowKey) && (!ca || pendPre(p).acc === ca.id));
       const pendHtml = pend.length ? `<section class="fd fd-pend"><div class="fd-h"><b class="fd-pt">${t('Bekleyen')}</b></div>` + pend.map((p, i) => `<div class="fd-r pend" data-pi="${i}"><span class="fd-c">${esc(t(p.title))}</span><span class="fd-n">${fmt(p.date)}</span><b class="${p.kind}">${money2(p.amount, p.cur)}</b><button type="button" class="icon-btn pend-ok" data-pok="${i}" aria-label="${t('Onayla')}">${icon('check')}</button></div>`).join('') + `</section>` : '';
       fin.pend = pend;
       const byDay = {}; items.forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
       // Devir: önceki dönemlerden kalan nakit bakiye bu döneme taşınır (artıysa gelire, eksiyse gidere)
-      const prevItems = all.filter(i => pkey(i.date, cut) < key);
       const daySum = a => { const v = accSum(perItems, a.id); if (a.type !== 'card') { const p = accSum(prevItems, a.id), net = p.in - p.out; if (net > 0) v.in += net; else v.out -= net; } return v; };
       const head = ca ? accCards(accs, daySum) : totRow(sumBy(items), null, upTo);
       body = head + pendHtml + (Object.keys(byDay).length ? Object.keys(byDay).map(d => {
@@ -1369,12 +1380,13 @@
         + `<button type="button" class="btn ghost wide fin-addacc" id="accAdd">${t('Hesap ekle')}</button>`;
     } else if (fin.tab === 'ay') {
       nav = String(fin.y);
-      const accs = finAccs(`${fin.y}-12-31`, all), ca = finCur(accs);
-      const yearItems = all.filter(i => pkey(i.date, sc.cutDay).slice(0, 4) === String(fin.y));
+      const dall = finAllItems(), cutOf = m => cutFor(fin.y, m, sc);
+      const yearItems = dall.filter(i => { for (let m = 0; m < 12; m++) if (pkey(i.date, cutOf(m)) === `${fin.y}-${String(m + 1).padStart(2, '0')}`) return true; return false; });
+      const accs = finAccs(`${fin.y}-12-31`, yearItems), ca = finCur(accs);
       const rows = [];
       for (let m = 11; m >= 0; m--) {
         const key = `${fin.y}-${String(m + 1).padStart(2, '0')}`;
-        const it = yearItems.filter(i => pkey(i.date, sc.cutDay) === key && (!ca || touches(i, ca.id))); if (!it.length) continue;
+        const it = yearItems.filter(i => pkey(i.date, cutOf(m)) === key && (!ca || touches(i, ca.id))); if (!it.length) continue;
         if (ca) { const v = accSum(it, ca.id); rows.push(`<a class="fm-r" href="#/finans" data-mon="${m}"><b>${months[m]}</b><span class="in">${money2(v.in, ca.cur)}</span><span class="out">${money2(v.out, ca.cur)}</span><span>${money2(v.in - v.out, ca.cur)}</span></a>`); continue; }
         const s = sumBy(it), cs = Object.keys(s);
         rows.push(`<a class="fm-r" href="#/finans" data-mon="${m}"><b>${months[m]}</b><span class="in">${cs.map(c => mk(s[c].in, c)).join('<br>')}</span><span class="out">${cs.map(c => mk(s[c].out, c)).join('<br>')}</span><span>${cs.map(c => mk(s[c].in - s[c].out, c)).join('<br>')}</span></a>`);
@@ -1408,8 +1420,7 @@
         if (!finOpen(c.id)) rows.push(`<a class="fk-c locked" href="#/finans" data-lock="${esc(c.id)}"><b>${esc(c.vesselName || '–')}</b>${dates}<span class="fk-lock">${icon('lock')}</span></a>`);
         else {
           const its = finItems(c, true); openItems.push(...its);
-          const pdTxt = [c.wage ? `${t('Maaş')} ${money2(Number(c.wage), c.wageCurrency || 'USD')}` : '', c.payDay ? `${t('Maaş günü')} ${c.payDay}` : '', c.cutDay ? `${t('Hesap kesim')} ${c.cutDay}` : ''].filter(Boolean).join(' · ');
-          rows.push(`<a class="fk-c" href="#/finans" data-payday="${esc(c.id)}"><b>${esc(c.vesselName || '–')}</b>${dates}${pdTxt ? `<small>${pdTxt}</small>` : ''}<span class="fk-io">${io(its)}</span></a>` + (ca ? finChart(its, ca, c.id) : ''));
+          rows.push(`<div class="fk-c"><b>${esc(c.vesselName || '–')}</b>${dates}<span class="fk-io">${io(its)}</span></div>` + (ca ? finChart(its, ca, c.id) : ''));
         }
         const older = cs[k + 1];
         if (c.startDate) rows.push(free(older ? (older.endDate ? shift(older.endDate, 1) : '9999') : '0000', shift(c.startDate, -1)));
@@ -1433,7 +1444,6 @@
     });
     $app.querySelectorAll('[data-mon]').forEach(a => a.onclick = e => { e.preventDefault(); fin.m = +a.dataset.mon; fin.tab = 'gun'; financePage(); });
     $app.querySelectorAll('[data-lock]').forEach(a => a.onclick = e => { e.preventDefault(); finPlusSheet(a.dataset.lock, () => financePage()); });
-    $app.querySelectorAll('[data-payday]').forEach(a => a.onclick = e => { e.preventDefault(); payDaySheet(db.sections.contract.find(c => c.id === a.dataset.payday)); });
     $app.querySelectorAll('[data-pi]').forEach(a => a.onclick = e => {
       const ok = e.target.closest('[data-pok]'), p = fin.pend[+a.dataset.pi];
       if (ok) pendConfirm(p); else finSheet(p.kind, null, pendPre(p));
