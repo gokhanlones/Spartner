@@ -11,6 +11,7 @@
   // ---------- İkonlar (çizgi SVG) ----------
   const ICON_PATHS = {
     home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
     doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
     ship: '<path d="M3 17l2 4h14l2-4M5 17V9h14v8M9 9V5h6v4"/>',
     helmet: '<path d="M2.5 17.5h19v2h-19z"/><path d="M4.5 17.5C4.5 11.5 7.8 7 12 7s7.5 4.5 7.5 10.5"/><path d="M10.5 7.2V5h3v2.2M12 7v5"/>',
@@ -1246,11 +1247,16 @@
   }
   function sumBy(items) {
     // Transfer: gönderen hesabın para biriminde gider, alan hesabın para biriminde gelir sayılır
+    // Kredi kartı hareketleri nakitten ayrı, kartın kendi satırında toplanır
     const s = {}, add = (cur, k, v) => { if (!cur) return; s[cur] = s[cur] || { in: 0, out: 0 }; s[cur][k] += v || 0; };
-    items.forEach(i => { if (i.kind === 'tr') { add(i.cur, 'out', i.amount); add(i.toCur || i.cur, 'in', i.toAmt != null && i.toAmt !== '' ? +i.toAmt : i.amount); } else add(i.cur, i.kind, i.amount); });
-    return s;
+    const kOf = (id, cur) => { const a = id && accOf(id); return a && a.type === 'card' ? 'card:' + a.id : cur; };
+    items.forEach(i => { if (i.kind === 'tr') { add(kOf(i.rec.from, i.cur), 'out', i.amount); add(kOf(i.rec.to, i.toCur || i.cur), 'in', i.toAmt != null && i.toAmt !== '' ? +i.toAmt : i.amount); } else add(kOf(i.rec.accountId, i.cur), i.kind, i.amount); });
+    const o = {}; Object.keys(s).sort((a, b) => a.startsWith('card:') - b.startsWith('card:')).forEach(k => o[k] = s[k]);
+    return o;
   }
-  const curLines = (s, f, cls) => { const k = Object.keys(s); return k.length ? k.map(c => `<b class="${cls}">${money2(f(s[c]), c)}</b>`).join('') : `<b class="${cls}">${money2(0)}</b>`; };
+  // Toplam satırındaki tutar: kart satırları kart ikonuyla gösterilir
+  const mk = (v, k) => { if (!k.startsWith('card:')) return money2(v, k); const a = accOf(k.slice(5)); return `<span class="fin-ck">${icon('card')}</span>${money2(v, a ? a.cur : 'USD')}`; };
+  const curLines = (s, f, cls) => { const k = Object.keys(s); return k.length ? k.map(c => `<b class="${cls}">${mk(f(s[c]), c)}</b>`).join('') : `<b class="${cls}">${money2(0)}</b>`; };
   function totRow(s, labels) {
     labels = labels || [t('Gelir'), t('Gider'), t('Toplam')];
     return `<div class="fin-tot"><div><small>${labels[0]}</small>${curLines(s, v => v.in, 'in')}</div><div><small>${labels[1]}</small>${curLines(s, v => v.out, 'out')}</div><div><small>${labels[2]}</small>${curLines(s, v => v.in - v.out, '')}</div></div>`;
@@ -1285,8 +1291,8 @@
       const byDay = {}; items.forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
       body = totRow(sumBy(items)) + pendHtml + (Object.keys(byDay).length ? Object.keys(byDay).map(d => {
         const dd = parseDate(d), s = sumBy(byDay[d]);
-        const inS = Object.keys(s).filter(c => s[c].in).map(c => money2(s[c].in, c)).join('<br>');
-        const outS = Object.keys(s).filter(c => s[c].out).map(c => money2(s[c].out, c)).join('<br>');
+        const inS = Object.keys(s).filter(c => s[c].in).map(c => mk(s[c].in, c)).join('<br>');
+        const outS = Object.keys(s).filter(c => s[c].out).map(c => mk(s[c].out, c)).join('<br>');
         return `<section class="fd"><div class="fd-h"><b>${String(dd.getDate()).padStart(2, '0')}</b><i>${days[dd.getDay()]}</i><small>${String(dd.getMonth() + 1).padStart(2, '0')}.${dd.getFullYear()}</small><span class="in">${inS}</span><span class="out">${outS}</span></div>`
           + byDay[d].map(i => `<a class="fd-r" href="#/finans" data-k="${i.kind}" data-id="${esc(i.rec.id)}"><span class="fd-c">${esc(i.title)}</span><span class="fd-n">${esc(i.sub)}</span><b class="${i.kind}">${i.kind === 'tr' ? `${money2(i.amount, i.cur)}<small>${money2(i.toAmt, i.toCur)}</small>` : i.paid ? `${money2(i.amount, i.cur)}<small>${i.paid}</small>` : money2(i.amount, i.cur)}</b></a>`).join('') + `</section>`;
       }).join('') : `<p class="fin-empty">${t('Veri yok.')}</p>`);
@@ -1323,7 +1329,7 @@
         const key = `${fin.y}-${String(m + 1).padStart(2, '0')}`;
         const it = yearItems.filter(i => pkey(i.date, sc.cutDay) === key); if (!it.length) continue;
         const s = sumBy(it), cs = Object.keys(s);
-        rows.push(`<a class="fm-r" href="#/finans" data-mon="${m}"><b>${months[m]}</b><span class="in">${cs.map(c => money2(s[c].in, c)).join('<br>')}</span><span class="out">${cs.map(c => money2(s[c].out, c)).join('<br>')}</span><span>${cs.map(c => money2(s[c].in - s[c].out, c)).join('<br>')}</span></a>`);
+        rows.push(`<a class="fm-r" href="#/finans" data-mon="${m}"><b>${months[m]}</b><span class="in">${cs.map(c => mk(s[c].in, c)).join('<br>')}</span><span class="out">${cs.map(c => mk(s[c].out, c)).join('<br>')}</span><span>${cs.map(c => mk(s[c].in - s[c].out, c)).join('<br>')}</span></a>`);
       }
       body = totRow(sumBy(yearItems)) + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
     } else {
@@ -1336,9 +1342,9 @@
         const s = sumBy(its), cs = Object.keys(s);
         const pdTxt = [c.wage ? `${t('Maaş')} ${money2(Number(c.wage), c.wageCurrency || 'USD')}` : '', c.payDay ? `${t('Maaş günü')} ${c.payDay}` : '', c.cutDay ? `${t('Hesap kesim')} ${c.cutDay}` : ''].filter(Boolean).join(' · ');
         const pd = pdTxt ? `<small>${pdTxt}</small>` : '';
-        const col = (k, cls) => (cs.length ? cs : ['USD']).map(x => `<b class="${cls}">${money2(s[x] ? s[x][k] : 0, x)}</b>`).join('');
+        const col = (k, cls) => (cs.length ? cs : ['USD']).map(x => `<b class="${cls}">${mk(s[x] ? s[x][k] : 0, x)}</b>`).join('');
         return `<a class="fk-c" href="#/finans" data-payday="${esc(c.id)}"><b>${esc(c.vesselName || '–')}</b>${dates}${pd}`
-          + `<span class="fk-io"><span><small>${t('Gelir')}</small>${col('in', 'in')}</span><span><small>${t('Gider')}</small>${col('out', 'out')}</span><span><small>${t('Toplam')}</small>${(cs.length ? cs : ['USD']).map(x => `<b>${money2(s[x] ? s[x].in - s[x].out : 0, x)}</b>`).join('')}</span></span></a>`;
+          + `<span class="fk-io"><span><small>${t('Gelir')}</small>${col('in', 'in')}</span><span><small>${t('Gider')}</small>${col('out', 'out')}</span><span><small>${t('Toplam')}</small>${(cs.length ? cs : ['USD']).map(x => `<b>${mk(s[x] ? s[x].in - s[x].out : 0, x)}</b>`).join('')}</span></span></a>`;
       });
       body = totRow(sumBy(openItems)) + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
     }
