@@ -1332,14 +1332,17 @@
       nav = `${months[fin.m]} ${fin.y}`;
       const key = `${fin.y}-${String(fin.m + 1).padStart(2, '0')}`;
       fin.pkind = fin.pkind || 'out';
-      const xs = all.filter(i => i.kind === fin.pkind && pkey(i.date, sc.cutDay) === key);
-      const curs = [...new Set(xs.map(i => i.cur))];
+      const cut = sc.cutDay, upTo = isoD(cut ? dayOf(fin.y, fin.m, cut) : new Date(fin.y, fin.m + 1, 0));
+      const accs = finAccs(upTo), ca = finCur(accs);
+      const perItems = all.filter(i => pkey(i.date, cut) === key);
+      const xs = perItems.filter(i => i.kind === fin.pkind && (!ca || accIdOf(i) === ca.id));
+      const curs = ca ? [ca.cur] : [...new Set(xs.map(i => i.cur))];
       if (!curs.includes(fin.pcur)) fin.pcur = curs[0];
-      const mine = xs.filter(i => i.cur === fin.pcur && (!fin.pcat || i.title === fin.pcat));
+      const mine = xs.filter(i => (ca || i.cur === fin.pcur) && (!fin.pcat || i.title === fin.pcat));
       const g = {}; mine.forEach(i => { const k = fin.pcat ? (i.rec.subcategory || t('Diğer')) : i.title; g[k] = (g[k] || 0) + i.amount; });
       const parts = Object.entries(g).map(([k, v]) => ({ k, v })).sort((a, b) => b.v - a.v);
       const tot = parts.reduce((a, p) => a + p.v, 0);
-      body = `<div class="fk-seg fin-pk"><button type="button" data-pkind="in" class="${fin.pkind === 'in' ? 'on in' : ''}">${t('Gelir')}</button><button type="button" data-pkind="out" class="${fin.pkind === 'out' ? 'on out' : ''}">${t('Gider')}</button></div>` + (curs.length > 1 ? `<div class="chips fin-curs">${curs.map(c => `<button type="button" class="chip${c === fin.pcur ? ' on' : ''}" data-pcur="${c}">${sym(c)}</button>`).join('')}</div>` : '')
+      body = (ca ? accCards(accs, a => accSum(perItems, a.id)) : '') + `<div class="fk-seg fin-pk"><button type="button" data-pkind="in" class="${fin.pkind === 'in' ? 'on in' : ''}">${t('Gelir')}</button><button type="button" data-pkind="out" class="${fin.pkind === 'out' ? 'on out' : ''}">${t('Gider')}</button></div>` + (!ca && curs.length > 1 ? `<div class="chips fin-curs">${curs.map(c => `<button type="button" class="chip${c === fin.pcur ? ' on' : ''}" data-pcur="${c}">${sym(c)}</button>`).join('')}</div>` : '')
         + (parts.length ? `<div class="fin-chart">${fin.pcat ? `<button type="button" class="fin-back" data-pcat="">${icon('back')}${esc(fin.pcat)}</button>` : ''}<div class="fin-pie-w">${pieSvg(parts)}<b class="fin-pie-tot ${fin.pkind}">${money2(tot, fin.pcur)}</b></div></div>
           <div class="fin-legend">${parts.map((p, i) => `<button type="button" class="fl-r"${fin.pcat ? '' : ` data-pcat="${esc(p.k)}"`}><i style="background:${PIE[i % PIE.length]}"></i><span>${esc(p.k)}</span><small>${pct(Math.round(p.v / tot * 100))}</small><b>${money2(p.v, fin.pcur)}</b></button>`).join('')}</div>`
           : `<p class="fin-empty">${t('Veri yok.')}</p>`);
