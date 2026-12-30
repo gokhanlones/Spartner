@@ -1138,14 +1138,18 @@
     if (f && db.sections.contract.some(c => c.id === f)) return;
     const id = finFreeId(); if (id) { db.settings.finFree = id; save(); }
   }
-  // İlk kontrat ücretsiz; diğer her kontratın Finans'ı tek seferlik 0,99 € ile açılır
-  const finPaid = () => (db.settings && db.settings.finPaid) || [];
-  const finOpen = id => finPlus() || id === finFreeId() || finPaid().includes(id);
-  function finPlusSheet(id, after) {
-    const c = db.sections.contract.find(x => x.id === id);
-    showSheet((c && c.vesselName) || t('Kontrat'), `<p class="fp-price">${LANG === 'en' ? '€0.99' : '0,99 €'} <small>${t('tek seferlik')}</small></p>
-      <div class="actions"><button type="button" class="btn wide" id="fpGo">${t('Satın al')}</button></div>`, sheet => {
-      sheet.querySelector('#fpGo').onclick = () => { db.settings.finPaid = [...new Set([...finPaid(), id])]; save(); hideSheet(after); };
+  // Finans: ilk ay ücretsiz, sonra aylık 0,99 € abonelik; kontrat kilidi yok
+  function finStartDate() {
+    db.settings = db.settings || {};
+    if (!db.settings.finStart) { db.settings.finStart = isoD(today()); save(); }
+    return db.settings.finStart;
+  }
+  function finTrialEnd() { const d = parseDate(finStartDate()); d.setMonth(d.getMonth() + 1); return isoD(d); }
+  const finActive = () => finPlus() || isoD(today()) <= finTrialEnd();
+  function finSubSheet(after) {
+    showSheet(t('Finans'), `<p class="fp-price">${LANG === 'en' ? '€0.99' : '0,99 €'} <small>${t('aylık')}</small></p>
+      <div class="actions"><button type="button" class="btn wide" id="fpGo">${t('Abone ol')}</button></div>`, sheet => {
+      sheet.querySelector('#fpGo').onclick = () => { db.settings.finPlus = true; save(); hideSheet(after); };
     }, true);
   }
   // Hesaplar (dolar, lira, euro...) ve hesaplar arası transferler; kullanıcı hesabı kendisi açar
@@ -1255,11 +1259,8 @@
       ...finStore().transfers.filter(own).map(r => { const fa = accOf(r.from), ta = accOf(r.to); return { kind: 'tr', rec: r, date: r.date || '', amount: r.amount || 0, cur: fa ? fa.cur : '', title: t('Transfer'), sub: [`${fa ? fa.name : '–'} → ${ta ? ta.name : '–'}`, r.note].filter(Boolean).join(' · '), toAmt: r.toAmount, toCur: ta ? ta.cur : '' }; })
     ];
   }
-  // Bütün kayıtlar tarihe göre; Finans'ı kilitli kontratların dönemine düşenler hariç
-  function finAllItems() {
-    const locked = db.sections.contract.filter(c => !finOpen(c.id));
-    return finItems({ startDate: '0000', endDate: '9999' }, true).filter(i => !locked.some(c => (c.startDate || '') <= i.date && (!c.endDate || c.endDate >= i.date)));
-  }
+  // Bütün kayıtlar tarihe göre
+  function finAllItems() { return finItems({ startDate: '0000', endDate: '9999' }, true); }
   // Ayın hesap kesim günü: o aya denk gelen kontratınki, yoksa seçili kontratınki
   function cutFor(y, m, sc) { const c = contractFor(isoD(new Date(y, m, 15))); return c ? c.cutDay : (sc && sc.cutDay); }
   function sumBy(items) {
@@ -1335,15 +1336,15 @@
       fin.y = +k.slice(0, 4); fin.m = +k.slice(5, 7) - 1;
     }
     const all = sc ? finItems(sc) : [];
-    const locked = sc && !finOpen(sc.id);
+    const locked = !finActive();
     if (fin.tab === 'grafik') fin.tab = 'kontrat';
     const tabs = [['gun', t('Gün')], ['ay', t('Ay')], ['hesap', t('Hesap')], ['kontrat', t('Analiz')]];
     let nav = '', body = '';
-    if (fin.tab !== 'kontrat' && (!sc || locked)) {
-      body = !sc ? `<p class="fin-empty">${t('Veri yok.')}</p>`
-        : `<div class="fin-lock">${icon('lock')}<b>${esc(sc.vesselName || '–')}</b><button type="button" class="btn" data-lock="${esc(sc.id)}">${LANG === 'en' ? '€0.99' : '0,99 €'}</button></div>`;
+    if (locked || (fin.tab !== 'kontrat' && !sc)) {
+      body = locked ? `<div class="fin-lock">${icon('lock')}<b>${t('Finans')}</b><button type="button" class="btn" data-lock="1">${LANG === 'en' ? '€0.99' : '0,99 €'} <small>${t('aylık')}</small></button></div>`
+        : `<p class="fin-empty">${t('Veri yok.')}</p>`;
     } else if (fin.tab === 'gun') {
-      // Gün ve Ay tarihe göre: gidilen ayın bütün kayıtları (kilitli kontrat dönemleri hariç), seçili kontrattan bağımsız
+      // Gün ve Ay tarihe göre: gidilen ayın bütün kayıtları, seçili kontrattan bağımsız
       const dall = finAllItems(), key = `${fin.y}-${String(fin.m + 1).padStart(2, '0')}`, cut = cutFor(fin.y, fin.m, sc);
       const upTo = isoD(cut ? dayOf(fin.y, fin.m, cut) : new Date(fin.y, fin.m + 1, 0));
       const perItems = dall.filter(i => pkey(i.date, cut) === key), prevItems = dall.filter(i => pkey(i.date, cut) < key);
@@ -1417,11 +1418,8 @@
       if (cs[0] && cs[0].endDate && cs[0].endDate < isoD(today())) rows.push(free(shift(cs[0].endDate, 1), isoD(today())));
       cs.forEach((c, k) => {
         const dates = `<small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small>`;
-        if (!finOpen(c.id)) rows.push(`<a class="fk-c locked" href="#/finans" data-lock="${esc(c.id)}"><b>${esc(c.vesselName || '–')}</b>${dates}<span class="fk-lock">${icon('lock')}</span></a>`);
-        else {
-          const its = finItems(c, true); openItems.push(...its);
-          rows.push(`<div class="fk-c"><b>${esc(c.vesselName || '–')}</b>${dates}<span class="fk-io">${io(its)}</span></div>` + (ca ? finChart(its, ca, c.id) : ''));
-        }
+        const its = finItems(c, true); openItems.push(...its);
+        rows.push(`<div class="fk-c"><b>${esc(c.vesselName || '–')}</b>${dates}<span class="fk-io">${io(its)}</span></div>` + (ca ? finChart(its, ca, c.id) : ''));
         const older = cs[k + 1];
         if (c.startDate) rows.push(free(older ? (older.endDate ? shift(older.endDate, 1) : '9999') : '0000', shift(c.startDate, -1)));
       });
@@ -1443,7 +1441,7 @@
       financePage();
     });
     $app.querySelectorAll('[data-mon]').forEach(a => a.onclick = e => { e.preventDefault(); fin.m = +a.dataset.mon; fin.tab = 'gun'; financePage(); });
-    $app.querySelectorAll('[data-lock]').forEach(a => a.onclick = e => { e.preventDefault(); finPlusSheet(a.dataset.lock, () => financePage()); });
+    $app.querySelectorAll('[data-lock]').forEach(a => a.onclick = e => { e.preventDefault(); finSubSheet(() => financePage()); });
     $app.querySelectorAll('[data-pi]').forEach(a => a.onclick = e => {
       const ok = e.target.closest('[data-pok]'), p = fin.pend[+a.dataset.pi];
       if (ok) pendConfirm(p); else finSheet(p.kind, null, pendPre(p));
@@ -2206,7 +2204,7 @@
       ${accountPanel()}
       <button type="button" class="lang-btn" id="applang" aria-haspopup="dialog"><span>${t('Uygulama dili')}</span><b>${CV_LANGS[LANG]}</b>${icon('back')}</button>
       ${installPanel}
-      <div class="panel"><label class="field toggle" for="s_pr"><span>${t('Premium (test)')}</span><input type="checkbox" role="switch" id="s_pr" ${isPremium() ? 'checked' : ''}><i aria-hidden="true"></i></label><label class="field toggle" for="s_fp"><span>${t('Birden fazla kontrat (test)')}</span><input type="checkbox" role="switch" id="s_fp" ${finPlus() ? 'checked' : ''}><i aria-hidden="true"></i></label></div>
+      <div class="panel"><label class="field toggle" for="s_pr"><span>${t('Premium (test)')}</span><input type="checkbox" role="switch" id="s_pr" ${isPremium() ? 'checked' : ''}><i aria-hidden="true"></i></label><label class="field toggle" for="s_fp"><span>${t('Finans aboneliği (test)')}</span><input type="checkbox" role="switch" id="s_fp" ${finPlus() ? 'checked' : ''}><i aria-hidden="true"></i></label></div>
       <div class="panel">
         <h3>${t('Hatırlatma')}</h3>
         <form id="sf" class="form">
