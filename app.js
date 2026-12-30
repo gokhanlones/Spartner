@@ -1309,7 +1309,8 @@
       const key = `${fin.y}-${String(fin.m + 1).padStart(2, '0')}`, cut = sc.cutDay;
       const upTo = isoD(cut ? dayOf(fin.y, fin.m, cut) : new Date(fin.y, fin.m + 1, 0));
       const accs = finAccs(upTo), ca = finCur(accs), on = i => !ca || touches(i, ca.id);
-      const items = all.filter(i => pkey(i.date, cut) === key && on(i)).sort((a, b) => b.date.localeCompare(a.date));
+      const perItems = all.filter(i => pkey(i.date, cut) === key);
+      const items = perItems.filter(on).sort((a, b) => b.date.localeCompare(a.date));
       nav = `${months[fin.m]} ${fin.y}${cut ? `<small class="fin-per">${pRange(fin.y, fin.m, cut)}</small>` : ''}`;
       const pend = finPending(sc, key).filter(p => !ca || pendPre(p).acc === ca.id);
       const pendHtml = pend.length ? `<section class="fd fd-pend"><div class="fd-h"><b class="fd-pt">${t('Bekleyen')}</b></div>` + pend.map((p, i) => `<div class="fd-r pend" data-pi="${i}"><span class="fd-c">${esc(t(p.title))}</span><span class="fd-n">${fmt(p.date)}</span><b class="${p.kind}">${money2(p.amount, p.cur)}</b><button type="button" class="icon-btn pend-ok" data-pok="${i}" aria-label="${t('Onayla')}">${icon('check')}</button></div>`).join('') + `</section>` : '';
@@ -1317,7 +1318,7 @@
       const byDay = {}; items.forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
       // Devir: önceki dönemlerden kalan nakit bakiye bu döneme taşınır (artıysa gelire, eksiyse gidere)
       const prevItems = all.filter(i => pkey(i.date, cut) < key);
-      const daySum = a => { const v = accSum(items, a.id); if (a.type !== 'card') { const p = accSum(prevItems, a.id), net = p.in - p.out; if (net > 0) v.in += net; else v.out -= net; } return v; };
+      const daySum = a => { const v = accSum(perItems, a.id); if (a.type !== 'card') { const p = accSum(prevItems, a.id), net = p.in - p.out; if (net > 0) v.in += net; else v.out -= net; } return v; };
       const head = ca ? accCards(accs, daySum) : totRow(sumBy(items), null, upTo);
       body = head + pendHtml + (Object.keys(byDay).length ? Object.keys(byDay).map(d => {
         const dd = parseDate(d), s = ca ? accSum(byDay[d], ca.id) : null;
