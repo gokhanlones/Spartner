@@ -84,9 +84,26 @@
   function today() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
   function fmt(s) { const d = parseDate(s); if (!d) return ''; return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear(); }
   function daysBetween(a, b) { return Math.round((b - a) / DAY); }
-  function durationText(days, lang) {
-    if (days < 0) days = 0;
-    const y = Math.floor(days / 365), m = Math.floor((days % 365) / 30), d = days % 365 % 30;
+  // Süre: tek sözleşmede takvim ayları (ayların gerçek gün sayısı); toplamlarda artan günler ortalama ay uzunluğuyla (365,2425 / 12) aya çevrilir.
+  const AVG_MONTH = 365.2425 / 12;
+  function calSpan(s, e) {   // s ve e dahil
+    if (!s || !e || e < s) return { mo: 0, d: 0, days: 0 };
+    const end = new Date(e.getFullYear(), e.getMonth(), e.getDate() + 1);
+    const at = n => { const y = s.getFullYear(), m = s.getMonth() + n, last = new Date(y, m + 1, 0).getDate(); return new Date(y, m, Math.min(s.getDate(), last)); };
+    let mo = (end.getFullYear() - s.getFullYear()) * 12 + end.getMonth() - s.getMonth();
+    while (mo > 0 && at(mo) > end) mo--;
+    return { mo, d: daysBetween(at(mo), end), days: daysBetween(s, end) };
+  }
+  function addSpan(a, b) { return { mo: a.mo + b.mo, d: a.d + b.d, days: a.days + b.days }; }
+  function normSpan(x) {
+    if (typeof x === 'number') x = { mo: 0, d: Math.max(0, x), days: Math.max(0, x) };
+    const extra = Math.floor(x.d / AVG_MONTH);
+    return { mo: x.mo + extra, d: x.d - Math.round(extra * AVG_MONTH), days: x.days };
+  }
+  function daysText(x, lang) { const n = typeof x === 'number' ? x : x.days; return n + ' ' + ((lang || LANG) === 'en' ? (n === 1 ? 'day' : 'days') : 'gün'); }
+  function durationText(x, lang) {
+    const sp = normSpan(x);
+    const y = Math.floor(sp.mo / 12), m = sp.mo % 12, d = sp.d;
     const en = (lang || LANG) === 'en';
     const u = (n, tr, one, many) => n + ' ' + (en ? (n === 1 ? one : many) : tr);
     const parts = [];
@@ -302,7 +319,7 @@
     const p = db.sections.personal[0];
     const a = alerts(), nAl = a.length + finAlertCount();
     setTimeout(payNotify, 0);
-    const seaDays = totalSeaDays();
+    const seaDays = totalSeaSpan();
     const contracts = sorted('contract');
     const u = auth().user;
     const displayName = p ? p.name + ' ' + p.surname : (u && u.name) || '';
@@ -323,7 +340,7 @@
           </a>
           <a href="#/bildirimler" class="icon-btn dark" aria-label="${nAl ? t('Hatırlatmalar, {n} uyarı', { n: nAl }) : t('Hatırlatmalar')}">${icon('bell')}${nAl ? `<span class="count">${nAl}</span>` : ''}</a>
         </div>
-        ${contracts.length ? `<p class="sea" id="seaLine">${esc(big)}${rest ? ` <span>${esc(rest)}</span>` : ''}</p>
+        ${contracts.length ? `<p class="sea" id="seaLine">${esc(big)}${rest ? ` <span>${esc(rest)}</span>` : ''}</p><p class="sea-days">${esc(daysText(seaDays))}</p>
         <p class="hero-sub">${t('{n} sözleşme', { n: contracts.length })}<span id="heroPlaces"></span></p>` : ''}
       </section>
       <section class="float-card">
@@ -446,11 +463,12 @@
       <div class="list">
         ${items.length ? items.map(r => {
           const st = expiryState(sec, r);
-          const dateInfo = sk === 'contract' ? `${fmt(r.startDate)} – ${r.endDate ? fmt(r.endDate) : 'devam ediyor'} · ${durationText(contractDays(r))}` : (sec.dateKey ? fmt(r[sec.dateKey]) : '');
+          const dateInfo = sk === 'contract' ? `${fmt(r.startDate)} – ${r.endDate ? fmt(r.endDate) : 'devam ediyor'} · ${durationText(contractSpan(r))}` : (sec.dateKey ? fmt(r[sec.dateKey]) : '');
+          const dayLine = sk === 'contract' ? `<small class="dd">${esc(daysText(contractSpan(r)))}</small>` : '';
           const sub = [sec.sub ? sec.sub(r) : '', dateInfo].filter(Boolean).join(' · ');
           // Başlık tam genişlikte; durum etiketleri altında, küçük ve sola dayalı
           const pills = (st && sk !== 'contract' ? `<span class="pill ${st.cls}">${esc(st.text)}</span>` : '') + (r.isIncludedInCv === false ? `<span class="pill">${t('CV dışı')}</span>` : '');
-          return `<a class="row" href="#/s/${sk}/${r.id}"><span><b>${esc(sec.summary(r) || t('(adsız)'))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${pills ? `<span class="pills">${pills}</span>` : ''}</span><span class="chev">›</span></a>`;
+          return `<a class="row" href="#/s/${sk}/${r.id}"><span><b>${esc(sec.summary(r) || t('(adsız)'))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${dayLine}${pills ? `<span class="pills">${pills}</span>` : ''}</span><span class="chev">›</span></a>`;
         }).join('') : `<p class="empty">${t('Henüz kayıt yok.')}</p>`}
       </div>
       <a class="fab" href="#/s/${sk}/new" aria-label="${t('Yeni kayıt')}">${icon('plus')}</a>`;
@@ -556,7 +574,7 @@
     const st = rec ? expiryState(sec, rec) : null;
     $app.insertAdjacentHTML('beforeend', `<div class="sheet-bg"></div><section class="sheet" id="sheet" role="dialog" aria-label="${esc(sec.title)}"><div class="sheet-in">
       ${st ? `<p class="pill big ${st.cls}">${esc(st.text)}</p>` : ''}
-      ${sk === 'contract' && rec ? `<p class="muted">${t('Hizmet süresi:')} <b>${durationText(contractDays(rec))}</b></p>` : ''}
+      ${sk === 'contract' && rec ? `<p class="muted">${t('Hizmet süresi:')} <b>${durationText(contractSpan(rec))}</b><small class="dd">${esc(daysText(contractSpan(rec)))}</small></p>` : ''}
       ${sk === 'reference' && canPickContact() ? `<button type="button" class="btn ghost pick-contact" id="pickc">${icon('user')}${t('Rehberden seç')}</button>` : ''}
       <form id="frm" class="form" novalidate>
         ${sec.fields.map(f => fieldHtml(f, val(f))).join('')}
@@ -1598,6 +1616,12 @@
     const e = parseDate(c.endDate) || today();
     return Math.max(0, daysBetween(s, e) + 1);
   }
+  function contractSpan(c) { return calSpan(parseDate(c.startDate), parseDate(c.endDate) || today()); }
+  function servedSpan(c) {
+    const s = parseDate(c.startDate), now = today(); if (!s || s > now) return calSpan(null);
+    const e = parseDate(c.endDate); return calSpan(s, !e || e > now ? now : e);
+  }
+  function spanSum(list) { return list.reduce((a, c) => addSpan(a, servedSpan(c)), calSpan(null)); }
   // Toplam deniz hizmeti: devam eden sözleşmede yalnızca bugüne kadar geçen günler sayılır, ileriki günler sayılmaz.
   function servedDays(c) {
     const s = parseDate(c.startDate), now = today(); if (!s || s > now) return 0;
@@ -1605,10 +1629,11 @@
     return Math.max(0, daysBetween(s, end) + 1);
   }
   function totalSeaDays() { return db.sections.contract.reduce((t, c) => t + servedDays(c), 0); }
+  function totalSeaSpan() { return spanSum(db.sections.contract); }
   function groupDays(key) {
     const m = {};
-    db.sections.contract.forEach(c => { const k = c[key] || t('Belirtilmemiş'); m[k] = (m[k] || 0) + servedDays(c); });
-    return Object.entries(m).sort((a, b) => b[1] - a[1]);
+    db.sections.contract.forEach(c => { const k = c[key] || t('Belirtilmemiş'); m[k] = addSpan(m[k] || calSpan(null), servedSpan(c)); });
+    return Object.entries(m).map(([k, sp]) => [k, sp.days, sp]).sort((a, b) => b[1] - a[1]);
   }
   // Süreyi sayılar büyük, birimler küçük olacak şekilde yazar
   function durHtml(days) {
@@ -1622,27 +1647,27 @@
     const total = entries.reduce((s, e) => s + e[1], 0) || 1;
     return `<div class="panel an-group"><h3>${esc(title)}</h3>${entries.map(e => {
       const p = Math.round(e[1] / total * 100);
-      return `<div class="an-row"><span class="an-name">${esc(e[0])}</span><b>${pct(p)}</b><small>${durationText(e[1])}</small><i><u style="width:${Math.max(p, 2)}%"></u></i></div>`;
+      return `<div class="an-row"><span class="an-name">${esc(e[0])}</span><b>${pct(p)}</b><small>${durationText(e[2] || e[1])}</small><i><u style="width:${Math.max(p, 2)}%"></u></i></div>`;
     }).join('')}</div>`;
   }
   function analysisPage() {
     setHeader(t('Analiz'), true);
     const cs = db.sections.contract;
     if (!cs.length) { $app.innerHTML = `<p class="empty">${t('Analiz için önce deniz hizmeti (sözleşme) eklemen gerekiyor.')}</p><a class="btn" href="#/s/contract/new">${t('Sözleşme ekle')}</a>`; return; }
-    const total = totalSeaDays();
+    const totalSp = totalSeaSpan(), total = totalSp.days;
     const vessels = new Set(cs.map(c => c.vesselName)).size;
     const longest = cs.reduce((m, c) => contractDays(c) > contractDays(m) ? c : m, cs[0]);
     $app.innerHTML = `
       <div class="an-hero">
         <small>${t('Toplam deniz hizmeti')}</small>
-        <div class="an-total">${durHtml(total)}</div>
+        <div class="an-total">${durHtml(totalSp)}</div><small class="dd">${esc(daysText(total))}</small>
         <div class="an-mini">
           <div><b>${cs.length}</b><small>${t('Sözleşme')}</small></div>
           <div><b>${vessels}</b><small>${t('Farklı gemi')}</small></div>
           <div><span>${durHtml(Math.round(total / cs.length))}</span><small>${t('Ortalama sözleşme')}</small></div>
         </div>
       </div>
-      <div class="panel an-long"><small>${t('En uzun sözleşme')}</small><b>${esc(longest.vesselName || '')}</b><span>${durationText(contractDays(longest))}</span></div>
+      <div class="panel an-long"><small>${t('En uzun sözleşme')}</small><b>${esc(longest.vesselName || '')}</b><span>${durationText(contractSpan(longest))}</span><small class="dd">${esc(daysText(contractSpan(longest)))}</small></div>
       ${chartBlock(t('Gemi tipine göre'), groupDays('vesselType'))}
       ${chartBlock(t('Rütbeye göre'), groupDays('rank'))}
       ${chartBlock(t('Bayrağa göre'), groupDays('flag'))}
@@ -1673,14 +1698,14 @@
     const rows = [
       [L.vessel, x => x.vesselName, 'vn'], [L.type, x => x.vesselType], [L.flag, x => x.flag], ['IMO', x => x.imoNumber],
       ['DWT', x => x.dwt], ['kW', x => x.kw], [L.rank, x => x.rank], [L.company, x => x.owner],
-      [L.from, x => fmt(x.startDate)], [L.to, x => x.endDate ? fmt(x.endDate) : L.present], [L.dur, x => durationText(contractDays(x), lang)]
+      [L.from, x => fmt(x.startDate)], [L.to, x => x.endDate ? fmt(x.endDate) : L.present], [L.dur, x => ({ html: `${esc(durationText(contractSpan(x), lang))}<small class="dd">${esc(daysText(contractSpan(x), lang))}</small>` })]
     ].filter(r => contracts.some(x => r[1](x)));
     const out = [];
     for (let i = 0; i < contracts.length; i += per) {
       const group = contracts.slice(i, i + per);
       const pad = Array(per - group.length).fill(null);
       out.push(`<table class="cv-ships"><colgroup><col class="lab">${Array(per).fill('<col>').join('')}</colgroup><tbody>${rows.map(([label, get, cls]) =>
-        `<tr${cls ? ` class="${cls}"` : ''}><th scope="row">${esc(label)}</th>${group.map(x => `<td>${esc(get(x) || '')}</td>`).join('')}${pad.map(() => '<td></td>').join('')}</tr>`).join('')}</tbody></table>`);
+        `<tr${cls ? ` class="${cls}"` : ''}><th scope="row">${esc(label)}</th>${group.map(x => { const v = get(x); return `<td>${v && v.html ? v.html : esc(v || '')}</td>`; }).join('')}${pad.map(() => '<td></td>').join('')}</tr>`).join('')}</tbody></table>`);
     }
     return out.join('');
   }
@@ -1695,8 +1720,8 @@
     if (!contracts.length) return '';
     const group = get => {
       const m = new Map();
-      contracts.forEach(x => { const k = (get(x) || '').trim(); if (!k) return; const g = m.get(k) || { n: 0, d: 0 }; g.n++; g.d += servedDays(x); m.set(k, g); });
-      return [...m.entries()].sort((a, b) => b[1].d - a[1].d);
+      contracts.forEach(x => { const k = (get(x) || '').trim(); if (!k) return; const g = m.get(k) || { n: 0, d: calSpan(null) }; g.n++; g.d = addSpan(g.d, servedSpan(x)); m.set(k, g); });
+      return [...m.entries()].sort((a, b) => b[1].d.days - a[1].d.days);
     };
     const cols = [[L.byRank, group(x => x.rank)], [L.byType, group(x => x.vesselType)], [L.byCompany, group(x => x.owner)]].filter(c => c[1].length);
     const rows = Math.max(0, ...cols.map(c => c[1].length));
@@ -1718,7 +1743,7 @@
     const L = CVL[lang];
     const p = inc('personal')[0], c = inc('contact')[0];
     const contracts = inc('contract');
-    const durDays = contracts.reduce((t, x) => t + servedDays(x), 0);
+    const durDays = spanSum(contracts);
     const sec = (t, body) => body ? `<section><h3>${esc(t)}</h3>${body}</section>` : '';
     const docsRows = [];
     inc('passport').forEach(x => docsRows.push([L.passport + (x.passportType ? ' (' + x.passportType + ')' : ''), cvMask(x.passport, x.maskStatus, L), fmt(x.startDate), fmt(x.endDate)]));
@@ -1943,7 +1968,7 @@
     const lines = [
       `Dear ${o.contact || 'Crewing Manager'},`,
       '',
-      `I am writing to apply for the ${pos} position at ${company}.` + (cs.length ? ` I have ${durationText(totalSeaDays(), 'en')} of sea service` + (types ? ` on ${types} vessels` : '') + '.' : ''),
+      `I am writing to apply for the ${pos} position at ${company}.` + (cs.length ? ` I have ${durationText(totalSeaSpan(), 'en')} of sea service` + (types ? ` on ${types} vessels` : '') + '.' : ''),
       last ? `My most recent contract was as ${last.rank} on board ${last.vesselName}${last.vesselType ? ' (' + last.vesselType + ')' : ''}${last.owner ? ' with ' + last.owner : ''}.` : '',
       o.note ? o.note : '',
       '',
