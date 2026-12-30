@@ -1295,7 +1295,10 @@
       const pendHtml = pend.length ? `<section class="fd fd-pend"><div class="fd-h"><b class="fd-pt">${t('Bekleyen')}</b></div>` + pend.map((p, i) => `<div class="fd-r pend" data-pi="${i}"><span class="fd-c">${esc(t(p.title))}</span><span class="fd-n">${fmt(p.date)}</span><b class="${p.kind}">${money2(p.amount, p.cur)}</b><button type="button" class="icon-btn pend-ok" data-pok="${i}" aria-label="${t('Onayla')}">${icon('check')}</button></div>`).join('') + `</section>` : '';
       fin.pend = pend;
       const byDay = {}; items.forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
-      body = totRow(sumBy(items)) + pendHtml + (Object.keys(byDay).length ? Object.keys(byDay).map(d => {
+      // Devir: önceki dönemlerden kalan nakit bakiye bu döneme taşınır (artıysa gelire, eksiyse gidere)
+      const sum = sumBy(items), prev = sumBy(all.filter(i => pkey(i.date, cut) < key));
+      Object.keys(prev).filter(k => !k.startsWith('card:')).forEach(k => { const net = prev[k].in - prev[k].out; if (Math.abs(net) < 0.005) return; sum[k] = sum[k] || { in: 0, out: 0 }; if (net > 0) sum[k].in += net; else sum[k].out -= net; });
+      body = totRow(sum) + pendHtml + (Object.keys(byDay).length ? Object.keys(byDay).map(d => {
         const dd = parseDate(d), s = sumBy(byDay[d]);
         const inS = Object.keys(s).filter(c => s[c].in).map(c => money2(s[c].in, c.startsWith('card:') ? (accOf(c.slice(5)) || {}).cur : c)).join('<br>');
         const outS = Object.keys(s).filter(c => s[c].out).map(c => money2(s[c].out, c.startsWith('card:') ? (accOf(c.slice(5)) || {}).cur : c)).join('<br>');
