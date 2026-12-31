@@ -37,6 +37,7 @@
     ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
     flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
+    dl: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>',
     cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/>',
     propeller: '<circle cx="12" cy="13" r="3"/><path d="M14.17 10.5c.72-1.54 1.16-3.04 1.3-4.51.22-1.63-.76-2.99-3.47-2.99s-3.69 1.36-3.47 2.99c.15 1.47.58 2.97 1.3 4.51"/><path d="M13.17 16.75c.97 1.4 2.06 2.52 3.26 3.39 1.3 1 2.97.83 4.32-1.51 1.35-2.35.67-3.88-.85-4.5-1.35-.61-2.87-.99-4.56-1.13"/><path d="M8.66 13c-1.69.14-3.21.52-4.56 1.13-1.52.62-2.2 2.15-.85 4.5 1.35 2.34 3.02 2.51 4.32 1.51 1.2-.86 2.29-1.99 3.26-3.39"/>',
@@ -1448,7 +1449,13 @@
         gap();
       });
       // Pasta grafikler ve dönem kartları yerine: tarihe göre işlemler (yalnız görmek için); altta gemi adı ya da Off
-      const lst = openItems.filter(i => !ca || touches(i, ca.id)).sort((a, b) => b.date.localeCompare(a.date));
+      // Filtre: en soldaki başlıklar (Maaş, Transfer...), veriden, tekrarsız
+      const mine = openItems.filter(i => !ca || touches(i, ca.id));
+      const titles = [...new Set(mine.map(i => i.title).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
+      if (fin.ft && !titles.includes(fin.ft)) fin.ft = '';
+      const ft = fin.ft || '', okT = i => !ft || i.title === ft;
+      fin.titles = titles;
+      const lst = mine.filter(okT).sort((a, b) => b.date.localeCompare(a.date));
       const byDay = {}; lst.forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
       const where = d => { const c = contractFor(d); return c ? (c.vesselName || '–') : t('Off'); };
       const list = Object.keys(byDay).map(d => {
@@ -1457,9 +1464,10 @@
           + byDay[d].map(i => `<div class="fd-r fd-ro"><span class="fd-c">${esc(i.title)}<small>${esc(where(d))}</small></span><span class="fd-n">${esc(i.sub)}</span><b class="${i.kind}">${i.kind === 'tr' ? `${money2(i.amount, i.cur)}<small>${money2(i.toAmt, i.toCur)}</small>` : i.paid ? `${money2(i.amount, i.cur)}<small>${i.paid}</small>` : money2(i.amount, i.cur)}</b></div>`).join('') + '</section>';
       }).join('');
       body = (ca ? accCards(accs, a => accSum(openItems, a.id)) : totRow(sumBy(openItems)))
-        + (first ? `<button type="button" class="fin-rng" data-rng="1">${fmt(rs)} – ${fmt(re)}${icon('cal')}</button>` : '')
-        + (ca ? finBars(per.slice().reverse(), ca) : '')
+        + (first ? `<div class="fin-rngw"><button type="button" class="fin-rng" data-rng="1">${fmt(rs)} – ${fmt(re)}${ft ? ` · ${esc(ft)}` : ''}${icon('cal')}</button><button type="button" class="fin-pdf" data-fpdf="1" aria-label="PDF">${icon('dl')}</button></div>` : '')
+        + (ca ? finBars(per.slice().reverse().map(x => ({ ...x, its: x.its.filter(okT) })), ca) : '')
         + (list || `<p class="fin-empty">${t('Veri yok.')}</p>`);
+      fin.pdf = { head: `<h2>${t('Finans')} · ${t('Analiz')}</h2><p>${ca ? esc(ca.name) + ' · ' : ''}${first ? `${fmt(rs)} – ${fmt(re)}` : ''}${ft ? ` · ${esc(ft)}` : ''}</p>`, bars: ca ? finBars(per.slice().reverse().map(x => ({ ...x, its: x.its.filter(okT) })), ca) : '', list, name: `Finans_Analiz_${rs}_${re}${ft ? '_' + ft.replace(/[^\wğüşöçıİĞÜŞÖÇ]+/g, '_') : ''}.pdf` };
     }
     $app.innerHTML = `<div class="fin-top">${nav ? `<div class="fin-nav"><button type="button" class="fin-arr" data-step="-1" aria-label="‹">${icon('back')}</button><b>${nav}</b><button type="button" class="fin-arr" data-step="1" aria-label="›">${icon('fwd')}</button></div>` : ''}
       <div class="fin-tabs">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${fin.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
@@ -1472,14 +1480,19 @@
     if (rb) rb.onclick = () => {
       const r = fin.rng;
       showSheet(t('Tarih'), `<div class="fin-rng-f"><input type="date" id="rgS" value="${r.rs}" min="${r.first}" max="${r.last}"><span>–</span><input type="date" id="rgE" value="${r.re}" min="${r.first}" max="${r.last}"></div>
-        <div class="actions"><button type="button" class="btn wide" id="rgOk">${t('Kaydet')}</button></div>`, sheet => {
-        sheet.querySelector('#rgOk').onclick = () => {
+        <div class="actions"><button type="button" class="btn wide" id="rgOk">${t('Kaydet')}</button></div>
+        <div class="fin-flt">${[['', t('Tümü')], ...(fin.titles || []).map(x => [x, x])].map(([v, l]) => `<button type="button" data-ft="${esc(v)}" class="${(fin.ft || '') === v ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`, sheet => {
+        const apply = () => {
           let a = sheet.querySelector('#rgS').value || r.first, b = sheet.querySelector('#rgE').value || r.last;
           if (a > b) [a, b] = [b, a];
-          fin.rs = a; fin.re = b; hideSheet(() => financePage());
+          fin.rs = a; fin.re = b;
         };
+        sheet.querySelector('#rgOk').onclick = () => { apply(); hideSheet(() => financePage()); };
+        sheet.querySelectorAll('[data-ft]').forEach(b => b.onclick = () => { apply(); fin.ft = b.dataset.ft; hideSheet(() => financePage()); });
       }, true);
     };
+    const pb = $app.querySelector('[data-fpdf]');
+    if (pb) pb.onclick = () => finPdf();
     $app.querySelectorAll('[data-pcur]').forEach(b => b.onclick = () => { fin.pcur = b.dataset.pcur; financePage(); });
     $app.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
       const st = +b.dataset.step;
@@ -2005,6 +2018,32 @@
       document.head.appendChild(s);
     });
     return pdfLib;
+  }
+  // Finans Analiz PDF: tarih aralığı, filtre, çubuk grafik ve işlem listesi; telefonda oluşturulup indirilir
+  async function finPdf() {
+    const d = fin.pdf; if (!d || pdfBusy) return;
+    pdfBusy = true; toast(t('PDF hazırlanıyor…'));
+    const box = document.createElement('div');
+    box.className = 'fin-pdfbox';
+    box.innerHTML = d.head + d.bars + (d.list || `<p class="fin-empty">${t('Veri yok.')}</p>`);
+    document.body.appendChild(box);
+    try {
+      const h2p = await loadPdfLib();
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      const y = window.scrollY; window.scrollTo(0, 0);
+      await h2p().set({
+        margin: 10, filename: d.name, image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: 2, backgroundColor: '#ffffff', windowWidth: 718, scrollX: 0, scrollY: 0 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['.fd-h', '.fd-r', '.fin-bars'] }
+      }).from(box).save();
+      window.scrollTo(0, y);
+      toast(t('PDF indirildi'));
+    } catch (e) {
+      toast(t('PDF oluşturulamadı'));
+    } finally {
+      box.remove(); pdfBusy = false;
+    }
   }
   let pdfBusy = false;
   // PDF arka planda hazırlanır; ücretsiz kullanıcı bu sırada ödüllü reklamı izler
