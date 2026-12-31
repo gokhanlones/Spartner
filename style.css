@@ -519,6 +519,8 @@ a.move.call { padding-right: 0; }
 .fin-rng-f { display: flex; align-items: center; gap: 10px; padding: 8px 0 16px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
 .fin-rng-f input { flex: 1; min-width: 0; font: inherit; font-size: 16px; border: 0; background: none; padding: 8px 0; color: var(--ink); text-align: center; }
 .fin-rng-f input:focus { outline: none; }
+.fd-c small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-ro { cursor: default; }
 .fin-bars { overflow-x: auto; padding: 14px 16px 6px; background: #fff; margin-bottom: 10px; }
 .fin-bars svg { display: block; margin: 0 auto; }
 .fin-bars .fb-v { font-size: 9px; fill: #6b7280; text-anchor: middle; }
