@@ -2023,10 +2023,12 @@
   async function finPdf() {
     const d = fin.pdf; if (!d || pdfBusy) return;
     pdfBusy = true; toast(t('PDF hazırlanıyor…'));
-    const box = document.createElement('div');
+    // Kutu ekran dışındaki bir sarmalayıcıda durur; html2pdf kutunun kopyasını kendi alanında çizer (kopya konumlanmadığı için boş çıkmaz)
+    const wrap = document.createElement('div'), box = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;left:-10000px;top:0;';
     box.className = 'fin-pdfbox';
     box.innerHTML = d.head + d.bars + (d.list || `<p class="fin-empty">${t('Veri yok.')}</p>`);
-    document.body.appendChild(box);
+    wrap.appendChild(box); document.body.appendChild(wrap);
     try {
       const h2p = await loadPdfLib();
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
@@ -2042,7 +2044,7 @@
     } catch (e) {
       toast(t('PDF oluşturulamadı'));
     } finally {
-      box.remove(); pdfBusy = false;
+      wrap.remove(); pdfBusy = false;
     }
   }
   let pdfBusy = false;
