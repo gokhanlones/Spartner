@@ -516,8 +516,9 @@ a.move.call { padding-right: 0; }
 .fin-curs { justify-content: center; margin: 12px 0 0; }
 .fin-rng { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 4px 0 10px; padding: 6px 0; background: none; border: 0; color: var(--navy); font-size: 13px; }
 .fin-rng svg { width: 16px; height: 16px; }
-.fin-rng-f { display: flex; align-items: center; gap: 8px; }
-.fin-rng-f input { flex: 1; min-width: 0; }
+.fin-rng-f { display: flex; align-items: center; gap: 10px; padding: 8px 0 16px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.fin-rng-f input { flex: 1; min-width: 0; font: inherit; font-size: 16px; border: 0; background: none; padding: 8px 0; color: var(--ink); text-align: center; }
+.fin-rng-f input:focus { outline: none; }
 .fin-bars { overflow-x: auto; padding: 14px 16px 6px; background: #fff; margin-bottom: 10px; }
 .fin-bars svg { display: block; margin: 0 auto; }
 .fin-bars .fb-v { font-size: 9px; fill: #6b7280; text-anchor: middle; }
