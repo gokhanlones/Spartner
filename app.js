@@ -2037,7 +2037,7 @@
         margin: 10, filename: d.name, image: { type: 'jpeg', quality: 0.95 },
         html2canvas: { scale: 2, backgroundColor: '#ffffff', windowWidth: 718, scrollX: 0, scrollY: 0 },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['css', 'legacy'], avoid: ['.fd-h', '.fd-r', '.fin-bars'] }
+        pagebreak: { mode: ['avoid-all', 'css'] } // satırlar sayfa sonunda bölünmesin
       }).from(box).save();
       window.scrollTo(0, y);
       toast(t('PDF indirildi'));
