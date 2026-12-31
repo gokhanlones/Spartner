@@ -37,6 +37,7 @@
     ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
     flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
+    cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/>',
     propeller: '<circle cx="12" cy="13" r="3"/><path d="M14.17 10.5c.72-1.54 1.16-3.04 1.3-4.51.22-1.63-.76-2.99-3.47-2.99s-3.69 1.36-3.47 2.99c.15 1.47.58 2.97 1.3 4.51"/><path d="M13.17 16.75c.97 1.4 2.06 2.52 3.26 3.39 1.3 1 2.97.83 4.32-1.51 1.35-2.35.67-3.88-.85-4.5-1.35-.61-2.87-.99-4.56-1.13"/><path d="M8.66 13c-1.69.14-3.21.52-4.56 1.13-1.52.62-2.2 2.15-.85 4.5 1.35 2.34 3.02 2.51 4.32 1.51 1.2-.86 2.29-1.99 3.26-3.39"/>',
     ripple: '<path d="M3 7c3-2 6-2 9 0s6 2 9 0"/><path d="M3 12c3-2 6-2 9 0s6 2 9 0"/><path d="M3 17c3-2 6-2 9 0s6 2 9 0"/>',
@@ -1422,9 +1423,16 @@
       };
       const shift = (d, n) => { const x = parseDate(d); x.setDate(x.getDate() + n); return isoD(x); };
       const per = [];
+      // Tarih aralığı: ilk açılışta ilk ve son kayıt arası; takvimden bu aralık içinde değiştirilebilir
+      const ds = finAllItems().map(i => i.date).filter(Boolean).sort(), first = ds[0] || '', last = ds[ds.length - 1] || '';
+      const clampD = (d, dflt) => !d || d < first || d > last ? dflt : d;
+      const rs = clampD(fin.rs, first), re = clampD(fin.re, last) < rs ? last : clampD(fin.re, last);
+      fin.rng = { first, last, rs, re };
+      const inR = i => !first || (i.date >= rs && i.date <= re);
       const free = (st, en) => {
+        if (first) { st = st < rs ? rs : st; en = en > re ? re : en; }
         if (st > en) return '';
-        const its = finItems({ startDate: st, endDate: en }, true); if (!its.length) return '';
+        const its = finItems({ startDate: st, endDate: en }, true).filter(inR); if (!its.length) return '';
         openItems.push(...its); per.push({ name: t('Free'), its, free: true });
         const dates = `<small>${st > '0000' ? fmt(st) : ''} – ${en < '9999' ? fmt(en) : ''}</small>`;
         return `<div class="fk-c fk-free"><b>${t('Free')}</b>${dates}<span class="fk-io">${io(its)}</span></div>` + (ca ? finChart(its, ca, 'free-' + st) : '');
@@ -1434,12 +1442,14 @@
       if (cs[0] && cs[0].endDate && cs[0].endDate < isoD(today())) rows.push(free(shift(cs[0].endDate, 1), isoD(today())));
       cs.forEach((c, k) => {
         const dates = `<small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small>`;
-        const its = finItems(c, true); openItems.push(...its); if (its.length) per.push({ name: c.vesselName || '–', its });
+        const older = cs[k + 1], gap = () => { if (c.startDate) rows.push(free(older ? (older.endDate ? shift(older.endDate, 1) : '9999') : '0000', shift(c.startDate, -1))); };
+        if (first && ((c.startDate || '') > re || (c.endDate && c.endDate < rs))) return gap();
+        const its = finItems(c, true).filter(inR); openItems.push(...its); if (its.length) per.push({ name: c.vesselName || '–', its });
         rows.push(`<div class="fk-c"><b>${esc(c.vesselName || '–')}</b>${dates}<span class="fk-io">${io(its)}</span></div>` + (ca ? finChart(its, ca, c.id) : ''));
-        const older = cs[k + 1];
-        if (c.startDate) rows.push(free(older ? (older.endDate ? shift(older.endDate, 1) : '9999') : '0000', shift(c.startDate, -1)));
+        gap();
       });
       body = (ca ? accCards(accs, a => accSum(openItems, a.id)) : totRow(sumBy(openItems)))
+        + (first ? `<button type="button" class="fin-rng" data-rng="1">${fmt(rs)} – ${fmt(re)}${icon('cal')}</button>` : '')
         + (ca ? `<div class="fk-seg fin-pk"><button type="button" data-pkind="in" class="${fin.pkind === 'in' ? 'on in' : ''}">${t('Gelir')}</button><button type="button" data-pkind="out" class="${fin.pkind === 'out' ? 'on out' : ''}">${t('Gider')}</button></div>` + finBars(per.slice().reverse(), ca) : '')
         + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
     }
@@ -1450,6 +1460,18 @@
     $app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { fin.tab = b.dataset.tab; fin.pcat = ''; financePage(); });
     $app.querySelectorAll('[data-pcat]').forEach(b => b.onclick = () => { fin.pcat = b.dataset.pcat; fin.pcc = b.dataset.pcc || ''; const y = window.scrollY; financePage(); window.scrollTo(0, y); });
     $app.querySelectorAll('[data-pkind]').forEach(b => b.onclick = () => { fin.pkind = b.dataset.pkind; fin.pcat = ''; const y = window.scrollY; financePage(); window.scrollTo(0, y); });
+    const rb = $app.querySelector('[data-rng]');
+    if (rb) rb.onclick = () => {
+      const r = fin.rng;
+      showSheet(t('Tarih'), `<div class="fin-rng-f"><input type="date" id="rgS" value="${r.rs}" min="${r.first}" max="${r.last}"><span>–</span><input type="date" id="rgE" value="${r.re}" min="${r.first}" max="${r.last}"></div>
+        <div class="actions"><button type="button" class="btn wide" id="rgOk">${t('Kaydet')}</button></div>`, sheet => {
+        sheet.querySelector('#rgOk').onclick = () => {
+          let a = sheet.querySelector('#rgS').value || r.first, b = sheet.querySelector('#rgE').value || r.last;
+          if (a > b) [a, b] = [b, a];
+          fin.rs = a; fin.re = b; hideSheet(() => financePage());
+        };
+      }, true);
+    };
     $app.querySelectorAll('[data-pcur]').forEach(b => b.onclick = () => { fin.pcur = b.dataset.pcur; financePage(); });
     $app.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
       const st = +b.dataset.step;
