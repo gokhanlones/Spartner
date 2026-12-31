@@ -1187,16 +1187,15 @@
   }
   // Analiz üstü çubuk grafik: her dönemin (gemi / Free) toplam geliri ve gideri, soldan sağa eskiden yeniye
   function finBars(per, ca) {
-    const k = fin.pkind || 'out', col = k === 'in' ? '#2f6fd6' : '#d64545';
-    const vs = per.map(p => ({ name: p.name, free: p.free, v: accSum(p.its, ca.id)[k] })).filter(x => x.v);
+    const vs = per.map(p => { const v = accSum(p.its, ca.id); return { name: p.name, free: p.free, in: v.in, out: v.out }; }).filter(x => x.in || x.out);
     if (!vs.length) return '';
-    const max = Math.max(...vs.map(x => x.v)) || 1, H = 120, top = 18, gw = 64, bw = 28, W = Math.max(vs.length * gw, 300);
+    const max = Math.max(...vs.map(x => Math.max(x.in, x.out))) || 1, H = 120, top = 18, gw = 72, bw = 22, W = Math.max(vs.length * gw, 300);
     const short = n => n.length > 9 ? n.slice(0, 8) + '…' : n;
     const d1 = x => (Math.round(x * 10) / 10).toString().replace('.', ','), kfmt = v => v >= 1e6 ? d1(v / 1e6) + 'M' : v >= 1e4 ? Math.round(v / 1e3) + 'k' : v >= 1e3 ? d1(v / 1e3) + 'k' : String(Math.round(v));
+    const bar = (cx, v, col) => { const h = v / max * H; return `<rect x="${cx - bw / 2}" y="${top + H - h}" width="${bw}" height="${h}" rx="3" fill="${col}"/>` + (v ? `<text x="${cx}" y="${top + H - h - 4}" class="fb-v">${kfmt(v)}</text>` : ''); };
     const g = vs.map((x, i) => {
-      const cx = i * gw + gw / 2, h = x.v / max * H;
-      return `<rect x="${cx - bw / 2}" y="${top + H - h}" width="${bw}" height="${h}" rx="3" fill="${col}"/><text x="${cx}" y="${top + H - h - 4}" class="fb-v">${kfmt(x.v)}</text>`
-        + `<text x="${cx}" y="${top + H + 16}" class="fb-n${x.free ? ' free' : ''}">${esc(short(x.name))}</text>`;
+      const c = i * gw + gw / 2;
+      return bar(c - bw / 2 - 2, x.in, '#2f6fd6') + bar(c + bw / 2 + 2, x.out, '#d64545') + `<text x="${c}" y="${top + H + 16}" class="fb-n${x.free ? ' free' : ''}">${esc(short(x.name))}</text>`;
     }).join('');
     return `<div class="fin-bars"><svg viewBox="0 0 ${W} ${top + H + 24}" width="${W}" height="${top + H + 24}" aria-hidden="true"><line x1="0" x2="${W}" y1="${top + H}" y2="${top + H}" stroke="#e5e1d6"/>${g}</svg></div>`;
   }
@@ -1433,7 +1432,7 @@
         if (first) { st = st < rs ? rs : st; en = en > re ? re : en; }
         if (st > en) return '';
         const its = finItems({ startDate: st, endDate: en }, true).filter(inR); if (!its.length) return '';
-        openItems.push(...its); per.push({ name: t('Free'), its, free: true });
+        openItems.push(...its); per.push({ name: t('Off'), its, free: true });
         const dates = `<small>${st > '0000' ? fmt(st) : ''} – ${en < '9999' ? fmt(en) : ''}</small>`;
         return `<div class="fk-c fk-free"><b>${t('Free')}</b>${dates}<span class="fk-io">${io(its)}</span></div>` + (ca ? finChart(its, ca, 'free-' + st) : '');
       };
@@ -1448,10 +1447,19 @@
         rows.push(`<div class="fk-c"><b>${esc(c.vesselName || '–')}</b>${dates}<span class="fk-io">${io(its)}</span></div>` + (ca ? finChart(its, ca, c.id) : ''));
         gap();
       });
+      // Pasta grafikler ve dönem kartları yerine: tarihe göre işlemler (yalnız görmek için); altta gemi adı ya da Off
+      const lst = openItems.filter(i => !ca || touches(i, ca.id)).sort((a, b) => b.date.localeCompare(a.date));
+      const byDay = {}; lst.forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
+      const where = d => { const c = contractFor(d); return c ? (c.vesselName || '–') : t('Off'); };
+      const list = Object.keys(byDay).map(d => {
+        const dd = parseDate(d), sm = ca ? accSum(byDay[d], ca.id) : null;
+        return `<section class="fd"><div class="fd-h"><b>${String(dd.getDate()).padStart(2, '0')}</b><i>${days[dd.getDay()]}</i><small>${String(dd.getMonth() + 1).padStart(2, '0')}.${dd.getFullYear()}</small><span class="in">${sm && sm.in ? money2(sm.in, ca.cur) : ''}</span><span class="out">${sm && sm.out ? money2(sm.out, ca.cur) : ''}</span></div>`
+          + byDay[d].map(i => `<div class="fd-r fd-ro"><span class="fd-c">${esc(i.title)}<small>${esc(where(d))}</small></span><span class="fd-n">${esc(i.sub)}</span><b class="${i.kind}">${i.kind === 'tr' ? `${money2(i.amount, i.cur)}<small>${money2(i.toAmt, i.toCur)}</small>` : i.paid ? `${money2(i.amount, i.cur)}<small>${i.paid}</small>` : money2(i.amount, i.cur)}</b></div>`).join('') + '</section>';
+      }).join('');
       body = (ca ? accCards(accs, a => accSum(openItems, a.id)) : totRow(sumBy(openItems)))
         + (first ? `<button type="button" class="fin-rng" data-rng="1">${fmt(rs)} – ${fmt(re)}${icon('cal')}</button>` : '')
-        + (ca ? `<div class="fk-seg fin-pk"><button type="button" data-pkind="in" class="${fin.pkind === 'in' ? 'on in' : ''}">${t('Gelir')}</button><button type="button" data-pkind="out" class="${fin.pkind === 'out' ? 'on out' : ''}">${t('Gider')}</button></div>` + finBars(per.slice().reverse(), ca) : '')
-        + (rows.join('') || `<p class="fin-empty">${t('Veri yok.')}</p>`);
+        + (ca ? finBars(per.slice().reverse(), ca) : '')
+        + (list || `<p class="fin-empty">${t('Veri yok.')}</p>`);
     }
     $app.innerHTML = `<div class="fin-top">${nav ? `<div class="fin-nav"><button type="button" class="fin-arr" data-step="-1" aria-label="‹">${icon('back')}</button><b>${nav}</b><button type="button" class="fin-arr" data-step="1" aria-label="›">${icon('fwd')}</button></div>` : ''}
       <div class="fin-tabs">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${fin.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
