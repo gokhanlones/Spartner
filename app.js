@@ -1200,6 +1200,16 @@
     }).join('');
     return `<div class="fin-bars"><svg viewBox="0 0 ${W} ${top + H + 24}" width="${W}" height="${top + H + 24}" aria-hidden="true"><line x1="0" x2="${W}" y1="${top + H}" y2="${top + H}" stroke="#e5e1d6"/>${g}</svg></div>`;
   }
+  // Analiz pasta grafiği: öndeki hesabın giderleri kategoriye göre (havale, kredi ve açılış bakiyesi girmez)
+  function finPieCat(items, ca) {
+    const g = {};
+    items.filter(i => cnt(i) && i.kind === 'out' && accIdOf(i) === ca.id).forEach(i => { g[i.title] = (g[i.title] || 0) + (i.amount || 0); });
+    const parts = Object.entries(g).map(([k, v]) => ({ k, v })).filter(p => p.v > 0).sort((a, b) => b.v - a.v);
+    if (!parts.length) return '';
+    const tot = parts.reduce((a, p) => a + p.v, 0);
+    return `<div class="fin-chart"><div class="fin-pie-w">${pieSvg(parts)}<b class="fin-pie-tot out">${money2(tot, ca.cur)}</b></div></div>
+      <div class="fin-legend">${parts.map((p, i) => `<div class="fl-r fl-ro"><i style="background:${PIE[i % PIE.length]}"></i><span>${esc(p.k)}</span><small>${pct(Math.round(p.v / tot * 100))}</small><b>${money2(p.v, ca.cur)}</b></div>`).join('')}</div>`;
+  }
   // Analiz: bir kontratın kendi dönemindeki gelir ya da gider dağılımı, öndeki hesaba göre; transferler "Transfer" dilimi
   function finChart(items, ca, cid) {
     const k = fin.pkind || 'out', pcat = fin.pcc === cid ? fin.pcat : '';
@@ -1484,9 +1494,9 @@
       const trNet = a => ({ hv: net(shown.filter(i => !cnt(i) && !isKr(i) && !isOpen(i)), a.id), kr: net(shown.filter(isKr), a.id) });
       body = (ca ? accCards(accs, a => accSum(noTr, a.id), trNet) : totRow(sumBy(noTr)))
         + (first ? `<div class="fin-rngw"><button type="button" class="fin-rng" data-rng="1">${fmt(rs)} – ${fmt(re)}${ft ? ` · ${esc(ft)}` : ''}${icon('cal')}</button><button type="button" class="fin-pdf" data-fpdf="1" aria-label="PDF">${icon('dl')}</button></div>` : '')
-        + (ca ? finBars(per.slice().reverse().map(x => ({ ...x, its: x.its.filter(okT) })), ca) : '')
+        + (ca ? finPieCat(shown, ca) : '')
         + (list || `<p class="fin-empty">${t('Veri yok.')}</p>`);
-      fin.pdf = { head: `<h2>${t('Finans')} · ${t('Analiz')}</h2><p>${ca ? esc(ca.name) + ' · ' : ''}${first ? `${fmt(rs)} – ${fmt(re)}` : ''}${ft ? ` · ${esc(ft)}` : ''}</p>`, bars: ca ? finBars(per.slice().reverse().map(x => ({ ...x, its: x.its.filter(okT) })), ca) : '', list, name: `Finans_Analiz_${rs}_${re}${ft ? '_' + ft.replace(/[^\wğüşöçıİĞÜŞÖÇ]+/g, '_') : ''}.pdf` };
+      fin.pdf = { head: `<h2>${t('Finans')} · ${t('Analiz')}</h2><p>${ca ? esc(ca.name) + ' · ' : ''}${first ? `${fmt(rs)} – ${fmt(re)}` : ''}${ft ? ` · ${esc(ft)}` : ''}</p>`, bars: ca ? finPieCat(shown, ca) : '', list, name: `Finans_Analiz_${rs}_${re}${ft ? '_' + ft.replace(/[^\wğüşöçıİĞÜŞÖÇ]+/g, '_') : ''}.pdf` };
     }
     $app.innerHTML = `<div class="fin-top">${nav ? `<div class="fin-nav"><button type="button" class="fin-arr" data-step="-1" aria-label="‹">${icon('back')}</button><b>${nav}</b><button type="button" class="fin-arr" data-step="1" aria-label="›">${icon('fwd')}</button></div>` : ''}
       <div class="fin-tabs">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${fin.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
