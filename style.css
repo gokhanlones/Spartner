@@ -604,8 +604,9 @@ a.move.call { padding-right: 0; }
 .fin-cards { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 14px 0 12px; }
 .fin-cards::-webkit-scrollbar { display: none; }
 .fin-card { flex: 0 0 100%; scroll-snap-align: center; padding: 12px 0 0; text-align: center; background: #fff; border-radius: 14px; border: 1px solid var(--line); }
-.fin-tot.f4 { grid-template-columns: repeat(4, 1fr); }
-.fin-tot.f4 b { font-size: 12px; }
+.fin-tot.f4 { grid-template-columns: 1fr; row-gap: 6px; padding: 6px 12px; }
+.fin-tot.f4 div { flex-direction: row; justify-content: space-between; align-items: baseline; }
+.fin-tot.f4 b { font-size: 14px; }
 .fin-card .fin-tot { margin: 0; border-bottom: 0; padding-top: 4px; background: transparent; }
 .fc-name { display: block; font-size: 13px; font-weight: 600; color: var(--ink); }
 .fin-dots { display: flex; justify-content: center; gap: 6px; padding: 2px 0 8px; }
