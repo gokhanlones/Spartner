@@ -1,0 +1,21 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../style.css"><title>analiz test</title>
+<script>
+localStorage.setItem('mc.lang', location.search.indexOf('en')>=0?'en':'tr'); localStorage.setItem('mc.demoRemoved','1');
+var C=function(n,v,t,r,f,o,s,e){return {id:'c'+n,vesselName:v,vesselType:t,rank:r,flag:f,owner:o,startDate:s,endDate:e,includeInCv:true}};
+localStorage.setItem('maritimeCareer.v1', JSON.stringify({ settings:{remindDays:60}, sections: { personal:[{id:'p1',name:'Ad',surname:'Soyad'}], contract:[
+C(1,'Örnek Gemi A','Chemical Carrier','Oiler','Malta','Örnek Denizcilik','2012-01-10','2012-09-05'),
+C(2,'Örnek Gemi B','Chemical Carrier','Oiler','Malta','Örnek Denizcilik','2013-02-01','2013-08-20'),
+C(3,'Örnek Gemi C','Chemical Carrier','Oiler','Panama','Örnek Tanker','2014-03-01','2014-10-15'),
+C(4,'Örnek Gemi Uzun İsimli Gemi','Chemical Carrier','Oiler','Malta','Örnek Tanker','2015-01-05','2015-09-30'),
+C(5,'Örnek Gemi E','Chemical Tanker','Oiler','Malta','Örnek Gemi İşletmeciliği','2016-04-01','2016-10-01'),
+C(6,'Örnek Gemi F','Chemical Carrier','Electrician','','Başka Şirket','2026-07-11','2027-01-01')
+] } }));
+window.MCAuth = { ready: true, configured: true, user: { name: 'Test Kullanıcı', email: 'g@x', provider: 'google.com' }, message: () => '', onChange: () => {} };
+location.hash = '#/analiz';
+</script>
+</head><body>
+<header class="topbar"><button id="back-btn" class="icon-btn" hidden></button><h1 id="page-title"></h1><a href="#/bildirimler" class="icon-btn" id="bell"><span id="notif-badge" hidden></span></a></header>
+<main id="app" class="container"></main><nav id="tabbar" class="tabbar no-print"></nav><div id="toast" role="status" aria-live="polite"></div>
+<script src="../i18n.js"></script><script src="../data.js"></script><script src="../schema.js"></script><script src="../app.js"></script>
+</body></html>

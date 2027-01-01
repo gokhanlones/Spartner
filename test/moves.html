@@ -1,0 +1,15 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../style.css"><title>import test</title>
+<script>
+localStorage.setItem('mc.lang','tr'); localStorage.setItem('mc.demoRemoved','1'); localStorage.setItem('mc.cvLang','en');
+(function(){var t=new Date(),i=function(d){return d.toISOString().slice(0,10)};localStorage.setItem('maritimeCareer.v1', JSON.stringify({ settings:{remindDays:60,premium:false}, sections: { personal:[{id:'p1',name:'Ad',surname:'Soyad'}], contract:[{id:'c1',vesselName:'Örnek Gemi',imoNumber:'1053248',rank:'Electrician',startDate:i(new Date(t-170*864e5)),endDate:i(new Date(+t+4*864e5)),includeInCv:true},{id:'c2',vesselName:'Örnek Gemi B',imoNumber:'9000001',rank:'Electrician',startDate:'2025-01-10',endDate:'2025-06-20'},{id:'c3',vesselName:'Örnek Gemi C',imoNumber:'9000002',rank:'Electrician',startDate:'2024-02-01',endDate:'2024-08-15'},{id:'c4',vesselName:'Örnek Gemi D',imoNumber:'',rank:'Electrician',startDate:'2023-03-01',endDate:'2023-09-01'},{id:'c5',vesselName:'Örnek Gemi E',imoNumber:'9000003',rank:'Electrician',startDate:'2021-05-01',endDate:'2021-10-30'},{id:'c6',vesselName:'Örnek Gemi F',imoNumber:'9000004',rank:'Electrician',startDate:'2019-01-01',endDate:'2019-07-01'}] } }));})();
+window.MCAuth = { ready: true, configured: true, user: { name: 'Test Kullanıcı', email: 'g@x', provider: 'google.com' }, message: () => '', onChange: () => {} };
+window.confirm = () => true; window.__show = true;
+if (!location.hash) location.hash = '#/ayarlar';
+</script>
+</head><body>
+<header class="topbar"><button id="back-btn" class="icon-btn" hidden></button><h1 id="page-title"></h1><a href="#/bildirimler" class="icon-btn" id="bell"><span id="notif-badge" hidden></span></a></header>
+<main id="app" class="container"></main><nav id="tabbar" class="tabbar no-print"></nav><div id="toast" role="status" aria-live="polite"></div>
+<script src="../i18n.js"></script><script src="../data.js"></script><script src="../schema.js"></script><script src="../app.js"></script>
+</body></html>
+<script>if(location.search.indexOf('card')>=0)setTimeout(function(){var k=Object.keys(window.__sd)[0];var c=window.__card(window.__sd[k].rec,window.__sd[k].m);c.style.width='100%';document.body.innerHTML='';document.body.style.background='#000';document.body.appendChild(c);},2500);</script>
