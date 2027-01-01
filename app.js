@@ -1406,13 +1406,17 @@
       // Devir: önceki dönemlerden kalan nakit bakiye bu döneme taşınır (artıysa gelire, eksiyse gidere)
       const daySum = a => { const v = accSum(perItems, a.id); if (a.type !== 'card') { const p = accSum(prevItems, a.id), net = p.in - p.out; if (net > 0) v.in += net; else v.out -= net; } return v; };
       const head = ca ? accCards(accs, daySum) : totRow(sumBy(items), null, upTo);
-      body = head + pendHtml + (Object.keys(byDay).length ? Object.keys(byDay).map(d => {
+      const dayList = Object.keys(byDay).map(d => {
         const dd = parseDate(d), s = ca ? accSum(byDay[d], ca.id) : null;
         const inS = s && s.in ? money2(s.in, ca.cur) : '';
         const outS = s && s.out ? money2(s.out, ca.cur) : '';
         return `<section class="fd"><div class="fd-h"><b>${String(dd.getDate()).padStart(2, '0')}</b><i>${days[dd.getDay()]}</i><small>${String(dd.getMonth() + 1).padStart(2, '0')}.${dd.getFullYear()}</small><span class="in">${inS}</span><span class="out">${outS}</span></div>`
           + byDay[d].map(i => `<a class="fd-r" href="#/finans" data-k="${i.kind}" data-id="${esc(i.rec.id)}"><span class="fd-c">${esc(i.title)}</span><span class="fd-n">${esc(i.sub)}</span><b class="${i.kind}">${i.kind === 'tr' ? `${money2(i.amount, i.cur)}<small>${money2(i.toAmt, i.toCur)}</small>` : i.paid ? `${money2(i.amount, i.cur)}<small>${i.paid}</small>` : money2(i.amount, i.cur)}</b></a>`).join('') + `</section>`;
-      }).join('') : `<p class="fin-empty">${t('Veri yok.')}</p>`);
+      }).join('');
+      // PDF: bu ayın (öndeki hesabın) kayıtları, hesap kartının altındaki indirme ikonuyla
+      const pdfBtn = dayList ? `<div class="fin-rngw"><button type="button" class="fin-pdf" data-fpdf="1" aria-label="PDF">${icon('dl')}</button></div>` : '';
+      fin.pdf = { head: `<h2>${t('Finans')} · ${months[fin.m]} ${fin.y}</h2><p>${ca ? esc(ca.name) : ''}${cut ? `${ca ? ' · ' : ''}${pRange(fin.y, fin.m, cut)}` : ''}</p>`, bars: '', list: dayList, name: `Finans_${key}${ca ? '_' + ca.name.replace(/[^\wğüşöçıİĞÜŞÖÇ]+/g, '_') : ''}.pdf` };
+      body = head + pdfBtn + pendHtml + (dayList || `<p class="fin-empty">${t('Veri yok.')}</p>`);
     } else if (fin.tab === 'hesap') {
       // Seçili kontrattaki hareketlere göre hesap bakiyeleri
       const bal = {}; finStore().accounts.forEach(a => bal[a.id] = 0);
@@ -1498,10 +1502,10 @@
       const net = (xs, id) => { const v = accSum(xs, id); return v.in - v.out; };
       const trNet = a => ({ hv: net(shown.filter(i => !cnt(i) && !isKr(i) && !isOpen(i)), a.id), kr: net(shown.filter(isKr), a.id) });
       body = (ca ? accCards(accs, a => accSum(noTr, a.id), trNet) : totRow(sumBy(noTr)))
-        + (first ? `<div class="fin-rngw"><button type="button" class="fin-rng" data-rng="1">${fmt(rs)} – ${fmt(re)}${ft ? ` · ${esc(ft)}` : ''}${icon('cal')}</button><button type="button" class="fin-pdf" data-fpdf="1" aria-label="PDF">${icon('dl')}</button></div>` : '')
+        + (first ? `<div class="fin-rngw"><button type="button" class="fin-rng" data-rng="1">${fmt(rs)} – ${fmt(re)}${ft ? ` · ${esc(ft)}` : ''}${icon('cal')}</button></div>` : '')
         + (ca ? finPieCat(shown, ca) : '')
         + (list ? "" : `<p class="fin-empty">${t("Veri yok.")}</p>`);
-      fin.pdf = { head: `<h2>${t('Finans')} · ${t('Analiz')}</h2><p>${ca ? esc(ca.name) + ' · ' : ''}${first ? `${fmt(rs)} – ${fmt(re)}` : ''}${ft ? ` · ${esc(ft)}` : ''}</p>`, bars: ca ? finPieCat(shown, ca) : '', list, name: `Finans_Analiz_${rs}_${re}${ft ? '_' + ft.replace(/[^\wğüşöçıİĞÜŞÖÇ]+/g, '_') : ''}.pdf` };
+      fin.pdf = null;
     }
     $app.innerHTML = `<div class="fin-top">${nav ? `<div class="fin-nav"><button type="button" class="fin-arr" data-step="-1" aria-label="‹">${icon('back')}</button><b>${nav}</b><button type="button" class="fin-arr" data-step="1" aria-label="›">${icon('fwd')}</button></div>` : ''}
       <div class="fin-tabs">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${fin.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
