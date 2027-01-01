@@ -1863,6 +1863,7 @@
       <div class="panel an-long"><small>${t('En uzun sözleşme')}</small><b>${esc(longest.vesselName || '')}</b><span>${durationText(contractSpan(longest))}</span><small class="dd">${esc(daysText(contractSpan(longest)))}</small></div>
       ${chartBlock(t('Gemi tipine göre'), groupDays('vesselType'))}
       ${chartBlock(t('Rütbeye göre'), groupDays('rank'))}
+      ${chartBlock(t('Yeterliğe göre'), groupDays('sufficiency'))}
       ${chartBlock(t('Bayrağa göre'), groupDays('flag'))}
       ${chartBlock(t('Şirkete göre'), groupDays('owner'))}`;
   }
