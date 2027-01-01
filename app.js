@@ -1184,7 +1184,7 @@
       const d = f >= .9999 ? `<circle cx="60" cy="60" r="56" fill="${PIE[i % PIE.length]}"/>` : `<path d="M60 60 L${pt(a0)} A56 56 0 ${big} 1 ${pt(a1)}Z" fill="${PIE[i % PIE.length]}"/>`;
       a0 = a1; return d;
     }).join('');
-    return `<svg class="fin-pie" viewBox="0 0 120 120" aria-hidden="true">${arcs}<circle cx="60" cy="60" r="30" fill="#fff"/></svg>`;
+    return `<svg class="fin-pie" viewBox="0 0 120 120" aria-hidden="true">${arcs}<circle cx="60" cy="60" r="38" fill="#fff"/></svg>`;
   }
   // Analiz üstü çubuk grafik: her dönemin (gemi / Free) toplam geliri ve gideri, soldan sağa eskiden yeniye
   function finBars(per, ca) {

@@ -609,10 +609,11 @@ a.move.call { padding-right: 0; }
 .fin-tot.f4 div { flex-direction: row; justify-content: space-between; align-items: baseline; }
 .fin-tot.f4 b { font-size: 14px; }
 .fin-card .fin-tot { margin: 0; border-bottom: 0; padding-top: 4px; background: transparent; }
+.fin-pies { align-items: flex-start; }
 .fin-pc { padding-bottom: 0; }
 .fin-pc .fin-chart { padding: 10px 0 8px; }
-.fin-pc .fin-pie { width: 150px; height: 150px; }
-.fin-pc .fin-pie-tot { font-size: 13px; }
+.fin-pc .fin-pie { width: 160px; height: 160px; }
+.fin-pc .fin-pie-tot { font-size: 11px; }
 .fin-pc .fin-legend { margin: 0; background: transparent; }
 .fin-pc .fl-r { padding: 8px 14px; gap: 8px; }
 .fin-pc .fl-r:last-child { border-bottom: 0; }
