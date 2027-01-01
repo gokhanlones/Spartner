@@ -1188,7 +1188,7 @@
   }
   // Analiz üstü çubuk grafik: her dönemin (gemi / Free) toplam geliri ve gideri, soldan sağa eskiden yeniye
   function finBars(per, ca) {
-    const vs = per.map(p => { const v = accSum(p.its.filter(i => i.kind !== 'tr'), ca.id); return { name: p.name, free: p.free, in: v.in, out: v.out }; }).filter(x => x.in || x.out);
+    const vs = per.map(p => { const v = accSum(p.its.filter(cnt), ca.id); return { name: p.name, free: p.free, in: v.in, out: v.out }; }).filter(x => x.in || x.out);
     if (!vs.length) return '';
     const max = Math.max(...vs.map(x => Math.max(x.in, x.out))) || 1, H = 120, top = 18, gw = 72, bw = 22, W = Math.max(vs.length * gw, 300);
     const short = n => n.length > 9 ? n.slice(0, 8) + '…' : n;
@@ -1269,12 +1269,22 @@
     const s = c.startDate || '', e = c.endDate || '9999', inR = x => (x.date || '') >= s && (x.date || '') <= e;
     const mine = byDate ? inR : x => x.contractId ? x.contractId === c.id : inR(x);
     const own = byDate ? inR : x => x.contractId === c.id;
+    // Analiz dönemleri: kontrat bittikten sonra yatan maaş o kontratın döneminde sayılır
+    const ownP = byDate !== 'per' ? own : x => { const sc = salC(x); return sc ? sc.id === c.id : inR(x); };
     return [
-      ...db.sections.payment.filter(own).map(p => ({ kind: 'in', rec: p, date: p.date || '', amount: p.amount || 0, cur: p.currency || 'USD', title: p.category || t('Maaş'), sub: [p.subcategory, p.note].filter(Boolean).join(' · ') })),
+      ...db.sections.payment.filter(ownP).map(p => ({ kind: 'in', rec: p, date: p.date || '', amount: p.amount || 0, cur: p.currency || 'USD', title: p.category || t('Maaş'), sub: [p.subcategory, p.note].filter(Boolean).join(' · ') })),
       ...db.sections.expense.filter(mine).map(x => ({ kind: 'out', rec: x, date: x.date || '', amount: x.amount || 0, cur: x.currency || 'USD', title: x.category || t('Diğer'), sub: [x.subcategory, x.note, x.inst && `${t('Taksit')} ${x.inst.k}/${x.inst.n}`].filter(Boolean).join(' · '), paid: x.paidCur ? money2(x.paidAmount, x.paidCur) : '' })),
       ...finStore().transfers.filter(own).map(r => { const fa = accOf(r.from), ta = accOf(r.to); return { kind: 'tr', rec: r, date: r.date || '', amount: r.amount || 0, cur: fa ? fa.cur : '', title: t('Transfer'), sub: [`${fa ? fa.name : '–'} → ${ta ? ta.name : '–'}`, r.note].filter(Boolean).join(' · '), toAmt: r.toAmount, toCur: ta ? ta.cur : '' }; })
     ];
   }
+  // Kontrat bittikten sonraki 45 gün içinde, başka kontrata denk gelmeden yatan maaşın kontratı
+  function salC(x) {
+    const d = x.date || '';
+    if (x.category !== 'Maaş' || !d || contractFor(d)) return null;
+    return db.sections.contract.filter(c => c.endDate && c.endDate < d && d <= isoD(new Date(parseDate(c.endDate).getTime() + 45 * 864e5))).sort((a, b) => b.endDate.localeCompare(a.endDate))[0] || null;
+  }
+  // Analiz toplamlarına girmeyenler: kendi hesaplar arası transferler ve "toplamlara girmesin" işaretli kayıtlar (açılış bakiyesi, kredi kullanımı, fon alım satımı...)
+  const cnt = i => i.kind !== 'tr' && !i.rec.noTotal;
   // Bütün kayıtlar tarihe göre
   function finAllItems() { return finItems({ startDate: '0000', endDate: '9999' }, true); }
   // Ayın hesap kesim günü: o aya denk gelen kontratınki, yoksa seçili kontratınki
@@ -1432,7 +1442,7 @@
       const free = (st, en) => {
         if (first) { st = st < rs ? rs : st; en = en > re ? re : en; }
         if (st > en) return '';
-        const its = finItems({ startDate: st, endDate: en }, true).filter(inR); if (!its.length) return '';
+        const its = finItems({ startDate: st, endDate: en }, 'per').filter(inR); if (!its.length) return '';
         openItems.push(...its); per.push({ name: t('Off'), its, free: true });
         const dates = `<small>${st > '0000' ? fmt(st) : ''} – ${en < '9999' ? fmt(en) : ''}</small>`;
         return `<div class="fk-c fk-free"><b>${t('Free')}</b>${dates}<span class="fk-io">${io(its)}</span></div>` + (ca ? finChart(its, ca, 'free-' + st) : '');
@@ -1444,7 +1454,7 @@
         const dates = `<small>${fmt(c.startDate)} – ${c.endDate ? fmt(c.endDate) : t('devam ediyor')}</small>`;
         const older = cs[k + 1], gap = () => { if (c.startDate) rows.push(free(older ? (older.endDate ? shift(older.endDate, 1) : '9999') : '0000', shift(c.startDate, -1))); };
         if (first && ((c.startDate || '') > re || (c.endDate && c.endDate < rs))) return gap();
-        const its = finItems(c, true).filter(inR); openItems.push(...its); if (its.length) per.push({ name: c.vesselName || '–', its });
+        const its = finItems(c, 'per').filter(inR); openItems.push(...its); if (its.length) per.push({ name: c.vesselName || '–', its });
         rows.push(`<div class="fk-c"><b>${esc(c.vesselName || '–')}</b>${dates}<span class="fk-io">${io(its)}</span></div>` + (ca ? finChart(its, ca, c.id) : ''));
         gap();
       });
@@ -1457,14 +1467,14 @@
       fin.titles = titles;
       const lst = mine.filter(okT).sort((a, b) => b.date.localeCompare(a.date));
       const byDay = {}; lst.forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
-      const where = d => { const c = contractFor(d); return c ? (c.vesselName || '–') : t('Off'); };
+      const where = i => { const c = contractFor(i.date) || (i.kind === 'in' && salC(i.rec)); return c ? (c.vesselName || '–') : t('Off'); };
       const list = Object.keys(byDay).map(d => {
-        const dd = parseDate(d), sm = ca ? accSum(byDay[d].filter(i => i.kind !== 'tr'), ca.id) : null;
+        const dd = parseDate(d), sm = ca ? accSum(byDay[d].filter(cnt), ca.id) : null;
         return `<section class="fd"><div class="fd-h"><b>${String(dd.getDate()).padStart(2, '0')}</b><i>${days[dd.getDay()]}</i><small>${String(dd.getMonth() + 1).padStart(2, '0')}.${dd.getFullYear()}</small><span class="in">${sm && sm.in ? money2(sm.in, ca.cur) : ''}</span><span class="out">${sm && sm.out ? money2(sm.out, ca.cur) : ''}</span></div>`
-          + byDay[d].map(i => `<div class="fd-r fd-ro"><span class="fd-c">${esc(i.title)}<small>${esc(where(d))}</small></span><span class="fd-n">${esc(i.sub)}</span><b class="${i.kind}">${i.kind === 'tr' ? `${money2(i.amount, i.cur)}<small>${money2(i.toAmt, i.toCur)}</small>` : i.paid ? `${money2(i.amount, i.cur)}<small>${i.paid}</small>` : money2(i.amount, i.cur)}</b></div>`).join('') + '</section>';
+          + byDay[d].map(i => `<div class="fd-r fd-ro"><span class="fd-c">${esc(i.title)}<small>${esc(where(i))}</small></span><span class="fd-n">${esc(i.sub)}</span><b class="${i.kind}">${i.kind === 'tr' ? `${money2(i.amount, i.cur)}<small>${money2(i.toAmt, i.toCur)}</small>` : i.paid ? `${money2(i.amount, i.cur)}<small>${i.paid}</small>` : money2(i.amount, i.cur)}</b></div>`).join('') + '</section>';
       }).join('');
-      // Analiz toplamları: kendi hesaplar arası transferler gelir/gider sayılmaz, listede ayrı görünür
-      const noTr = openItems.filter(i => i.kind !== 'tr');
+      // Analiz toplamları: transferler ve işaretli kayıtlar gelir/gider sayılmaz, listede görünür
+      const noTr = openItems.filter(cnt);
       body = (ca ? accCards(accs, a => accSum(noTr, a.id)) : totRow(sumBy(noTr)))
         + (first ? `<div class="fin-rngw"><button type="button" class="fin-rng" data-rng="1">${fmt(rs)} – ${fmt(re)}${ft ? ` · ${esc(ft)}` : ''}${icon('cal')}</button><button type="button" class="fin-pdf" data-fpdf="1" aria-label="PDF">${icon('dl')}</button></div>` : '')
         + (ca ? finBars(per.slice().reverse().map(x => ({ ...x, its: x.its.filter(okT) })), ca) : '')
