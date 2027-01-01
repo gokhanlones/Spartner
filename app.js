@@ -1188,7 +1188,7 @@
   }
   // Analiz üstü çubuk grafik: her dönemin (gemi / Free) toplam geliri ve gideri, soldan sağa eskiden yeniye
   function finBars(per, ca) {
-    const vs = per.map(p => { const v = accSum(p.its, ca.id); return { name: p.name, free: p.free, in: v.in, out: v.out }; }).filter(x => x.in || x.out);
+    const vs = per.map(p => { const v = accSum(p.its.filter(i => i.kind !== 'tr'), ca.id); return { name: p.name, free: p.free, in: v.in, out: v.out }; }).filter(x => x.in || x.out);
     if (!vs.length) return '';
     const max = Math.max(...vs.map(x => Math.max(x.in, x.out))) || 1, H = 120, top = 18, gw = 72, bw = 22, W = Math.max(vs.length * gw, 300);
     const short = n => n.length > 9 ? n.slice(0, 8) + '…' : n;
@@ -1459,11 +1459,13 @@
       const byDay = {}; lst.forEach(i => (byDay[i.date] = byDay[i.date] || []).push(i));
       const where = d => { const c = contractFor(d); return c ? (c.vesselName || '–') : t('Off'); };
       const list = Object.keys(byDay).map(d => {
-        const dd = parseDate(d), sm = ca ? accSum(byDay[d], ca.id) : null;
+        const dd = parseDate(d), sm = ca ? accSum(byDay[d].filter(i => i.kind !== 'tr'), ca.id) : null;
         return `<section class="fd"><div class="fd-h"><b>${String(dd.getDate()).padStart(2, '0')}</b><i>${days[dd.getDay()]}</i><small>${String(dd.getMonth() + 1).padStart(2, '0')}.${dd.getFullYear()}</small><span class="in">${sm && sm.in ? money2(sm.in, ca.cur) : ''}</span><span class="out">${sm && sm.out ? money2(sm.out, ca.cur) : ''}</span></div>`
           + byDay[d].map(i => `<div class="fd-r fd-ro"><span class="fd-c">${esc(i.title)}<small>${esc(where(d))}</small></span><span class="fd-n">${esc(i.sub)}</span><b class="${i.kind}">${i.kind === 'tr' ? `${money2(i.amount, i.cur)}<small>${money2(i.toAmt, i.toCur)}</small>` : i.paid ? `${money2(i.amount, i.cur)}<small>${i.paid}</small>` : money2(i.amount, i.cur)}</b></div>`).join('') + '</section>';
       }).join('');
-      body = (ca ? accCards(accs, a => accSum(openItems, a.id)) : totRow(sumBy(openItems)))
+      // Analiz toplamları: kendi hesaplar arası transferler gelir/gider sayılmaz, listede ayrı görünür
+      const noTr = openItems.filter(i => i.kind !== 'tr');
+      body = (ca ? accCards(accs, a => accSum(noTr, a.id)) : totRow(sumBy(noTr)))
         + (first ? `<div class="fin-rngw"><button type="button" class="fin-rng" data-rng="1">${fmt(rs)} – ${fmt(re)}${ft ? ` · ${esc(ft)}` : ''}${icon('cal')}</button><button type="button" class="fin-pdf" data-fpdf="1" aria-label="PDF">${icon('dl')}</button></div>` : '')
         + (ca ? finBars(per.slice().reverse().map(x => ({ ...x, its: x.its.filter(okT) })), ca) : '')
         + (list || `<p class="fin-empty">${t('Veri yok.')}</p>`);
