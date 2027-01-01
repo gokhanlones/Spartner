@@ -1500,7 +1500,7 @@
       body = (ca ? accCards(accs, a => accSum(noTr, a.id), trNet) : totRow(sumBy(noTr)))
         + (first ? `<div class="fin-rngw"><button type="button" class="fin-rng" data-rng="1">${fmt(rs)} – ${fmt(re)}${ft ? ` · ${esc(ft)}` : ''}${icon('cal')}</button><button type="button" class="fin-pdf" data-fpdf="1" aria-label="PDF">${icon('dl')}</button></div>` : '')
         + (ca ? finPieCat(shown, ca) : '')
-        + (list || `<p class="fin-empty">${t('Veri yok.')}</p>`);
+        + (list ? "" : `<p class="fin-empty">${t("Veri yok.")}</p>`);
       fin.pdf = { head: `<h2>${t('Finans')} · ${t('Analiz')}</h2><p>${ca ? esc(ca.name) + ' · ' : ''}${first ? `${fmt(rs)} – ${fmt(re)}` : ''}${ft ? ` · ${esc(ft)}` : ''}</p>`, bars: ca ? finPieCat(shown, ca) : '', list, name: `Finans_Analiz_${rs}_${re}${ft ? '_' + ft.replace(/[^\wğüşöçıİĞÜŞÖÇ]+/g, '_') : ''}.pdf` };
     }
     $app.innerHTML = `<div class="fin-top">${nav ? `<div class="fin-nav"><button type="button" class="fin-arr" data-step="-1" aria-label="‹">${icon('back')}</button><b>${nav}</b><button type="button" class="fin-arr" data-step="1" aria-label="›">${icon('fwd')}</button></div>` : ''}
