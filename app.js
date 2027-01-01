@@ -1339,12 +1339,14 @@
     return accs;
   }
   function finCur(accs) { const a = accs.find(x => x.id === fin.acc) || accs[0]; fin.acc = a ? a.id : ''; return a; }
-  function accCards(accs, sumOf) {
+  // trOf verilirse (Analiz): dört sütun; Transfer = kendi hesaplar arası net (gelen +, giden −), Toplam = gelir − gider + transfer
+  function accCards(accs, sumOf, trOf) {
     const dots = id => accs.length > 1 ? `<div class="fin-dots">${accs.map(x => `<i class="${x.id === id ? 'on' : ''}"></i>`).join('')}</div>` : '';
     const cards = accs.map(a => {
-      const v = sumOf(a), lim = a.type === 'card' && a.limit ? Number(a.limit) : null;
+      const v = sumOf(a), lim = a.type === 'card' && a.limit ? Number(a.limit) : null, tr = trOf ? trOf(a) : 0;
       const ic = a.type === 'card' ? `<span class="fin-ck">${icon('card')}</span>` : '';
-      return `<div class="fin-card" data-cacc="${esc(a.id)}"><b class="fc-name">${ic}${esc(a.name)}</b><div class="fin-tot"><div><small>${t('Gelir')}</small><b class="in">${money2(lim != null ? lim : v.in, a.cur)}</b></div><div><small>${t('Gider')}</small><b class="out">${money2(v.out, a.cur)}</b></div><div><small>${t('Toplam')}</small><b>${money2(lim != null ? lim + accBal(a.id) : v.in - v.out, a.cur)}</b></div></div>${dots(a.id)}</div>`;
+      const trCol = trOf ? `<div><small>${t('Transfer')}</small><b>${tr > 0 ? '+' : ''}${money2(tr, a.cur)}</b></div>` : '';
+      return `<div class="fin-card" data-cacc="${esc(a.id)}"><b class="fc-name">${ic}${esc(a.name)}</b><div class="fin-tot${trOf ? ' f4' : ''}"><div><small>${t('Gelir')}</small><b class="in">${money2(lim != null ? lim : v.in, a.cur)}</b></div><div><small>${t('Gider')}</small><b class="out">${money2(v.out, a.cur)}</b></div>${trCol}<div><small>${t('Toplam')}</small><b>${money2(lim != null ? lim + accBal(a.id) : v.in - v.out + tr, a.cur)}</b></div></div>${dots(a.id)}</div>`;
     }).join('');
     return `<div class="fin-cards" id="finCards">${cards}</div>`;
   }
@@ -1474,8 +1476,9 @@
           + byDay[d].map(i => `<div class="fd-r fd-ro"><span class="fd-c">${esc(i.title)}<small>${esc(where(i))}</small></span><span class="fd-n">${esc(i.sub)}</span><b class="${i.kind}">${i.kind === 'tr' ? `${money2(i.amount, i.cur)}<small>${money2(i.toAmt, i.toCur)}</small>` : i.paid ? `${money2(i.amount, i.cur)}<small>${i.paid}</small>` : money2(i.amount, i.cur)}</b></div>`).join('') + '</section>';
       }).join('');
       // Analiz toplamları: transferler ve işaretli kayıtlar gelir/gider sayılmaz, listede görünür
-      const noTr = openItems.filter(cnt);
-      body = (ca ? accCards(accs, a => accSum(noTr, a.id)) : totRow(sumBy(noTr)))
+      // Transfer sütunu: kendi hesaplar arası transferler ve toplamlara girmeyen işaretli kayıtlar, net; böylece Toplam hesabın gerçek değişimi olur
+      const shown = openItems.filter(okT), noTr = shown.filter(cnt), trNet = a => { const v = accSum(shown.filter(i => !cnt(i)), a.id); return v.in - v.out; };
+      body = (ca ? accCards(accs, a => accSum(noTr, a.id), trNet) : totRow(sumBy(noTr)))
         + (first ? `<div class="fin-rngw"><button type="button" class="fin-rng" data-rng="1">${fmt(rs)} – ${fmt(re)}${ft ? ` · ${esc(ft)}` : ''}${icon('cal')}</button><button type="button" class="fin-pdf" data-fpdf="1" aria-label="PDF">${icon('dl')}</button></div>` : '')
         + (ca ? finBars(per.slice().reverse().map(x => ({ ...x, its: x.its.filter(okT) })), ca) : '')
         + (list || `<p class="fin-empty">${t('Veri yok.')}</p>`);
