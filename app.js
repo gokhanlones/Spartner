@@ -1274,7 +1274,7 @@
     return [
       ...db.sections.payment.filter(ownP).map(p => ({ kind: 'in', rec: p, date: p.date || '', amount: p.amount || 0, cur: p.currency || 'USD', title: p.category || t('Maaş'), sub: [p.subcategory, p.note].filter(Boolean).join(' · ') })),
       ...db.sections.expense.filter(mine).map(x => ({ kind: 'out', rec: x, date: x.date || '', amount: x.amount || 0, cur: x.currency || 'USD', title: x.category || t('Diğer'), sub: [x.subcategory, x.note, x.inst && `${t('Taksit')} ${x.inst.k}/${x.inst.n}`].filter(Boolean).join(' · '), paid: x.paidCur ? money2(x.paidAmount, x.paidCur) : '' })),
-      ...finStore().transfers.filter(own).map(r => { const fa = accOf(r.from), ta = accOf(r.to); return { kind: 'tr', rec: r, date: r.date || '', amount: r.amount || 0, cur: fa ? fa.cur : '', title: t('Transfer'), sub: [`${fa ? fa.name : '–'} → ${ta ? ta.name : '–'}`, r.note].filter(Boolean).join(' · '), toAmt: r.toAmount, toCur: ta ? ta.cur : '' }; })
+      ...finStore().transfers.filter(own).map(r => { const fa = accOf(r.from), ta = accOf(r.to); return { kind: 'tr', rec: r, date: r.date || '', amount: r.amount || 0, cur: fa ? fa.cur : '', title: t('Havale'), sub: [`${fa ? fa.name : '–'} → ${ta ? ta.name : '–'}`, r.note].filter(Boolean).join(' · '), toAmt: r.toAmount, toCur: ta ? ta.cur : '' }; })
     ];
   }
   // Kontrat bittikten sonraki 45 gün içinde, başka kontrata denk gelmeden yatan maaşın kontratı
