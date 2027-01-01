@@ -34,7 +34,7 @@
     // Analiz
     'Belirtilmemiş': 'Not specified', 'Analiz için önce deniz hizmeti (sözleşme) eklemen gerekiyor.': 'Add sea service (a contract) first to see the analysis.',
     'Sözleşme ekle': 'Add contract', 'Toplam deniz hizmeti': 'Total sea service', 'Sözleşme': 'Contracts', 'Farklı gemi': 'Vessels',
-    'Ortalama sözleşme': 'Average contract', 'En uzun sözleşme:': 'Longest contract:', 'En uzun sözleşme': 'Longest contract', 'Gemi tipine göre': 'By vessel type', 'Rütbeye göre': 'By rank',
+    'Ortalama sözleşme': 'Average contract', 'En uzun sözleşme:': 'Longest contract:', 'En uzun sözleşme': 'Longest contract', 'Gemi tipine göre': 'By vessel type', 'Rütbeye göre': 'By rank', 'Yeterliğe göre': 'By certificate of competency',
     'Bayrağa göre': 'By flag', 'Şirkete göre': 'By company',
     'Yaklaşan ya da süresi geçmiş belge yok.': 'No documents expiring soon or expired.',
     // CV
