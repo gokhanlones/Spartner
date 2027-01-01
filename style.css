@@ -609,7 +609,7 @@ a.move.call { padding-right: 0; }
 .fin-tot.f4 div { flex-direction: row; justify-content: space-between; align-items: baseline; }
 .fin-tot.f4 b { font-size: 14px; }
 .fin-card .fin-tot { margin: 0; border-bottom: 0; padding-top: 4px; background: transparent; }
-.fin-pies { align-items: flex-start; }
+.fin-pies { align-items: flex-start; overflow-y: hidden; transition: height .2s; }
 .fin-pc { padding-bottom: 0; }
 .fin-pc .fin-chart { padding: 10px 0 8px; }
 .fin-pc .fin-pie { width: 160px; height: 160px; }
@@ -630,6 +630,6 @@ a.move.call { padding-right: 0; }
 .tabbar a.tab-home.on { color: #fff; }
 .tabbar a.tab-home svg { width: 22px; height: 22px; stroke-width: 2; }
 .hero-acts { display: inline-flex; gap: 8px; }
-.fin-pdfbox .fin-pies { flex-wrap: wrap; overflow: visible; }
+.fin-pdfbox .fin-pies { flex-wrap: wrap; overflow: visible; height: auto !important; }
 .fin-pdfbox .fin-pc { break-inside: avoid; }
 .fin-pdfbox .fin-pc .fin-dots { display: none; }

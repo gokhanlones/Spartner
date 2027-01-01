@@ -1547,8 +1547,9 @@
     const fp = document.getElementById('finPies');
     if (fp) {
       const w = () => fp.children[1] ? fp.children[1].offsetLeft - fp.children[0].offsetLeft : fp.clientWidth;
-      fp.scrollLeft = (fin.pie || 0) * w();
-      fp.addEventListener('scroll', () => { fin.pie = Math.round(fp.scrollLeft / w()); }, { passive: true });
+      const fit = () => { const c = fp.children[fin.pie || 0]; if (c) fp.style.height = c.offsetHeight + 'px'; };
+      fp.scrollLeft = (fin.pie || 0) * w(); fit();
+      fp.addEventListener('scroll', () => { fin.pie = Math.round(fp.scrollLeft / w()); fit(); }, { passive: true });
     }
     const fc = document.getElementById('finCards');
     if (fc) {
