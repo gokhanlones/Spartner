@@ -1200,15 +1200,20 @@
     }).join('');
     return `<div class="fin-bars"><svg viewBox="0 0 ${W} ${top + H + 24}" width="${W}" height="${top + H + 24}" aria-hidden="true"><line x1="0" x2="${W}" y1="${top + H}" y2="${top + H}" stroke="#e5e1d6"/>${g}</svg></div>`;
   }
-  // Analiz pasta grafiği: öndeki hesabın giderleri kategoriye göre (havale, kredi ve açılış bakiyesi girmez)
+  // Analiz pasta grafikleri: öndeki hesabın geliri ve gideri kategoriye göre, kaydırmalı iki kart (havale, kredi ve açılış bakiyesi girmez)
   function finPieCat(items, ca) {
-    const g = {};
-    items.filter(i => cnt(i) && i.kind === 'out' && accIdOf(i) === ca.id).forEach(i => { g[i.title] = (g[i.title] || 0) + (i.amount || 0); });
-    const parts = Object.entries(g).map(([k, v]) => ({ k, v })).filter(p => p.v > 0).sort((a, b) => b.v - a.v);
-    if (!parts.length) return '';
-    const tot = parts.reduce((a, p) => a + p.v, 0);
-    return `<div class="fin-chart"><div class="fin-pie-w">${pieSvg(parts)}<b class="fin-pie-tot out">${money2(tot, ca.cur)}</b></div></div>
-      <div class="fin-legend">${parts.map((p, i) => `<div class="fl-r fl-ro"><i style="background:${PIE[i % PIE.length]}"></i><span>${esc(p.k)}</span><small>${pct(Math.round(p.v / tot * 100))}</small><b>${money2(p.v, ca.cur)}</b></div>`).join('')}</div>`;
+    const one = (k, n) => {
+      const g = {};
+      items.filter(i => cnt(i) && i.kind === k && accIdOf(i) === ca.id).forEach(i => { g[i.title] = (g[i.title] || 0) + (i.amount || 0); });
+      const parts = Object.entries(g).map(([x, v]) => ({ k: x, v })).filter(p => p.v > 0).sort((a, b) => b.v - a.v);
+      const tot = parts.reduce((a, p) => a + p.v, 0);
+      const dots = `<div class="fin-dots"><i class="${n === 0 ? 'on' : ''}"></i><i class="${n === 1 ? 'on' : ''}"></i></div>`;
+      const body = parts.length ? `<div class="fin-chart"><div class="fin-pie-w">${pieSvg(parts)}<b class="fin-pie-tot ${k}">${money2(tot, ca.cur)}</b></div></div>
+        <div class="fin-legend">${parts.map((p, i) => `<div class="fl-r fl-ro"><i style="background:${PIE[i % PIE.length]}"></i><span>${esc(p.k)}</span><small>${pct(Math.round(p.v / tot * 100))}</small><b>${money2(p.v, ca.cur)}</b></div>`).join('')}</div>` : `<p class="fin-empty">${t('Veri yok.')}</p>`;
+      return `<div class="fin-card fin-pc"><b class="fc-name">${t(k === 'in' ? 'Gelir' : 'Gider')}</b>${body}${dots}</div>`;
+    };
+    if (!items.some(i => cnt(i) && accIdOf(i) === ca.id)) return '';
+    return `<div class="fin-cards fin-pies" id="finPies">${one('in', 0)}${one('out', 1)}</div>`;
   }
   // Analiz: bir kontratın kendi dönemindeki gelir ya da gider dağılımı, öndeki hesaba göre; transferler "Transfer" dilimi
   function finChart(items, ca, cid) {
@@ -1538,6 +1543,13 @@
     $app.querySelectorAll('[data-acc]').forEach(a => a.onclick = e => { e.preventDefault(); accSheet(() => financePage(), accOf(a.dataset.acc)); });
     const aa = document.getElementById('accAdd'); if (aa) aa.onclick = () => accSheet(() => financePage());
     const fa = document.getElementById('finAdd'); if (fa) fa.onclick = () => finSheet('out', null, fin.acc && accOf(fin.acc) ? { acc: fin.acc, lock: true } : null);
+    // Pasta kartları: kaydırılan kart (gelir / gider) yeniden çizimde korunur
+    const fp = document.getElementById('finPies');
+    if (fp) {
+      const w = () => fp.children[1] ? fp.children[1].offsetLeft - fp.children[0].offsetLeft : fp.clientWidth;
+      fp.scrollLeft = (fin.pie || 0) * w();
+      fp.addEventListener('scroll', () => { fin.pie = Math.round(fp.scrollLeft / w()); }, { passive: true });
+    }
     const fc = document.getElementById('finCards');
     if (fc) {
       const cards = [...fc.children], idx = Math.max(0, cards.findIndex(c => c.dataset.cacc === fin.acc));
